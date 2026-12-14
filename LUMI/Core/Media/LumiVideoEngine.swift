@@ -1,0 +1,249 @@
+import AVFoundation
+import Observation
+import OSLog
+import UIKit
+
+/// Spielt Lumis Videoclips ab: Einmal-Clips (z. B. Intro) gehen ohne Lücke in eine Dauerschleife über.
+///
+/// Technik: Der Einmal-Clip liegt als erstes Element in einer `AVQueuePlayer`-Warteschlange,
+/// dahinter hängt ein `AVPlayerLooper` seine Schleifen-Kopien (`.loopingItemsFollowExistingItems`, iOS 17).
+/// Dadurch gibt es beim Übergang und beim Überspringen kein schwarzes Bild.
+@MainActor
+@Observable
+final class LumiVideoEngine {
+    enum Phase: Equatable {
+        /// Noch nichts gestartet
+        case idle
+        /// Clip-Dateien werden geladen
+        case preparing
+        /// Ein Einmal-Clip läuft
+        case oneShot(LumiClip)
+        /// Eine Dauerschleife läuft
+        case looping(LumiClip)
+        /// Keine passende Videodatei im Bundle gefunden
+        case unavailable
+    }
+
+    private(set) var phase: Phase = .idle
+
+    /// `true`, sobald das Intro vorbei oder übersprungen ist (oder kein Video vorhanden ist).
+    var hasFinishedOneShot: Bool {
+        switch phase {
+        case .looping, .unavailable: true
+        case .idle, .preparing, .oneShot: false
+        }
+    }
+
+    let player: AVQueuePlayer
+
+    @ObservationIgnored private var looper: AVPlayerLooper?
+    @ObservationIgnored private var oneShotItem: AVPlayerItem?
+    @ObservationIgnored private var activeLoopClip: LumiClip?
+    @ObservationIgnored private var requestGeneration = 0
+    @ObservationIgnored private var currentItemObservation: NSKeyValueObservation?
+    private let notificationTokens = NotificationTokenBag()
+
+    private static let logger = Logger(subsystem: "de.lumi.app", category: "LumiVideoEngine")
+    private let bundle: Bundle
+
+    init(bundle: Bundle = .main) {
+        self.bundle = bundle
+        player = AVQueuePlayer()
+        player.isMuted = true
+        player.automaticallyWaitsToMinimizeStalling = false
+        observeCurrentItem()
+        observeAppLifecycle()
+    }
+
+    // MARK: - Öffentliche Steuerung
+
+    /// Startet das Intro genau einmal; danach läuft `idle_loop`.
+    func startIntroIfNeeded() {
+        guard phase == .idle else { return }
+        play(.introLanding, thenLoop: .idleLoop)
+    }
+
+    /// Spielt einen Einmal-Clip und wechselt danach nahtlos in die angegebene Schleife.
+    func play(_ clip: LumiClip, thenLoop loop: LumiClip) {
+        enqueue(oneShot: clip, loop: loop)
+    }
+
+    /// Wechselt direkt in eine Dauerschleife.
+    func loop(_ clip: LumiClip) {
+        enqueue(oneShot: nil, loop: clip)
+    }
+
+    /// Überspringt den laufenden Einmal-Clip sofort (Antippen des Bildschirms).
+    func skipOneShot() {
+        switch phase {
+        case .preparing:
+            // Noch nicht gestartet: Einmal-Clip gar nicht erst abspielen.
+            if let activeLoopClip {
+                enqueue(oneShot: nil, loop: activeLoopClip)
+            }
+        case .oneShot:
+            guard let oneShotItem, player.currentItem === oneShotItem else { return }
+            if looper != nil {
+                player.advanceToNextItem()
+                syncPhaseWithCurrentItem()
+            } else {
+                player.pause()
+                player.removeAllItems()
+                self.oneShotItem = nil
+                phase = .unavailable
+            }
+        case .idle, .looping, .unavailable:
+            return
+        }
+    }
+
+    // MARK: - Warteschlange aufbauen
+
+    private func enqueue(oneShot: LumiClip?, loop requestedLoop: LumiClip) {
+        requestGeneration += 1
+        let generation = requestGeneration
+
+        let oneShotURL = oneShot.flatMap { clip in
+            clip.url(in: bundle) ?? logMissing(clip)
+        }
+        let resolvedLoop = resolveLoop(requestedLoop)
+        activeLoopClip = resolvedLoop?.clip
+        phase = .preparing
+
+        Task { [weak self] in
+            // Laut Apple-Doku die Dauer vor dem Looper laden, damit der Main-Thread nicht blockiert.
+            var loopItem: AVPlayerItem?
+            if let resolvedLoop {
+                let asset = AVURLAsset(url: resolvedLoop.url)
+                do {
+                    _ = try await asset.load(.duration)
+                    loopItem = AVPlayerItem(asset: asset)
+                } catch {
+                    Self.logger.error("Schleife \(resolvedLoop.clip.rawValue, privacy: .public) konnte nicht geladen werden: \(error.localizedDescription, privacy: .public)")
+                }
+            }
+            guard let self, generation == self.requestGeneration else { return }
+            self.buildQueue(oneShot: oneShot, oneShotURL: oneShotURL, loopItem: loopItem)
+        }
+    }
+
+    private func buildQueue(oneShot: LumiClip?, oneShotURL: URL?, loopItem: AVPlayerItem?) {
+        player.pause()
+        looper?.disableLooping()
+        looper = nil
+        player.removeAllItems()
+        oneShotItem = nil
+
+        if let oneShot, let oneShotURL {
+            let item = AVPlayerItem(url: oneShotURL)
+            player.insert(item, after: nil)
+            oneShotItem = item
+            player.isMuted = !oneShot.playsOwnAudio
+            phase = .oneShot(oneShot)
+        }
+
+        if let loopItem {
+            looper = AVPlayerLooper(
+                player: player,
+                templateItem: loopItem,
+                timeRange: .invalid,
+                existingItemsOrdering: .loopingItemsFollowExistingItems
+            )
+        } else {
+            activeLoopClip = nil
+        }
+
+        if oneShotItem == nil {
+            if let activeLoopClip {
+                player.isMuted = true
+                phase = .looping(activeLoopClip)
+            } else {
+                phase = .unavailable
+                return
+            }
+        }
+
+        player.play()
+    }
+
+    /// Findet die gewünschte Schleife; fehlt sie, wird auf `idle_loop` zurückgegriffen.
+    private func resolveLoop(_ clip: LumiClip) -> (clip: LumiClip, url: URL)? {
+        if let url = clip.url(in: bundle) {
+            return (clip, url)
+        }
+        logMissing(clip)
+        if clip != .idleLoop, let fallback = LumiClip.idleLoop.url(in: bundle) {
+            return (.idleLoop, fallback)
+        }
+        return nil
+    }
+
+    @discardableResult
+    private func logMissing(_ clip: LumiClip) -> URL? {
+        Self.logger.error("Videodatei \(clip.rawValue, privacy: .public).mp4 fehlt im App-Bundle (Target-Mitgliedschaft und „Copy Bundle Resources“ prüfen).")
+        return nil
+    }
+
+    // MARK: - Beobachtung
+
+    private func observeCurrentItem() {
+        currentItemObservation = player.observe(\.currentItem, options: [.new]) { [weak self] _, _ in
+            Task { @MainActor in
+                self?.syncPhaseWithCurrentItem()
+            }
+        }
+    }
+
+    /// Liest den aktuellen Zustand des Players (nicht den gemeldeten Wert),
+    /// damit verspätete Meldungen nach einem Neuaufbau nichts durcheinanderbringen.
+    private func syncPhaseWithCurrentItem() {
+        guard case .oneShot = phase else { return }
+        guard let current = player.currentItem else {
+            if looper == nil {
+                oneShotItem = nil
+                phase = .unavailable
+            }
+            return
+        }
+        guard current !== oneShotItem else { return }
+
+        oneShotItem = nil
+        player.isMuted = true
+        if let activeLoopClip {
+            phase = .looping(activeLoopClip)
+        }
+    }
+
+    private func observeAppLifecycle() {
+        let center = NotificationCenter.default
+        notificationTokens.add(center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.player.pause()
+            }
+        })
+        notificationTokens.add(center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                switch self.phase {
+                case .oneShot, .looping: self.player.play()
+                case .idle, .preparing, .unavailable: break
+                }
+            }
+        })
+    }
+}
+
+/// Hält Notification-Beobachter und meldet sie beim Freigeben automatisch ab.
+private final class NotificationTokenBag {
+    private var tokens: [NSObjectProtocol] = []
+
+    func add(_ token: NSObjectProtocol) {
+        tokens.append(token)
+    }
+
+    deinit {
+        for token in tokens {
+            NotificationCenter.default.removeObserver(token)
+        }
+    }
+}

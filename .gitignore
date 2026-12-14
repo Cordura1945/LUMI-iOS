@@ -1,0 +1,6 @@
+LUMI.xcodeproj/
+LUMI/Info.plist
+build/
+DerivedData/
+*.xcuserstate
+.DS_Store
