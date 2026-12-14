@@ -125,11 +125,11 @@ final class ConversationModel {
     private static let logger = Logger(subsystem: "de.lumi.app", category: "Conversation")
     private static let durationSaveInterval: TimeInterval = 15
 
-    init(store: LocalMemoryStore, video: LumiVideoEngine, mode: RealtimeMode, timer: SessionTimerManager = SessionTimerManager()) {
+    init(store: LocalMemoryStore, video: LumiVideoEngine, mode: RealtimeMode, timer: SessionTimerManager? = nil) {
         self.store = store
         self.video = video
         self.mode = mode
-        self.timer = timer
+        self.timer = timer ?? SessionTimerManager()
     }
 
     // MARK: - Start
