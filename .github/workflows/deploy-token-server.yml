@@ -1,0 +1,73 @@
+name: Token-Server deployen
+
+# Manuell starten: Actions → „Token-Server deployen“ → Run workflow.
+# Benötigte Repo-Secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, OPENAI_API_KEY, LUMI_CLIENT_TOKEN
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: token-server
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Cloudflare Worker deployen & prüfen
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Secrets prüfen
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          LUMI_CLIENT_TOKEN: ${{ secrets.LUMI_CLIENT_TOKEN }}
+        run: |
+          missing=0
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID OPENAI_API_KEY LUMI_CLIENT_TOKEN; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Repo-Secret $name fehlt."
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - name: Deployen
+        id: deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: backend/token-server
+          secrets: |
+            OPENAI_API_KEY
+            LUMI_CLIENT_TOKEN
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          LUMI_CLIENT_TOKEN: ${{ secrets.LUMI_CLIENT_TOKEN }}
+
+      - name: Token-Abruf testen (ohne den Token auszugeben)
+        env:
+          WORKER_URL: ${{ steps.deploy.outputs.deployment-url }}
+          LUMI_CLIENT_TOKEN: ${{ secrets.LUMI_CLIENT_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "Worker-Adresse: ${WORKER_URL}/session"
+          sleep 5
+          STATUS=$(curl -sS -o response.json -w '%{http_code}' -X POST "${WORKER_URL}/session" \
+            -H "Content-Type: application/json" \
+            -H "X-Lumi-Client: ${LUMI_CLIENT_TOKEN}" \
+            --data '{"child_age":4,"topics":["stars"],"voice":"bright","speech_rate":0.95,"listening_patience_seconds":2.5}')
+          echo "HTTP-Status: $STATUS"
+          python3 - <<'PY'
+          import json, time
+          data = json.load(open("response.json"))
+          if "client_secret" not in data:
+              raise SystemExit(f"Kein Token erhalten: {data}")
+          ttl = data["expires_at"] - time.time()
+          print(f"Token beginnt mit {data['client_secret'][:3]}…, Modell {data['model']}, gültig noch {ttl:.0f} s")
+          if not data["client_secret"].startswith("ek_") or ttl > 100:
+              raise SystemExit("Token entspricht nicht den Vorgaben (ek_, TTL ≤ 90 s)")
+          PY
+          rm -f response.json

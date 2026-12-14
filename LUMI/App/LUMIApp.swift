@@ -14,7 +14,9 @@ struct LUMIApp: App {
         let container = LumiPersistence.makeContainer(inMemory: DebugLaunchOptions.usesInMemoryStore)
         DebugLaunchOptions.prepare(container.mainContext)
         modelContainer = container
-        _coordinator = State(initialValue: AppCoordinator(path: DebugLaunchOptions.startPath))
+        let startCoordinator = AppCoordinator(path: DebugLaunchOptions.startPath)
+        startCoordinator.activeChildID = DebugLaunchOptions.startChildID(container.mainContext)
+        _coordinator = State(initialValue: startCoordinator)
     }
 
     var body: some Scene {
@@ -58,7 +60,9 @@ struct RootView: View {
         switch route {
         case .nest:
             NestProfileView()
-        case .conversation, .offlineStories:
+        case .conversation:
+            ConversationStageView()
+        case .offlineStories:
             UpcomingModuleView(route: route)
         case .parentalGate:
             ParentalGateView()

@@ -73,6 +73,41 @@ final class LumiVideoEngine {
         enqueue(oneShot: nil, loop: clip)
     }
 
+    /// Wechselt die Dauerschleife nur, wenn sich der tatsächlich gespielte Clip ändert.
+    /// Fehlt z. B. `speaking.mp4`, läuft `idle_loop` einfach ruhig weiter, ohne neu zu starten.
+    func switchLoop(to clip: LumiClip) {
+        guard let target = availableLoop(for: clip) else {
+            loop(clip)
+            return
+        }
+        switch phase {
+        case .looping(let current) where current == target:
+            return
+        case .oneShot, .preparing:
+            // Nach dem laufenden Einmal-Clip folgt ohnehin diese Schleife.
+            if activeLoopClip == target { return }
+        case .idle, .looping, .unavailable:
+            break
+        }
+        loop(clip)
+    }
+
+    /// Spielt einen Einmal-Clip (z. B. `happy`), falls die Datei vorhanden ist; sonst bleibt die Schleife ungestört.
+    func react(with clip: LumiClip, thenLoop loopClip: LumiClip) {
+        guard clip.url(in: bundle) != nil else {
+            switchLoop(to: loopClip)
+            return
+        }
+        play(clip, thenLoop: loopClip)
+    }
+
+    /// Welche Schleife tatsächlich liefe (ohne Fehlermeldung im Log).
+    private func availableLoop(for clip: LumiClip) -> LumiClip? {
+        if clip.url(in: bundle) != nil { return clip }
+        if LumiClip.idleLoop.url(in: bundle) != nil { return .idleLoop }
+        return nil
+    }
+
     /// Überspringt den laufenden Einmal-Clip sofort (Antippen des Bildschirms).
     func skipOneShot() {
         switch phase {

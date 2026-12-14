@@ -53,6 +53,8 @@ jobs:
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
+            LUMI_TOKEN_SERVER_URL="${{ vars.LUMI_TOKEN_SERVER_URL }}" \
+            LUMI_CLIENT_TOKEN="${{ secrets.LUMI_CLIENT_TOKEN }}" \
             build 2>&1 | tee build.log | grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" build.log
 
@@ -66,6 +68,8 @@ jobs:
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
+            LUMI_TOKEN_SERVER_URL="${{ vars.LUMI_TOKEN_SERVER_URL }}" \
+            LUMI_CLIENT_TOKEN="${{ secrets.LUMI_CLIENT_TOKEN }}" \
             test 2>&1 | tee test.log | grep -E "error:|Test Case .* failed|Executed [0-9]+ test|TEST (SUCCEEDED|FAILED)" || true
           grep -q "TEST SUCCEEDED" test.log
 
@@ -94,6 +98,11 @@ jobs:
           shot 05_eltern_rechenaufgabe -LUMIStartScreen gate
           shot 06_elternbereich -LUMISeedDemoProfiles -LUMIStartScreen parents
           shot 07_kind_hinzufuegen -LUMIStartScreen editor
+
+          # Modul 3: Live-Gespräch im Offline-Demo-Modus (kein Mikrofon, kein Netz)
+          shot 08_gespraech_begruessung -LUMISeedDemoProfiles -LUMIStartScreen conversation -LUMIRealtimeDemo greeting
+          shot 09_gespraech_raetsel -LUMISeedDemoProfiles -LUMIStartScreen conversation -LUMIRealtimeDemo riddle
+          shot 10_gespraech_eltern_hinweis -LUMISeedDemoProfiles -LUMIStartScreen conversation -LUMIRealtimeDemo alert
 
       - name: Ergebnisse hochladen
         if: always()

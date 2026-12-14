@@ -1,0 +1,19 @@
+# LUMI Token-Server (Cloudflare Worker)
+# Gibt pro Gespräch ein kurzlebiges Realtime-Token aus. Der OpenAI-Key liegt nur hier als Secret.
+name = "lumi-token-server"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+workers_dev = true
+
+# Keine Logs von Anfragen-Inhalten; nur Fehlerzähler im Dashboard.
+[observability]
+enabled = false
+
+[vars]
+LUMI_REALTIME_MODEL = "gpt-realtime"
+
+# Schutz vor Missbrauch: höchstens 10 Token pro Minute und Absender.
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "4810"
+simple = { limit = 10, period = 60 }

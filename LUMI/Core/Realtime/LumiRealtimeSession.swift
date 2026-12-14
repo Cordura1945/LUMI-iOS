@@ -1,0 +1,46 @@
+import Foundation
+
+/// Zustandsmeldungen einer Live-Verbindung an die Oberfläche.
+enum RealtimeUpdate: Equatable {
+    case connected
+    case lumiStartedSpeaking
+    case lumiFinishedSpeaking
+    case childStartedSpeaking
+    case childStoppedSpeaking
+    case lumiText(String)
+    case failed(RealtimeFailure)
+}
+
+enum RealtimeFailure: Error, Equatable {
+    case notConfigured
+    case tokenUnavailable
+    case microphoneUnavailable
+    case connectionLost
+
+    var childMessage: String {
+        switch self {
+        case .notConfigured, .tokenUnavailable, .connectionLost:
+            "Lumi ist gerade ganz weit weg und kann dich nicht hören. Versuch es gleich noch einmal."
+        case .microphoneUnavailable:
+            "Lumi kann dich gerade nicht hören. Bitte frag Mama oder Papa."
+        }
+    }
+}
+
+/// Eine Live-Verbindung mit Lumi: echt (Realtime-Modell) oder Demo (offline, für Tests und Screenshots).
+@MainActor
+protocol LumiRealtimeSession: AnyObject {
+    /// Zustandsmeldungen, immer auf dem Main-Thread.
+    var onUpdate: ((RealtimeUpdate) -> Void)? { get set }
+    /// Führt ein geprüftes Bildschirm-Signal aus und liefert die Rückmeldung an das Modell.
+    var toolHandler: ((LumiToolCall) -> String)? { get set }
+
+    func start() async throws
+    /// Antwort des Kindes per Knopf (Antwort-Knöpfe, Rätsel, Schnellwünsche).
+    func sendChildText(_ text: String)
+    /// Unsichtbarer Hinweis an Lumi (z. B. „Zeit ist fast um“).
+    func sendSystemNote(_ text: String)
+    /// Lumis Stimme sofort stoppen.
+    func interruptLumi()
+    func stop()
+}

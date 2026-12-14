@@ -6,7 +6,9 @@ import SwiftData
 ///
 /// - `-LUMIInMemoryStore`: flüchtiger Speicher statt der echten Datenbank
 /// - `-LUMISeedDemoProfiles`: drei Beispielkinder anlegen
-/// - `-LUMIStartScreen nest|gate|parents|editor`: direkt auf einem Screen starten
+/// - `-LUMIStartScreen nest|gate|parents|editor|conversation`: direkt auf einem Screen starten
+///   (`conversation` wählt das erste Kinderprofil aus)
+/// - `-LUMIRealtimeDemo [greeting|riddle|alert]`: Offline-Lumi statt echter Verbindung
 enum DebugLaunchOptions {
     private static let logger = Logger(subsystem: "de.lumi.app", category: "DebugLaunch")
 
@@ -37,7 +39,29 @@ enum DebugLaunchOptions {
         case "gate": return [.nest, .parentalGate]
         case "parents": return [.nest, .parentDashboard]
         case "editor": return [.nest, .parentDashboard, .profileEditor(profileID: nil)]
+        case "conversation": return [.nest, .conversation]
         default: return []
+        }
+    }
+
+    /// Offline-Demo des Live-Gesprächs, optional mit Szene.
+    static var realtimeDemoScene: DemoRealtimeSession.Scene? {
+        guard let flagIndex = arguments.firstIndex(of: "-LUMIRealtimeDemo") else { return nil }
+        let sceneIndex = flagIndex + 1
+        if arguments.indices.contains(sceneIndex), let scene = DemoRealtimeSession.Scene(rawValue: arguments[sceneIndex]) {
+            return scene
+        }
+        return .greeting
+    }
+
+    /// Beim Direktstart ins Gespräch: erstes Kinderprofil als zuhörendes Kind.
+    static func startChildID(_ context: ModelContext) -> UUID? {
+        guard startPath.contains(.conversation) else { return nil }
+        do {
+            return try LocalMemoryStore(context: context).profiles().first?.id
+        } catch {
+            logger.error("Startprofil nicht lesbar: \(error.localizedDescription, privacy: .public)")
+            return nil
         }
     }
 

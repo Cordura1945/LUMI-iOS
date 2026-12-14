@@ -35,6 +35,11 @@ struct ParentDashboardView: View {
 
                     profilesPanel
 
+                    ConversationInsightsPanel(
+                        profiles: profiles,
+                        dailyLimitMinutes: settingsList.first?.dailyLimitMinutes ?? ParentSettingsLimits.defaultDailyLimitMinutes
+                    )
+
                     if let settings = settingsList.first {
                         ParentSettingsPanel(settings: settings) {
                             saveSettings(settings)
@@ -64,7 +69,7 @@ struct ParentDashboardView: View {
             }
             Button("Abbrechen", role: .cancel) {}
         } message: {
-            Text("Alle Kinderprofile und Einstellungen werden sofort und unwiderruflich von diesem Gerät gelöscht.")
+            Text("Alle Kinderprofile, Gespräche, Hinweise und Einstellungen werden sofort und unwiderruflich von diesem Gerät gelöscht.")
         }
     }
 
@@ -110,7 +115,7 @@ struct ParentDashboardView: View {
 
     private var privacyPanel: some View {
         LumiPanel(title: "Datenschutz", systemImage: "lock.shield.fill") {
-            Text("Lumi speichert Vorname, Alter und Lieblingsthemen nur geschützt auf diesem Gerät. Es gibt keinen Cloud-Sync und kein iCloud-Backup dieser Daten.")
+            Text("Lumi speichert Vorname, Alter, Lieblingsthemen, gemerkte Fakten und den Gesprächsverlauf nur geschützt auf diesem Gerät. Ins Gespräch gehen nur Alter und Lieblingsthemen, nie der Name. Es gibt keinen Cloud-Sync und kein iCloud-Backup dieser Daten.")
                 .font(LumiFont.nunito(16, weight: .semibold))
                 .foregroundStyle(LumiColor.textMutedStar)
                 .fixedSize(horizontal: false, vertical: true)

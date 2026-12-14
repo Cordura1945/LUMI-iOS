@@ -14,6 +14,8 @@ final class ChildProfile {
     /// Rohwert von `ChildAvatar`
     var avatarID: String
     var createdAt: Date
+    /// Kleine, harmlose Fakten, die Lumi sich per `remember_fact` gemerkt hat (höchstens 4 Wörter je Fakt)
+    var rememberedFacts: [String] = []
 
     init(
         id: UUID = UUID(),

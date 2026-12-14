@@ -29,12 +29,19 @@ targets:
           - UIInterfaceOrientationPortrait
         UIRequiresFullScreen: true
         ITSAppUsesNonExemptEncryption: false
+        NSMicrophoneUsageDescription: Lumi hört deinem Kind im Gespräch zu. Es werden keine Aufnahmen gespeichert.
+        # Adresse des eigenen Token-Servers und App-Kennung. Kommen aus den Build-Einstellungen
+        # (CI: Repo-Variable/Secret), nie aus dem Quellcode. Leer = Demo-Modus in DEBUG.
+        LUMITokenServerURL: $(LUMI_TOKEN_SERVER_URL)
+        LUMIClientToken: $(LUMI_CLIENT_TOKEN)
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: de.lumi.app
         TARGETED_DEVICE_FAMILY: "1"
-        MARKETING_VERSION: 0.2.0
-        CURRENT_PROJECT_VERSION: 2
+        MARKETING_VERSION: 0.3.0
+        CURRENT_PROJECT_VERSION: 3
+        LUMI_TOKEN_SERVER_URL: ""
+        LUMI_CLIENT_TOKEN: ""
     scheme:
       testTargets:
         - LUMITests

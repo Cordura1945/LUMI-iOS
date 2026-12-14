@@ -60,3 +60,40 @@ LUMITests/                                 Unit-Tests (Prüfregeln, Rechenaufgab
 
 ### CI
 Der Workflow führt zusätzlich die Unit-Tests aus und macht Screenshots `03_nest_leer` bis `07_kind_hinzufuegen`. Dafür startet die App im Debug-Build mit `-LUMIInMemoryStore`, `-LUMISeedDemoProfiles` und `-LUMIStartScreen nest|gate|parents|editor`; echte Daten werden dabei nicht berührt.
+
+## Modul 3: Live-Gespräch mit Lumi
+```text
+LUMI/
+├── Core/Audio/
+│   ├── AudioSessionManager.swift          .ambient ↔ .playAndRecord/.voiceChat, Mikrofon-Erlaubnis
+│   ├── RealtimeAudioPipeline.swift        AVAudioEngine: Mikrofon → PCM16 24 kHz, Wiedergabe, Barge-In
+│   └── SessionTimerManager.swift          15 min (Abschied ab 13:30), 2 min Stille, Tageslimit
+├── Core/Realtime/
+│   ├── RealtimeEvents.swift               Server-/Client-Ereignisse (JSON)
+│   ├── LumiToolCall.swift                 7 Tool-Calls, streng geprüft
+│   ├── LumiRealtimeSession.swift          Schnittstelle für echte und Demo-Verbindung
+│   ├── OpenAIRealtimeSession.swift        WebSocket mit Ephemeral Token
+│   └── DemoRealtimeSession.swift          Offline-Lumi für Simulator, CI und Tests
+├── Core/Security/TokenService.swift       Token (ek_…, TTL ≤ 90 s) vom eigenen Server
+├── Core/Persistence/Models/ConversationLog.swift   Gesprächsdauer, Geschichtentitel, Eltern-Hinweise
+├── Features/Conversation/                 ConversationStageView + ConversationModel
+└── Features/Parents/ConversationInsightsPanel.swift  Hinweise, Gesprächszeit, gemerkte Fakten
+backend/token-server/                      Cloudflare Worker: einziger Ort mit dem OpenAI-Key
+```
+
+### Datenschutz
+- In der App steckt **kein** API-Key. Sie kennt nur die Adresse des Token-Servers und eine App-Kennung (beides Build-Einstellungen).
+- An den Token-Server gehen nur Alter, Lieblingsthemen, Stimme, Tempo und Zuhör-Geduld – nie Name, Fakten oder Geräte-IDs. Der Server speichert nichts.
+- Lokal gespeichert werden nur Dauer, Geschichtentitel, Eltern-Hinweise und gemerkte Fakten; keine Tonaufnahmen, keine Mitschrift. Die Spracheingabe des Kindes wird nicht transkribiert.
+
+### Token-Server einrichten (einmalig, alles im Browser)
+1. Kostenloses Cloudflare-Konto anlegen. Unter **My Profile → API Tokens → Create Token** die Vorlage **„Edit Cloudflare Workers“** wählen. Die **Account ID** steht in der Workers-Übersicht rechts.
+2. Im GitHub-Repo unter **Settings → Secrets and variables → Actions** diese Secrets anlegen: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `OPENAI_API_KEY`, `LUMI_CLIENT_TOKEN` (eine beliebige lange Zufallszeichenkette, z. B. aus einem Passwort-Generator).
+3. **Actions → „Token-Server deployen“ → Run workflow.** Der Lauf zeigt am Ende die Worker-Adresse und prüft, ob ein gültiges Kurzzeit-Token kommt.
+4. Die Adresse mit `/session` am Ende als Repo-**Variable** `LUMI_TOKEN_SERVER_URL` anlegen (Tab „Variables“). Ab dann bauen alle Builds mit echter Verbindung; ohne Adresse läuft im Debug-Build die Offline-Demo.
+
+### Verhalten
+- Nach der Begrüßung hört Lumi zu. Spricht das Kind los, verstummt Lumi sofort (Barge-In) und das Video wechselt aufs Zuhören.
+- Rätselkarte, Antwort-Knöpfe, Geschichtentitel und Stimmung steuert das Modell über Tool-Calls. `alert_parents` zeigt „Bitte hol kurz Mama oder Papa ans Handy“ und legt einen Hinweis im Elternbereich ab.
+- Fehlen Clips wie `speaking.mp4` oder `happy.mp4`, läuft `idle_loop` ruhig weiter. Neue Clips werden automatisch genutzt, sobald die Datei mit passendem Namen im Bundle liegt.
+- CI-Screenshots `08`–`10` zeigen Begrüßung, Rätsel und Eltern-Hinweis im Demo-Modus (`-LUMIStartScreen conversation -LUMIRealtimeDemo greeting|riddle|alert`).

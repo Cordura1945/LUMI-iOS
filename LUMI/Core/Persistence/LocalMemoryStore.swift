@@ -60,8 +60,107 @@ struct LocalMemoryStore {
         try context.save()
     }
 
+    /// Löscht ein Profil samt seinen Gesprächen und Eltern-Hinweisen.
     func delete(_ profile: ChildProfile) throws {
+        let childID = profile.id
+        for log in try context.fetch(FetchDescriptor<ConversationLog>(predicate: #Predicate { $0.childID == childID })) {
+            context.delete(log)
+        }
+        for alert in try context.fetch(FetchDescriptor<ParentAlertRecord>(predicate: #Predicate { $0.childID == childID })) {
+            context.delete(alert)
+        }
         context.delete(profile)
+        try context.save()
+    }
+
+    // MARK: - Gemerkte Fakten
+
+    static let maxRememberedFacts = 12
+
+    /// Speichert einen geprüften, harmlosen Fakt. Doppelte werden ignoriert, die ältesten fallen bei Überlauf weg.
+    @discardableResult
+    func rememberFact(_ fact: String, for profile: ChildProfile) throws -> Bool {
+        let cleaned = fact.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard LumiToolParser.isHarmlessFact(cleaned) else { return false }
+        guard !profile.rememberedFacts.contains(where: { $0.caseInsensitiveCompare(cleaned) == .orderedSame }) else {
+            return true
+        }
+        var facts = profile.rememberedFacts
+        facts.append(cleaned)
+        if facts.count > Self.maxRememberedFacts {
+            facts.removeFirst(facts.count - Self.maxRememberedFacts)
+        }
+        profile.rememberedFacts = facts
+        try context.save()
+        return true
+    }
+
+    func removeFact(_ fact: String, from profile: ChildProfile) throws {
+        profile.rememberedFacts.removeAll { $0 == fact }
+        try context.save()
+    }
+
+    // MARK: - Gespräche
+
+    static let maxStoryTitlesPerConversation = 20
+
+    func startConversation(childID: UUID, now: Date = .now) throws -> ConversationLog {
+        let log = ConversationLog(childID: childID, startedAt: now)
+        context.insert(log)
+        try context.save()
+        return log
+    }
+
+    /// Hält die Dauer laufend aktuell, damit das Tageslimit auch nach einem Absturz stimmt.
+    func updateDuration(of log: ConversationLog, now: Date = .now) throws {
+        log.durationSeconds = max(0, now.timeIntervalSince(log.startedAt))
+        try context.save()
+    }
+
+    func finishConversation(_ log: ConversationLog, reason: ConversationEndReason, now: Date = .now) throws {
+        guard log.endedAt == nil else { return }
+        log.endedAt = now
+        log.durationSeconds = max(0, now.timeIntervalSince(log.startedAt))
+        log.endReasonID = reason.rawValue
+        try context.save()
+    }
+
+    func addStoryTitle(_ title: String, to log: ConversationLog) throws {
+        guard !log.storyTitles.contains(title), log.storyTitles.count < Self.maxStoryTitlesPerConversation else { return }
+        log.storyTitles.append(title)
+        try context.save()
+    }
+
+    func conversations() throws -> [ConversationLog] {
+        try context.fetch(FetchDescriptor<ConversationLog>(sortBy: [SortDescriptor(\.startedAt, order: .reverse)]))
+    }
+
+    /// Gesprächszeit aller Kinder an dem Kalendertag von `day` (Tageslimit gilt pro Gerät).
+    func usedConversationSeconds(on day: Date = .now, calendar: Calendar = .current) throws -> TimeInterval {
+        let start = calendar.startOfDay(for: day)
+        guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return 0 }
+        let descriptor = FetchDescriptor<ConversationLog>(predicate: #Predicate { log in
+            log.startedAt >= start && log.startedAt < end
+        })
+        return try context.fetch(descriptor).reduce(0) { $0 + $1.durationSeconds }
+    }
+
+    // MARK: - Eltern-Hinweise
+
+    @discardableResult
+    func addParentAlert(childID: UUID, category: ParentAlertCategory, note: String, now: Date = .now) throws -> ParentAlertRecord {
+        let alert = ParentAlertRecord(childID: childID, category: category, note: note, createdAt: now)
+        context.insert(alert)
+        try context.save()
+        return alert
+    }
+
+    func parentAlerts() throws -> [ParentAlertRecord] {
+        try context.fetch(FetchDescriptor<ParentAlertRecord>(sortBy: [SortDescriptor(\.createdAt, order: .reverse)]))
+    }
+
+    func acknowledge(_ alert: ParentAlertRecord) throws {
+        alert.isAcknowledged = true
         try context.save()
     }
 
@@ -95,13 +194,19 @@ struct LocalMemoryStore {
 
     // MARK: - Alles löschen
 
-    /// Löscht sofort und unwiderruflich alle Profile und Einstellungen und legt frische Standard-Einstellungen an.
+    /// Löscht sofort und unwiderruflich alle Profile, Gespräche, Eltern-Hinweise und Einstellungen und legt frische Standard-Einstellungen an.
     func deleteAllData() throws {
         for profile in try context.fetch(FetchDescriptor<ChildProfile>()) {
             context.delete(profile)
         }
         for settings in try context.fetch(FetchDescriptor<ParentSettings>()) {
             context.delete(settings)
+        }
+        for log in try context.fetch(FetchDescriptor<ConversationLog>()) {
+            context.delete(log)
+        }
+        for alert in try context.fetch(FetchDescriptor<ParentAlertRecord>()) {
+            context.delete(alert)
         }
         try context.save()
         try settings()
