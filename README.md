@@ -1,4 +1,4 @@
-# LUMI – Modul 1: Design-System, Video-Engine, Intro
+# LUMI – iOS-App (Modul 1 + 2)
 
 ## Inhalt
 ```text
@@ -33,3 +33,30 @@ Neue Datei mit **gleichem Namen** nach `LUMI/Resources/Video/` legen (`intro_lan
 - Danach erscheinen nacheinander die Glas-Knöpfe **Sprechen**, **Geschichten** und der kleinere **Eltern**-Knopf (60 pt). Sie öffnen vorerst einen Zwischen-Screen mit **Zurück**-Knopf.
 - „Bewegung reduzieren“ (iOS-Bedienungshilfen) stoppt das Sternenglimmen und die Knopf-Animationen.
 - Kein Netzwerk, keine Datenspeicherung, kein Tracking.
+
+## Modul 2: Nest, Kinderprofile, Eltern-Sperre
+```text
+LUMI/
+├── App/DebugLaunchOptions.swift          Startoptionen für CI-Screenshots (nur DEBUG)
+├── Core/Persistence/
+│   ├── Models/ChildProfile.swift          Name, Alter 2–7, max. 3 Lieblingsthemen, Bild-Symbol
+│   ├── Models/ChildProfileOptions.swift   ChildAvatar, ChildTopic (feste Auswahl, kein Freitext)
+│   ├── Models/ParentSettings.swift        Stimme, Sprechtempo, Zuhör-Geduld, Tageslimit
+│   ├── ChildProfileDraft.swift            Prüfregeln für Profile
+│   ├── LocalMemoryStore.swift             Anlegen, Ändern, Löschen, „Alle Daten löschen“
+│   └── LumiPersistence.swift              SwiftData-Container (lokal, Dateischutz, kein Backup)
+├── DesignSystem/LumiScreenHeader.swift    Kopfzeile, Karten, Chips, Profil-Symbol
+├── Features/Nest/NestProfileView.swift    „Wer hört heute zu?“
+└── Features/Parents/                      Eltern-Sperre, Elternbereich, Profil-Editor
+LUMITests/                                 Unit-Tests (Prüfregeln, Rechenaufgabe, Speicher)
+```
+
+### Verhalten
+- **Sprechen** öffnet das Nest. Große Kacheln (Bild + Name) zeigen die Kinder; ein Tipp merkt sich das Kind und öffnet vorerst den Zwischen-Screen fürs Gespräch (Modul 3).
+- **Kind hinzufügen** liegt bewusst hinter der Eltern-Sperre, weil Kinder noch nicht tippen und ein Namensfeld in Elternhand gehört.
+- **Eltern-Sperre:** wechselnde Aufgabe (zweistellige Addition oder z. B. 7 × 14). Nach jedem Fehlversuch neue Aufgabe, nach 3 Fehlversuchen 30 s Pause.
+- **Elternbereich:** Profile anlegen/bearbeiten/löschen (max. 6), Stimme, Sprechtempo, Zuhör-Geduld (1,8–3,5 s), Tageslimit (10–90 min), **Alle Daten löschen** mit Bestätigung. Er schließt sich automatisch, wenn die App in den Hintergrund geht.
+- **Datenschutz:** SwiftData-Datei in `Application Support/LUMIStore`, Dateischutz `completeUnlessOpen`, vom Backup ausgenommen, kein CloudKit, kein Netzwerk.
+
+### CI
+Der Workflow führt zusätzlich die Unit-Tests aus und macht Screenshots `03_nest_leer` bis `07_kind_hinzufuegen`. Dafür startet die App im Debug-Build mit `-LUMIInMemoryStore`, `-LUMISeedDemoProfiles` und `-LUMIStartScreen nest|gate|parents|editor`; echte Daten werden dabei nicht berührt.

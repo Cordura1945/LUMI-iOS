@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Freundlicher Zwischen-Screen für Bereiche, die in späteren Modulen gebaut werden.
-/// Wird ersetzt, sobald Nest, Nest-Geschichten und Elternbereich fertig sind.
+/// Wird ersetzt, sobald Live-Gespräch und Nest-Geschichten fertig sind.
 struct UpcomingModuleView: View {
     let route: AppCoordinator.Route
 
@@ -37,8 +37,8 @@ struct UpcomingModuleView: View {
 
                 Spacer()
 
-                GlowingGlassButton(title: "Zurück", systemImage: "house.fill", accessibilityHint: "Zurück zu Lumi") {
-                    coordinator.goHome()
+                GlowingGlassButton(title: "Zurück", systemImage: "chevron.left", accessibilityHint: "Einen Schritt zurück") {
+                    coordinator.goBack()
                 }
             }
             .padding(.horizontal, LumiMetrics.screenPadding)

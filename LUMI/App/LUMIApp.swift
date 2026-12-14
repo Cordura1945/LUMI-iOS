@@ -1,13 +1,20 @@
+import SwiftData
 import SwiftUI
 
 @main
 struct LUMIApp: App {
-    @State private var coordinator = AppCoordinator()
+    @State private var coordinator: AppCoordinator
     @State private var videoEngine = LumiVideoEngine()
+    private let modelContainer: ModelContainer
 
     init() {
         AudioSessionManager.configureForAmbientPlayback()
         LumiFont.verifyRegisteredFonts()
+
+        let container = LumiPersistence.makeContainer(inMemory: DebugLaunchOptions.usesInMemoryStore)
+        DebugLaunchOptions.prepare(container.mainContext)
+        modelContainer = container
+        _coordinator = State(initialValue: AppCoordinator(path: DebugLaunchOptions.startPath))
     }
 
     var body: some Scene {
@@ -17,12 +24,14 @@ struct LUMIApp: App {
                 .environment(videoEngine)
                 .preferredColorScheme(.dark)
         }
+        .modelContainer(modelContainer)
     }
 }
 
 /// Wurzel der Navigation. Die App bleibt dauerhaft in Lumis Nachtwelt.
 struct RootView: View {
     @Environment(AppCoordinator.self) private var coordinator
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         @Bindable var coordinator = coordinator
@@ -31,10 +40,32 @@ struct RootView: View {
             IntroView()
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: AppCoordinator.Route.self) { route in
-                    UpcomingModuleView(route: route)
+                    destination(for: route)
                         .toolbar(.hidden, for: .navigationBar)
                 }
         }
         .tint(LumiColor.lumiGold)
+        .onChange(of: scenePhase) { _, newPhase in
+            // Elternbereich schließt sich, sobald die App in den Hintergrund geht.
+            if newPhase == .background {
+                coordinator.leaveParentArea()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func destination(for route: AppCoordinator.Route) -> some View {
+        switch route {
+        case .nest:
+            NestProfileView()
+        case .conversation, .offlineStories:
+            UpcomingModuleView(route: route)
+        case .parentalGate:
+            ParentalGateView()
+        case .parentDashboard:
+            ParentDashboardView()
+        case .profileEditor(let profileID):
+            ProfileEditorView(profileID: profileID)
+        }
     }
 }

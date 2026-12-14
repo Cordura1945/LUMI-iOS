@@ -18,6 +18,7 @@ targets:
       path: LUMI/Info.plist
       properties:
         CFBundleDisplayName: Lumi
+        CFBundleDevelopmentRegion: de
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
@@ -32,5 +33,19 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: de.lumi.app
         TARGETED_DEVICE_FAMILY: "1"
-        MARKETING_VERSION: 0.1.0
-        CURRENT_PROJECT_VERSION: 1
+        MARKETING_VERSION: 0.2.0
+        CURRENT_PROJECT_VERSION: 2
+    scheme:
+      testTargets:
+        - LUMITests
+  LUMITests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: LUMITests
+    dependencies:
+      - target: LUMI
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.lumi.app.tests
+        GENERATE_INFOPLIST_FILE: YES

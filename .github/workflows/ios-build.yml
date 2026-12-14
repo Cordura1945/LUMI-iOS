@@ -56,6 +56,19 @@ jobs:
             build 2>&1 | tee build.log | grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" build.log
 
+      - name: Unit-Tests (Simulator)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project LUMI.xcodeproj \
+            -scheme LUMI \
+            -configuration Debug \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            test 2>&1 | tee test.log | grep -E "error:|Test Case .* failed|Executed [0-9]+ test|TEST (SUCCEEDED|FAILED)" || true
+          grep -q "TEST SUCCEEDED" test.log
+
       - name: App im Simulator starten und Screenshots machen
         run: |
           UDID=${{ steps.sim.outputs.udid }}
@@ -67,6 +80,21 @@ jobs:
           sleep 4;  xcrun simctl io "$UDID" screenshot screenshots/01_intro.png
           sleep 18; xcrun simctl io "$UDID" screenshot screenshots/02_hauptmenue.png
 
+          # Modul 2: Screens direkt mit Beispieldaten im flüchtigen Speicher starten (nur DEBUG)
+          shot() {
+            NAME="$1"; shift
+            xcrun simctl terminate "$UDID" de.lumi.app || true
+            sleep 1
+            xcrun simctl launch "$UDID" de.lumi.app -LUMIInMemoryStore "$@"
+            sleep 6
+            xcrun simctl io "$UDID" screenshot "screenshots/$NAME.png"
+          }
+          shot 03_nest_leer -LUMIStartScreen nest
+          shot 04_nest_kinder -LUMISeedDemoProfiles -LUMIStartScreen nest
+          shot 05_eltern_rechenaufgabe -LUMIStartScreen gate
+          shot 06_elternbereich -LUMISeedDemoProfiles -LUMIStartScreen parents
+          shot 07_kind_hinzufuegen -LUMIStartScreen editor
+
       - name: Ergebnisse hochladen
         if: always()
         uses: actions/upload-artifact@v4
@@ -74,5 +102,6 @@ jobs:
           name: lumi-build-${{ github.run_number }}
           path: |
             build.log
+            test.log
             screenshots/
           if-no-files-found: ignore
