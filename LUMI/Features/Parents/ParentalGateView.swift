@@ -93,7 +93,7 @@ struct ParentalGateView: View {
                 .foregroundStyle(LumiColor.lumiAmber)
                 .accessibilityHidden(true)
             Text("Kurze Pause")
-                .font(LumiFont.fraunces(28, relativeTo: .title))
+                .font(LumiFont.fraunces(28, relativeTo: .title1))
                 .foregroundStyle(LumiColor.textWarmWhite)
             Text("Neuer Versuch in \(seconds) Sekunden.")
                 .font(LumiFont.nunito(18, weight: .semibold))
@@ -134,7 +134,7 @@ struct ParentalGateView: View {
         switch key {
         case .digit(let digit):
             Text("\(digit)")
-                .font(LumiFont.nunito(30, weight: .heavy, relativeTo: .title))
+                .font(LumiFont.nunito(30, weight: .heavy, relativeTo: .title1))
                 .foregroundStyle(LumiColor.textWarmWhite)
         case .delete:
             Image(systemName: "delete.left.fill")
