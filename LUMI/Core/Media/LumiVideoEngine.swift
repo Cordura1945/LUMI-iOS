@@ -40,6 +40,9 @@ final class LumiVideoEngine {
     /// Noch ausstehende Einmal-Clips in Abspielreihenfolge (der erste läuft gerade).
     @ObservationIgnored private var oneShotItems: [(clip: LumiClip, item: AVPlayerItem)] = []
     @ObservationIgnored private var activeLoopClip: LumiClip?
+    /// Vorlage der Schleife, solange noch mehr als ein Einmal-Clip aussteht. `AVPlayerLooper` würde seine
+    /// Kopien sonst direkt hinter dem laufenden Clip einreihen und die folgenden Einmal-Clips überspringen.
+    @ObservationIgnored private var deferredLoopItem: AVPlayerItem?
     /// Einmal-Clips des laufenden Auftrags, solange sie noch geladen werden.
     @ObservationIgnored private var pendingOneShots: [LumiClip] = []
     @ObservationIgnored private var requestGeneration = 0
@@ -139,6 +142,7 @@ final class LumiVideoEngine {
         case .oneShot:
             guard let current = oneShotItems.first, player.currentItem === current.item else { return }
             if looper != nil || oneShotItems.count > 1 {
+                // Bei mehreren Einmal-Clips hängt die Schleife erst am letzten (siehe `deferredLoopItem`).
                 player.advanceToNextItem()
                 syncPhaseWithCurrentItem()
             } else {
@@ -190,6 +194,7 @@ final class LumiVideoEngine {
         looper = nil
         player.removeAllItems()
         oneShotItems = []
+        deferredLoopItem = nil
 
         var previous: AVPlayerItem?
         for source in oneShots {
@@ -204,12 +209,12 @@ final class LumiVideoEngine {
         }
 
         if let loopItem {
-            looper = AVPlayerLooper(
-                player: player,
-                templateItem: loopItem,
-                timeRange: .invalid,
-                existingItemsOrdering: .loopingItemsFollowExistingItems
-            )
+            if oneShotItems.count > 1 {
+                // Schleife erst anhängen, wenn der letzte Einmal-Clip läuft.
+                deferredLoopItem = loopItem
+            } else {
+                startLooper(with: loopItem)
+            }
         } else {
             activeLoopClip = nil
         }
@@ -225,6 +230,16 @@ final class LumiVideoEngine {
         }
 
         player.play()
+    }
+
+    private func startLooper(with loopItem: AVPlayerItem) {
+        deferredLoopItem = nil
+        looper = AVPlayerLooper(
+            player: player,
+            templateItem: loopItem,
+            timeRange: .invalid,
+            existingItemsOrdering: .loopingItemsFollowExistingItems
+        )
     }
 
     /// Findet die gewünschte Schleife; fehlt sie, wird auf `idle_loop` zurückgegriffen.
@@ -260,7 +275,14 @@ final class LumiVideoEngine {
     private func syncPhaseWithCurrentItem() {
         guard case .oneShot = phase else { return }
         guard let current = player.currentItem else {
-            if looper == nil {
+            if let deferredLoopItem, let activeLoopClip {
+                // Alle Einmal-Clips sind (fehlerhaft) weggefallen: direkt in die Schleife.
+                oneShotItems = []
+                startLooper(with: deferredLoopItem)
+                player.isMuted = true
+                phase = .looping(activeLoopClip)
+                player.play()
+            } else if looper == nil {
                 oneShotItems = []
                 phase = .unavailable
             }
@@ -269,6 +291,9 @@ final class LumiVideoEngine {
         if let index = oneShotItems.firstIndex(where: { $0.item === current }) {
             // Nächster Einmal-Clip der Reihe läuft (z. B. Intro nach dem Aufwachen).
             oneShotItems.removeFirst(index)
+            if oneShotItems.count == 1, let deferredLoopItem {
+                startLooper(with: deferredLoopItem)
+            }
             let clip = oneShotItems[0].clip
             player.isMuted = !clip.playsOwnAudio
             if phase != .oneShot(clip) {
