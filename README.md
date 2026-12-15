@@ -1,4 +1,4 @@
-# LUMI – iOS-App (Modul 1 + 2)
+# LUMI – iOS-App (Module 1–4)
 
 ## Inhalt
 ```text
@@ -8,7 +8,6 @@ LUMI/
 ├── Core/Media/     LumiClip.swift, LumiVideoEngine.swift, LumiVideoView.swift
 ├── DesignSystem/   Theme.swift, GlowingGlassButton.swift, NightSkyBackground.swift
 ├── Features/Intro/ IntroView.swift (inkl. MainMenuView)
-├── Features/Shared/UpcomingModuleView.swift (Zwischen-Screen bis Nest/Geschichten/Eltern gebaut sind)
 └── Resources/Video/ intro_landing.mp4, idle_loop.mp4
 ```
 
@@ -97,3 +96,34 @@ backend/token-server/                      Cloudflare Worker: einziger Ort mit d
 - Rätselkarte, Antwort-Knöpfe, Geschichtentitel und Stimmung steuert das Modell über Tool-Calls. `alert_parents` zeigt „Bitte hol kurz Mama oder Papa ans Handy“ und legt einen Hinweis im Elternbereich ab.
 - Fehlen Clips wie `speaking.mp4` oder `happy.mp4`, läuft `idle_loop` ruhig weiter. Neue Clips werden automatisch genutzt, sobald die Datei mit passendem Namen im Bundle liegt.
 - CI-Screenshots `08`–`10` zeigen Begrüßung, Rätsel und Eltern-Hinweis im Demo-Modus (`-LUMIStartScreen conversation -LUMIRealtimeDemo greeting|riddle|alert`).
+
+## Modul 4: Nest-Geschichten (offline)
+
+```text
+LUMI/
+├── Core/Stories/NestStory.swift             # Geschichte, Katalog aus stories.json, Dauer-Cache
+├── Core/Stories/StoryNarrator.swift         # Abspielen: Audiodatei (Lumis Stimme) oder Systemstimme als Ersatz
+├── Core/Persistence/Models/StoryListenRecord.swift  # „Zuletzt gehört“ (Titel + Datum, lokal)
+├── Features/OfflineStories/OfflineStoriesView.swift  # Liste der drei Geschichten
+├── Features/OfflineStories/StoryPlayerView.swift     # Player mit Titelkarte, Fortschritt, Gute-Nacht-Ende
+├── Features/OfflineStories/StoryPlayerModel.swift    # Zustände bereit → läuft ⇄ pausiert → zu Ende
+└── Resources/Stories/stories.json + story_<id>.m4a   # Texte und fertige Audiodateien
+tools/story-audio/generate_story_audio.py    # erzeugt die .m4a einmalig (OpenAI TTS, Stimme „coral“)
+.github/workflows/story-audio.yml            # läuft bei Textänderungen und committet die Audiodateien
+```
+
+### Verhalten
+- **Geschichten** im Hauptmenü öffnet drei große Karten. Ein Tipp öffnet den Player; Abspielen startet die Geschichte.
+- Während der Geschichte läuft Lumis ruhige Augen-zu-Schleife stumm. Die Geschichte läuft auch bei Stummschalter und gesperrtem Bildschirm weiter (Hintergrund-Audio).
+- Am Ende wird der Bildschirm dunkel („Gute Nacht!“), nach 12 Sekunden schläft Lumi wieder ein (Start-Ritual).
+- Ohne Audiodatei liest die deutsche Systemstimme des iPhones vor, damit die App nie stumm bleibt.
+
+### Datenschutz
+- Kein Netzwerk, kein Mikrofon. An OpenAI gehen nur einmalig im Workflow die fest geschriebenen Geschichtentexte, nie Kinderdaten.
+- „Zuletzt gehört“ wird nur lokal gespeichert und nur, wenn im Nest ein Kind ausgewählt wurde. Eltern sehen und löschen die Einträge im Elternbereich.
+
+### Geschichten ändern
+Text in `LUMI/Resources/Stories/stories.json` ändern und pushen. Der Workflow „Geschichten-Audio erzeugen“ spricht nur geänderte Geschichten neu (Repo-Secret `OPENAI_API_KEY`) und committet die Dateien in denselben Branch.
+
+### CI
+Screenshots `12_geschichten`, `13_geschichte_bereit`, `14_geschichte_laeuft`, `15_geschichte_gute_nacht` (`-LUMIStartScreen stories|story`, `-LUMIStoryDemo playing|finished`).

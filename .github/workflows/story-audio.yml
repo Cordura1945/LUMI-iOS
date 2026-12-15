@@ -1,0 +1,64 @@
+name: Geschichten-Audio erzeugen
+
+# Erzeugt die Audiodateien der Nest-Geschichten einmalig mit Lumis Stimme und committet sie
+# in denselben Branch. Läuft automatisch, wenn sich die Geschichtentexte ändern, oder manuell.
+# Benötigtes Repo-Secret: OPENAI_API_KEY (verlässt nie den Workflow, landet nie in der App).
+on:
+  push:
+    paths:
+      - LUMI/Resources/Stories/stories.json
+      - tools/story-audio/generate_story_audio.py
+      - .github/workflows/story-audio.yml
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Alle Geschichten neu erzeugen
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: story-audio-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    name: Geschichten sprechen lassen
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ffmpeg bereitstellen
+        run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+
+      - name: Audio erzeugen
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          if [ "${{ inputs.force }}" = "true" ]; then
+            python3 -I tools/story-audio/generate_story_audio.py --force
+          else
+            python3 -I tools/story-audio/generate_story_audio.py
+          fi
+
+      - name: Ergebnis committen
+        run: |
+          git add LUMI/Resources/Stories tools/story-audio/manifest.json
+          if git diff --cached --quiet; then
+            echo "Keine Änderungen."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Geschichten-Audio mit Lumis Stimme erzeugt"
+          git push
+
+      - name: Hörproben hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: nest-geschichten-audio
+          path: LUMI/Resources/Stories/*.m4a
+          if-no-files-found: ignore

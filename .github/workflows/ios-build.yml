@@ -126,6 +126,12 @@ jobs:
           shot 10_gespraech_eltern_hinweis -LUMISeedDemoProfiles -LUMIStartScreen conversation -LUMIRealtimeDemo alert
           shot 11_gespraech_ende -LUMISeedDemoProfiles -LUMIStartScreen conversation -LUMIRealtimeDemo goodnight
 
+          # Modul 4: Nest-Geschichten (offline)
+          shot 12_geschichten -LUMIStartScreen stories
+          shot 13_geschichte_bereit -LUMISeedDemoProfiles -LUMIStartScreen story
+          shot 14_geschichte_laeuft -LUMISeedDemoProfiles -LUMIStartScreen story -LUMIStoryDemo playing
+          shot 15_geschichte_gute_nacht -LUMISeedDemoProfiles -LUMIStartScreen story -LUMIStoryDemo finished
+
       - name: Ergebnisse hochladen
         if: always()
         uses: actions/upload-artifact@v4

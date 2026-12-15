@@ -28,6 +28,9 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIRequiresFullScreen: true
+        # Nest-Geschichten laufen weiter, wenn sich der Bildschirm sperrt
+        UIBackgroundModes:
+          - audio
         ITSAppUsesNonExemptEncryption: false
         NSMicrophoneUsageDescription: Lumi hört deinem Kind im Gespräch zu. Es werden keine Aufnahmen gespeichert.
         # Adresse des eigenen Token-Servers und App-Kennung. Kommen aus den Build-Einstellungen
@@ -39,8 +42,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: de.lumi.app
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
-        MARKETING_VERSION: 0.3.0
-        CURRENT_PROJECT_VERSION: 3
+        MARKETING_VERSION: 0.4.0
+        CURRENT_PROJECT_VERSION: 4
         LUMI_TOKEN_SERVER_URL: https://lumi-token-server.text2nym.workers.dev/session
         LUMI_CLIENT_TOKEN: 9147853d9871748faf5fc00172bf74e7cac7e0b722528be8
     scheme:

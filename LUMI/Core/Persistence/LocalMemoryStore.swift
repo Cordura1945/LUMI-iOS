@@ -60,7 +60,7 @@ struct LocalMemoryStore {
         try context.save()
     }
 
-    /// Löscht ein Profil samt seinen Gesprächen und Eltern-Hinweisen.
+    /// Löscht ein Profil samt seinen Gesprächen, Eltern-Hinweisen und gehörten Geschichten.
     func delete(_ profile: ChildProfile) throws {
         let childID = profile.id
         for log in try context.fetch(FetchDescriptor<ConversationLog>(predicate: #Predicate { $0.childID == childID })) {
@@ -68,6 +68,9 @@ struct LocalMemoryStore {
         }
         for alert in try context.fetch(FetchDescriptor<ParentAlertRecord>(predicate: #Predicate { $0.childID == childID })) {
             context.delete(alert)
+        }
+        for listen in try context.fetch(FetchDescriptor<StoryListenRecord>(predicate: #Predicate { $0.childID == childID })) {
+            context.delete(listen)
         }
         context.delete(profile)
         try context.save()
@@ -164,6 +167,48 @@ struct LocalMemoryStore {
         try context.save()
     }
 
+    // MARK: - Nest-Geschichten
+
+    static let maxStoryListensPerChild = 30
+
+    /// Merkt sich, dass ein Kind eine Nest-Geschichte gestartet hat. Die ältesten Einträge fallen bei Überlauf weg.
+    @discardableResult
+    func recordStoryListen(_ story: NestStory, childID: UUID, now: Date = .now) throws -> StoryListenRecord {
+        let record = StoryListenRecord(childID: childID, storyID: story.id, storyTitle: story.title, listenedAt: now)
+        context.insert(record)
+        try context.save()
+        let existing = try storyListens(childID: childID)
+        if existing.count > Self.maxStoryListensPerChild {
+            for old in existing.dropFirst(Self.maxStoryListensPerChild) {
+                context.delete(old)
+            }
+            try context.save()
+        }
+        return record
+    }
+
+    /// Gehörte Geschichten, neueste zuerst; ohne `childID` für alle Kinder.
+    func storyListens(childID: UUID? = nil) throws -> [StoryListenRecord] {
+        let sort = [SortDescriptor(\StoryListenRecord.listenedAt, order: .reverse)]
+        if let childID {
+            let targetID = childID
+            return try context.fetch(FetchDescriptor<StoryListenRecord>(predicate: #Predicate { $0.childID == targetID }, sortBy: sort))
+        }
+        return try context.fetch(FetchDescriptor<StoryListenRecord>(sortBy: sort))
+    }
+
+    func removeStoryListen(_ record: StoryListenRecord) throws {
+        context.delete(record)
+        try context.save()
+    }
+
+    func clearStoryListens() throws {
+        for record in try context.fetch(FetchDescriptor<StoryListenRecord>()) {
+            context.delete(record)
+        }
+        try context.save()
+    }
+
     // MARK: - Eltern-Einstellungen
 
     /// Liefert die Einstellungen und legt sie beim ersten Aufruf mit Standardwerten an.
@@ -194,7 +239,7 @@ struct LocalMemoryStore {
 
     // MARK: - Alles löschen
 
-    /// Löscht sofort und unwiderruflich alle Profile, Gespräche, Eltern-Hinweise und Einstellungen und legt frische Standard-Einstellungen an.
+    /// Löscht sofort und unwiderruflich alle Profile, Gespräche, Eltern-Hinweise, gehörten Geschichten und Einstellungen und legt frische Standard-Einstellungen an.
     func deleteAllData() throws {
         for profile in try context.fetch(FetchDescriptor<ChildProfile>()) {
             context.delete(profile)
@@ -207,6 +252,9 @@ struct LocalMemoryStore {
         }
         for alert in try context.fetch(FetchDescriptor<ParentAlertRecord>()) {
             context.delete(alert)
+        }
+        for listen in try context.fetch(FetchDescriptor<StoryListenRecord>()) {
+            context.delete(listen)
         }
         try context.save()
         try settings()

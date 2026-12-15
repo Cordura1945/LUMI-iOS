@@ -6,8 +6,9 @@ import SwiftData
 ///
 /// - `-LUMIInMemoryStore`: flüchtiger Speicher statt der echten Datenbank
 /// - `-LUMISeedDemoProfiles`: drei Beispielkinder anlegen
-/// - `-LUMIStartScreen nest|gate|parents|editor|conversation`: direkt auf einem Screen starten
-///   (`conversation` wählt das erste Kinderprofil aus)
+/// - `-LUMIStartScreen nest|gate|parents|editor|conversation|stories|story`: direkt auf einem Screen starten
+///   (`conversation` und `story` wählen das erste Kinderprofil aus; `story` öffnet die erste Nest-Geschichte)
+/// - `-LUMIStoryDemo playing|finished`: Nest-Geschichte sofort abspielen bzw. gleich den Gute-Nacht-Zustand zeigen
 /// - `-LUMIRealtimeDemo [greeting|riddle|alert|goodnight]`: Offline-Lumi statt echter Verbindung
 /// - `-LUMISkipSleepScreen`: ohne „Lumi schläft“ direkt ins Intro (bei `-LUMIStartScreen` automatisch)
 enum DebugLaunchOptions {
@@ -41,6 +42,10 @@ enum DebugLaunchOptions {
         case "parents": return [.nest, .parentDashboard]
         case "editor": return [.nest, .parentDashboard, .profileEditor(profileID: nil)]
         case "conversation": return [.nest, .conversation]
+        case "stories": return [.offlineStories]
+        case "story":
+            guard let firstStory = StoryCatalog.bundled.stories.first else { return [.offlineStories] }
+            return [.offlineStories, .storyPlayer(storyID: firstStory.id)]
         default: return []
         }
     }
@@ -59,9 +64,29 @@ enum DebugLaunchOptions {
         return .greeting
     }
 
-    /// Beim Direktstart ins Gespräch: erstes Kinderprofil als zuhörendes Kind.
+    enum StoryDemoState: String {
+        case playing
+        case finished
+    }
+
+    /// Zustand des Geschichten-Players für Screenshots.
+    static var storyDemoState: StoryDemoState? {
+        guard
+            let flagIndex = arguments.firstIndex(of: "-LUMIStoryDemo"),
+            arguments.indices.contains(flagIndex + 1)
+        else { return nil }
+        return StoryDemoState(rawValue: arguments[flagIndex + 1])
+    }
+
+    /// Beim Direktstart ins Gespräch oder in eine Geschichte: erstes Kinderprofil als zuhörendes Kind.
     static func startChildID(_ context: ModelContext) -> UUID? {
-        guard startPath.contains(.conversation) else { return nil }
+        let needsChild = startPath.contains { route in
+            switch route {
+            case .conversation, .storyPlayer: true
+            default: false
+            }
+        }
+        guard needsChild else { return nil }
         do {
             return try LocalMemoryStore(context: context).profiles().first?.id
         } catch {

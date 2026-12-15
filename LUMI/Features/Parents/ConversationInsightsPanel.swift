@@ -2,7 +2,7 @@ import OSLog
 import SwiftData
 import SwiftUI
 
-/// Elternbereich: Hinweise aus Gesprächen, heutige Gesprächszeit, letzte Geschichten und gemerkte Fakten.
+/// Elternbereich: Hinweise aus Gesprächen, heutige Gesprächszeit, letzte Geschichten, gehörte Nest-Geschichten und gemerkte Fakten.
 struct ConversationInsightsPanel: View {
     let profiles: [ChildProfile]
     let dailyLimitMinutes: Int
@@ -10,9 +10,11 @@ struct ConversationInsightsPanel: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \ParentAlertRecord.createdAt, order: .reverse) private var alerts: [ParentAlertRecord]
     @Query(sort: \ConversationLog.startedAt, order: .reverse) private var logs: [ConversationLog]
+    @Query(sort: \StoryListenRecord.listenedAt, order: .reverse) private var storyListens: [StoryListenRecord]
 
     private static let logger = Logger(subsystem: "de.lumi.app", category: "ConversationInsights")
     private static let maxListedConversations = 5
+    private static let maxListedStoryListens = 8
 
     private var store: LocalMemoryStore {
         LocalMemoryStore(context: modelContext)
@@ -24,6 +26,7 @@ struct ConversationInsightsPanel: View {
                 alertsPanel
             }
             conversationsPanel
+            storiesPanel
             factsPanel
         }
     }
@@ -84,6 +87,52 @@ struct ConversationInsightsPanel: View {
             }
 
             Text("Gespeichert werden nur Dauer und Geschichtentitel – keine Tonaufnahmen und keine Mitschrift.")
+                .font(LumiFont.nunito(14, weight: .semibold))
+                .foregroundStyle(LumiColor.textMutedStar)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    // MARK: - Nest-Geschichten
+
+    private var storiesPanel: some View {
+        LumiPanel(title: "Nest-Geschichten", systemImage: "book.fill") {
+            if storyListens.isEmpty {
+                Text("Noch keine Geschichte gehört.")
+                    .font(LumiFont.nunito(16, weight: .semibold))
+                    .foregroundStyle(LumiColor.textMutedStar)
+            }
+
+            ForEach(Array(storyListens.prefix(Self.maxListedStoryListens))) { listen in
+                Button {
+                    remove(listen)
+                } label: {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(listen.storyTitle)
+                                .foregroundStyle(LumiColor.textWarmWhite)
+                                .multilineTextAlignment(.leading)
+                            Text("\(childName(listen.childID)) · \(listen.listenedAt.formatted(date: .abbreviated, time: .shortened))")
+                                .font(LumiFont.nunito(14, weight: .semibold))
+                        }
+                        Spacer()
+                        Image(systemName: "xmark.circle.fill")
+                    }
+                    .padding(.vertical, 6)
+                }
+                .buttonStyle(LumiChipStyle(isSelected: false))
+                .accessibilityLabel("\(listen.storyTitle), \(childName(listen.childID)), entfernen")
+            }
+
+            if !storyListens.isEmpty {
+                Button("Verlauf der Geschichten leeren") {
+                    clearStoryListens()
+                }
+                .buttonStyle(LumiChipStyle(isSelected: true))
+                .frame(minHeight: LumiMetrics.minTouchTarget)
+            }
+
+            Text("Die Geschichten laufen ohne Internet. Gespeichert werden nur Titel und Datum, wenn vorher im Nest ein Kind ausgewählt wurde.")
                 .font(LumiFont.nunito(14, weight: .semibold))
                 .foregroundStyle(LumiColor.textMutedStar)
                 .fixedSize(horizontal: false, vertical: true)
@@ -152,6 +201,22 @@ struct ConversationInsightsPanel: View {
             try store.acknowledge(alert)
         } catch {
             Self.logger.error("Hinweis nicht bestätigt: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    private func remove(_ listen: StoryListenRecord) {
+        do {
+            try store.removeStoryListen(listen)
+        } catch {
+            Self.logger.error("Geschichte nicht aus dem Verlauf entfernt: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    private func clearStoryListens() {
+        do {
+            try store.clearStoryListens()
+        } catch {
+            Self.logger.error("Geschichten-Verlauf nicht geleert: \(error.localizedDescription, privacy: .public)")
         }
     }
 

@@ -7,7 +7,7 @@ import SwiftData
 /// - Dateischutz `completeUnlessOpen` für Ordner und Datenbank-Dateien
 /// - Ordner vom iCloud-/iTunes-Backup ausgenommen
 enum LumiPersistence {
-    static let schema = Schema([ChildProfile.self, ParentSettings.self, ConversationLog.self, ParentAlertRecord.self])
+    static let schema = Schema([ChildProfile.self, ParentSettings.self, ConversationLog.self, ParentAlertRecord.self, StoryListenRecord.self])
 
     private static let logger = Logger(subsystem: "de.lumi.app", category: "Persistence")
     private static let directoryName = "LUMIStore"

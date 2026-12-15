@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "stories": [
+    {
+      "id": "fips",
+      "title": "Fips, der kleine Sternenkäfer",
+      "teaser": "Ein Käfer mit leuchtendem Bauch bringt allen Tieren ein Traumlicht.",
+      "systemImage": "sparkles",
+      "paragraphs": [
+        "Mach es dir ganz gemütlich. Kuschel dich in deine Decke. Ich, Lumi, halte meine Laterne für dich, und jetzt erzähle ich dir von Fips, dem kleinen Sternenkäfer.",
+        "Fips wohnt am Rand vom Wald, unter einem großen, weichen Farnblatt. Er ist so klein wie ein Gänseblümchen. Und sein Bauch leuchtet. Nicht hell und grell, sondern sanft und golden, wie ein kleiner Stern.",
+        "Jeden Abend, wenn der Himmel dunkelblau wird, krabbelt Fips aus seinem Farnhaus. Er streckt seine sechs Beinchen. Eins, zwei, drei, vier, fünf, sechs. Dann breitet er seine Flügel aus und summt ganz leise: Summ, summ, summ.",
+        "Fips hat nämlich eine wichtige Aufgabe. Er bringt allen Tieren im Wald ein kleines Traumlicht. Zuerst fliegt er zur Maus Mila. Mila liegt schon in ihrem Nest aus Heu. Fips leuchtet ein bisschen heller, und ein winziger goldener Funke fällt auf Milas Nase. Mila lächelt im Schlaf. Jetzt träumt sie von süßen Körnern.",
+        "Dann fliegt Fips weiter, zum alten Baumstamm. Dort schläft der Igel Igor, zusammengerollt wie eine stachelige Kugel. Fips summt ganz leise, damit Igor nicht aufwacht. Ein goldener Funke fällt auf Igors Stacheln. Igor seufzt zufrieden. Jetzt träumt er von weichem Moos.",
+        "Fips fliegt über die Wiese. Das Gras wiegt sich im Wind, hin und her, hin und her. Am Teich schläft die Ente Emma, den Kopf unter dem Flügel. Auch Emma bekommt einen goldenen Funken. Sie träumt vom warmen Sonnenschein auf dem Wasser.",
+        "Und so fliegt Fips von Tier zu Tier. Zum Hasen, zum Eichhörnchen, zur kleinen Schnecke auf dem Stein. Jedes Tier bekommt ein Traumlicht. Und überall im Wald wird es still und warm und friedlich.",
+        "Nach einer Weile wird Fips selbst ein bisschen müde. Seine Flügel werden schwer. Sein Bauch leuchtet nur noch ganz leise. Langsam, ganz langsam, fliegt er zurück zu seinem Farnhaus.",
+        "Er krabbelt unter das weiche, grüne Blatt. Er kuschelt sich in sein Bett aus Moos. Und dann passiert etwas Schönes: Oben am Himmel funkelt ein Stern, nur für ihn. Der Stern schickt Fips sein eigenes Traumlicht.",
+        "Fips schließt die Augen. Sein Bauch glimmt noch einmal golden auf, ganz sacht. Dann schläft er. Und der ganze Wald schläft mit ihm.",
+        "Und jetzt darfst du auch deine Augen zumachen. Vielleicht kommt ja Fips heute Nacht vorbei und bringt dir ein kleines Traumlicht. Gute Nacht. Schlaf schön."
+      ]
+    },
+    {
+      "id": "wilma",
+      "title": "Wilma, die Wolke, die nicht müde war",
+      "teaser": "Eine kleine Wolke möchte noch spielen und findet ihren Schlafplatz.",
+      "systemImage": "cloud.moon.fill",
+      "paragraphs": [
+        "Kuschel dich ein. Atme einmal tief ein und wieder aus. Ich, Lumi, erzähle dir heute von Wilma, einer kleinen, weißen Wolke.",
+        "Wilma ist eine besonders flauschige Wolke. Sie sieht aus wie ein Kissen aus Watte. Den ganzen Tag ist sie über den Himmel gezogen. Sie hat Schatten auf die Kühe gemacht. Sie hat mit den Vögeln Fangen gespielt. Und sie hat sich in einen Hasen verwandelt und dann in ein Schiff.",
+        "Jetzt geht die Sonne unter. Der Himmel wird rosa, dann orange, dann ganz dunkelblau. Alle anderen Wolken ziehen langsam hinter die Berge, um zu schlafen. Aber Wilma ruft: Ich bin noch gar nicht müde! Ich will noch spielen!",
+        "Da kommt der Abendwind vorbei. Er weht ganz leise: Wuuusch. Komm, Wilma, sagt er, ich zeige dir etwas. Und er schiebt die kleine Wolke sanft über das Land.",
+        "Sie schweben über einen Bauernhof. Dort schlafen die Kühe im Stall, dicht beieinander. Sie schweben über einen Wald. Dort schlafen die Vögel in ihren Nestern, die Köpfchen unter den Federn. Sie schweben über ein Dorf. Dort gehen in den Fenstern die Lichter aus, eins nach dem anderen.",
+        "Wilma wird ganz still. Alle schlafen, flüstert sie. Ja, sagt der Abendwind. Wer schläft, sammelt neue Kraft für morgen. Morgen kannst du wieder spielen, so viel du magst.",
+        "Dann zeigt der Wind ihr einen Platz. Es ist ein runder, weicher Hügel, gleich neben dem Mond. Der Mond lächelt freundlich und leuchtet silbern. Hier ist es schön, sagt Wilma leise. Hier ist es warm und hell.",
+        "Die Sterne fangen an zu funkeln. Es klingt fast wie ein leises Lied. Bling, bling, bling. Wilma macht sich ganz rund. Sie wird ein bisschen kleiner und noch ein bisschen weicher.",
+        "Weißt du was, Wind, sagt Wilma und gähnt ganz groß. Jetzt bin ich doch ein kleines bisschen müde. Der Wind streicht ihr sanft über den Wattebauch. Schlaf gut, kleine Wolke, flüstert er.",
+        "Und Wilma schläft ein, auf dem weichen Hügel neben dem Mond. Sie träumt davon, morgen ein Schiff zu sein, das über den blauen Himmel segelt.",
+        "Und du darfst jetzt auch ganz weich und rund werden, wie Wilma. Mach die Augen zu. Morgen ist ein neuer Tag zum Spielen. Gute Nacht. Schlaf schön."
+      ]
+    },
+    {
+      "id": "ida",
+      "title": "Igel Ida und das Mondblatt",
+      "teaser": "Ida sucht das weichste Blatt für ihr Bett. Ihre Freunde helfen mit.",
+      "systemImage": "leaf.fill",
+      "paragraphs": [
+        "Mach es dir bequem. Ich, Lumi, stelle meine Laterne neben dich, und jetzt erzähle ich dir von Ida, einem kleinen Igel.",
+        "Ida wohnt in einem Laubhaufen unter einer alten Eiche. Sie hat eine spitze Nase, kleine, runde Ohren und viele, viele weiche Stacheln. Wenn es draußen kühl wird, baut sich Ida jeden Abend ein gemütliches Bett.",
+        "Heute Abend möchte Ida etwas ganz Besonderes. Ich suche das weichste Blatt im ganzen Wald, sagt sie. Damit wird mein Bett das schönste Bett der Welt. Und sie tippelt los. Tapp, tapp, tapp.",
+        "Zuerst trifft sie die Maus Mo. Mo, weißt du, wo das weichste Blatt ist? Mo überlegt und zeigt auf ein Ahornblatt. Ida streicht darüber. Es ist schön rot, sagt sie, aber es ist ein bisschen kratzig. Mo nickt. Dann komme ich mit und helfe dir suchen.",
+        "Zusammen tippeln sie weiter. Tapp, tapp, tapp. Trippel, trippel, trippel. Da sitzt die Schnecke Selma auf einem Pilz. Selma, kennst du das weichste Blatt im Wald? Selma sagt ganz langsam: Viiielleicht. Schaut mal beim Bach. Dort wachsen die Blätter wie Samt.",
+        "Am Bach plätschert das Wasser leise. Pitsch, patsch, pitsch. Ida findet ein großes Blatt vom Huflattich. Es ist weich, sagt sie, aber es ist ein bisschen nass. Mo lacht leise. Selma ist inzwischen auch angekommen, ganz langsam, aber sie ist da.",
+        "Jetzt sind sie zu dritt, und der Mond steigt über die Bäume. Sein silbernes Licht fällt auf den Waldboden. Und da sieht Ida es: Mitten im Moos liegt ein Blatt, das schimmert silbern im Mondlicht. Es ist rund und zart und weich wie eine Feder.",
+        "Das ist ein Mondblatt, flüstert Selma. Ida hebt es vorsichtig hoch. Es ist warm und trocken und ganz, ganz weich. Danke, ihr zwei, sagt Ida. Ohne euch hätte ich es nicht gefunden.",
+        "Mo und Selma bringen Ida nach Hause. Ida legt das Mondblatt oben auf ihr Laubbett. Sie kuschelt sich hinein und rollt sich zu einer kleinen, runden Kugel. Mo kuschelt sich an ihre eine Seite, Selma an die andere.",
+        "Der Mond schaut durch die Zweige und lächelt. Ida gähnt. Mo gähnt. Und Selma gähnt ganz, ganz langsam. Dann schlafen alle drei ein, warm und geborgen.",
+        "Und du liegst jetzt auch in deinem weichen Bett, genauso warm wie Ida auf ihrem Mondblatt. Mach die Augen zu. Gute Nacht. Schlaf schön."
+      ]
+    }
+  ]
+}

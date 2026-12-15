@@ -339,7 +339,7 @@ private struct RiddleCardView: View {
 }
 
 /// Warmes Papier (Textur aus dem Asset-Katalog) für Lumis Sprechblase und die Rätselkarte.
-private struct PaperBackground<S: InsettableShape>: View {
+struct PaperBackground<S: InsettableShape>: View {
     let shape: S
 
     var body: some View {

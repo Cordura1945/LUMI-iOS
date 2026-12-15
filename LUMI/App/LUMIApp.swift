@@ -64,7 +64,9 @@ struct RootView: View {
         case .conversation:
             ConversationStageView()
         case .offlineStories:
-            UpcomingModuleView(route: route)
+            OfflineStoriesView()
+        case .storyPlayer(let storyID):
+            StoryPlayerView(storyID: storyID)
         case .parentalGate:
             ParentalGateView()
         case .parentDashboard:

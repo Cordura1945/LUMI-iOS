@@ -4,6 +4,7 @@ import OSLog
 /// Verwaltet die AVAudioSession.
 /// - Außerhalb des Gesprächs: ruhige Wiedergabe (`.ambient`), respektiert den Stummschalter.
 /// - Im Live-Gespräch: `.playAndRecord` mit `.voiceChat` (Echo-Unterdrückung, Lautsprecher).
+/// - Bei Nest-Geschichten: `.playback`, damit die Geschichte auch bei Stummschalter und gesperrtem Bildschirm weiterläuft.
 enum AudioSessionManager {
     private static let logger = Logger(subsystem: "de.lumi.app", category: "AudioSession")
 
@@ -44,6 +45,28 @@ enum AudioSessionManager {
             try session.setActive(false, options: [.notifyOthersOnDeactivation])
         } catch {
             logger.error("Sprach-Session konnte nicht beendet werden: \(error.localizedDescription, privacy: .public)")
+        }
+        configureForAmbientPlayback()
+    }
+
+    /// Wiedergabe für Nest-Geschichten: läuft trotz Stummschalter und im Hintergrund (UIBackgroundModes: audio).
+    static func configureForStoryPlayback() {
+        let session = AVAudioSession.sharedInstance()
+        do {
+            try session.setCategory(.playback, mode: .spokenAudio, options: [])
+            try session.setActive(true)
+        } catch {
+            logger.error("Geschichten-Wiedergabe konnte nicht vorbereitet werden: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// Beendet die Geschichten-Wiedergabe und kehrt zur ruhigen Wiedergabe zurück.
+    static func endStoryPlayback() {
+        let session = AVAudioSession.sharedInstance()
+        do {
+            try session.setActive(false, options: [.notifyOthersOnDeactivation])
+        } catch {
+            logger.error("Geschichten-Wiedergabe konnte nicht beendet werden: \(error.localizedDescription, privacy: .public)")
         }
         configureForAmbientPlayback()
     }
