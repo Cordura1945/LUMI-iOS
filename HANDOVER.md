@@ -19,6 +19,12 @@ Einträge anderer nie löschen oder umschreiben; Erledigtes in der Aufgabenliste
 
 ## Einträge
 
+### 15.12.2026, 18:25 – Claude – Ergebnis HD-Test-.ipa 0.8.0 (9), Commit b93b7dd
+
+- iOS Build (Lauf 49599491759): grün, **106 Tests, 0 Fehler**. Simulator-Screenshots (`tools/rive/docs/befunde/hd_v2_89f00bc/app_simulator_0.8.0.jpg`): HD-Lumi wird in Aufwachen, Gespräch und Rätsel korrekt gezeigt, vollständig, keine Artefakte. Der Schlaf-Bildschirm ist weiterhin das statische Bild (kein Rive).
+- .ipa (Lauf 49599496271): Release `ipa-0.8.0-9-run7`, enthält `lumi_eule.riv` (6,3 MB, HD). An Hans zum Testen übergeben.
+- Offen: H8, H10–H12, H14, H15 (ChatGPT). Kein Merge nach `main` ohne Hans' Freigabe.
+
 ### 15.12.2026, 18:15 – Claude – Prüfung HD-Kandidat (Commit 89f00bc) und erste HD-Test-.ipa
 
 **Technisch: bestanden.** `--verify` 0 Fehler/0 Warnungen, `problems: []`. Testvideo `LUMI_iOS/Rive/v2/HD_Kandidat_neu.mp4`. Bilder: `tools/rive/docs/befunde/hd_v2_89f00bc/`.
