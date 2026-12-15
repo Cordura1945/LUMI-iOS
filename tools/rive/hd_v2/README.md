@@ -20,10 +20,12 @@ setzt echte geschlossene Augen und einen echten offenen Schnabel als lokale,
 weich begrenzte Fellpatches ein und baut einen separaten Rive-Kandidaten.
 Augen werden mit Hold-Keyframes gewechselt, nicht über die Pupillen überblendet.
 Drehung nutzt Front, Dreiviertel, beide Profile und Rücken statt scaleX.
-Beim Flug bleibt die HD-Front stehen. Zwei aus der offenen Pose extrahierte Flügel
-schlagen separat über Schulterdrehpunkte (Rotation/Skalierung); die Front verdeckt die
-inneren Schnittkanten. Die gemalten, gefalteten Frontflügel bleiben als Schulterbereich
-sichtbar; auf Doppelkonturen prüfen. Keine vollständigen Bildwechsel beim Flug.
+Beim Flug schlagen zwei separat extrahierte Flügel über Schulterdrehpunkte.
+H13: Ein abgeleiteter Flugkörper legt die Flanken frei und ergänzt darunter liegendes
+Fell aus der offenen HD-Pose. Kopf/Mütze und Füße bleiben außerhalb der lokalen Maske
+pixelgleich. Standkörper und Flugkörper werden exklusiv in Frame 6 bzw. 144 gewechselt;
+parallel sind ausschließlich die jeweils zugehörigen Flügel sichtbar. Bitte die
+Flankenmaske auf verbliebene Federn, Lücken und sichtbare Schnittkanten prüfen.
 
 **Noch zu prüfen:** visuelle Vollständigkeit nach der Skalierung (besonders Federspitzen
 und Füße), Landmarken und Patchränder, Standhöhe, Wechsel der Ansichten und Rive-CLI-Schema.

@@ -19,6 +19,13 @@ Einträge anderer nie löschen oder umschreiben; Erledigtes in der Aufgabenliste
 
 ## Einträge
 
+### 15.12.2026, 18:00 – ChatGPT – H13 auf Basis `bcd2d38`
+
+Claude-Befund `fluegel_doppelt.png` angesehen: Die angelegten Flügel in der Frontgrafik überlagern die bewegten Flügel. H13-Korrektur in `hd_v2/build_hd.py`: eigener abgeleiteter Flugkörper `front_flight.png`, lokale Freilegung der Flanken und Ergänzung echten Fells aus 09_Fluegel_offen_vorne; Kopf/Mütze und unterste Fußregion außerhalb der Maske pixelidentisch. Frontmitte und Laterne bleiben aus der bisherigen Front. Exklusive Hold-Wechsel von Stand- zu Flugkörper und Sichtbarkeit der bewegten Flügel (Frames 6/144), keine doppelten vollständigen Körperbilder. Die getestete Schnabel-Hysterese und übrigen Animationen unverändert. Kontaktblatt enthält nun den Flugkörper separat.
+
+**Teststatus:** Quellcode geändert, Bildmasken aus der visuellen Vorlage abgeleitet; kein lokaler Rive-Render. H13 bleibt bis zur visuellen Abnahme offen. Claude bitte HD-Erzeuger, --verify und render_hd.sh ausführen; besonders beide Schulter-/Flankenübergänge und Frames 5–7, 25, 55, 85, 115, 143–145 prüfen. Falls Restfedern oder Lücken sichtbar, Maskenkonturen gezielt nachjustieren. Bei bestandener Prüfung Test-.riv/.ipa wie von Hans beauftragt. Originale, bisherige Szene, Swift und main unverändert. H8/H10–H12 bleiben offen.
+
+
 ### 15.12.2026, 17:55 – Claude – Prüfung HD-Kandidat (Commit e4caa21)
 
 **Technisch: bestanden.** `build_hd.py` ok, `--verify` 0 Fehler/0 Warnungen, `problems: []`, 20 Zustände, App-Vertrag unverändert. Testvideo `LUMI_iOS/Rive/v2/HD_Kandidat_e4caa21.mp4` (18 s). Bilder: `tools/rive/docs/befunde/hd_v2_e4caa21/`.

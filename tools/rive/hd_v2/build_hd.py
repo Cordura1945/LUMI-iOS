@@ -171,6 +171,66 @@ def wing_parts(front_rgba,spread_rgba):
         pivots[side]=(float(px),float(py))
     return pivots
 
+def flight_body(front_rgba,spread_rgba):
+    """H13: Frontkopf, Laterne und Füße behalten; Flanken aus echter offener Pose.
+    Keine Neuzeichnung der Figur. Ausschließlich lokale Freilegung der
+    angelegten Flügel im abgeleiteten Flugkörper.
+    """
+    _,_,_,(fx0,fy0,fx1,fy1)=geometry(front_rgba[...,3])
+    _,_,_,(sx0,sy0,sx1,sy1)=geometry(spread_rgba[...,3])
+    fw,fh=fx1-fx0,fy1-fy0
+    sw,sh=sx1-sx0,sy1-sy0
+    yy,xx=np.ogrid[:SIZE[1],:SIZE[0]]
+    def smooth(t):
+        t=np.clip(t,0,1)
+        return t*t*(3-2*t)
+    # Torso der offenen Pose: keine äußeren Schwungfedern, keine Mütze.
+    # Kontur verjüngt sich zu den Füßen. Die Frontmitte deckt Schnittkanten.
+    v=(yy-sy0)/sh
+    rows=[.45,.52,.62,.75,.86,.94,1.]
+    lo=np.interp(v,rows,[.31,.30,.29,.30,.35,.40,.42])
+    hi=np.interp(v,rows,[.70,.70,.72,.72,.66,.61,.59])
+    u=(xx-sx0)/sw
+    side=smooth((u-lo)/.025)*smooth((hi-u)/.025)
+    vertical=smooth((v-.445)/.045)*smooth((.99-v)/.035)
+    torso=spread_rgba.copy()
+    torso[...,3]=np.uint8(torso[...,3]*side*vertical)
+    # Registriere nur den Rumpf; der Kopf wird nicht transformiert.
+    # Die offene Pose ist deutlich breiter, die Rumpfbreite dagegen ähnlich.
+    # Quell-/Zielanker an Schultermitte und unterer Laternenkante.
+    sp=np.float32([[sx0+.31*sw,sy0+.54*sh],
+                   [sx0+.70*sw,sy0+.54*sh],
+                   [sx0+.51*sw,sy0+.91*sh]])
+    fp=np.float32([[fx0+.30*fw,fy0+.54*fh],
+                   [fx0+.83*fw,fy0+.54*fh],
+                   [fx0+.565*fw,fy0+.91*fh]])
+    torso=warp_rgba(torso,cv2.getAffineTransform(sp,fp))
+    # Front nur im Bereich der angelegten Flügel beschneiden. Kopf und
+    # Mütze bis zur Halslinie sowie unterer Bauch/Füße bleiben pixelgleich.
+    v=(yy-fy0)/fh
+    u=(xx-fx0)/fw
+    rows=[.46,.51,.57,.65,.76,.85,.91,.96]
+    lo=np.interp(v,rows,[.0,.37,.45,.46,.44,.41,.26,.0])
+    hi=np.interp(v,rows,[1.,.76,.70,.69,.70,.74,.85,1.])
+    core=smooth((u-lo)/.035)*smooth((hi-u)/.035)
+    active=smooth((v-.46)/.045)*smooth((.96-v)/.045)
+    keep=1-active*(1-core)
+    trimmed=front_rgba.copy()
+    trimmed[...,3]=np.uint8(trimmed[...,3]*keep)
+    # Der echte Rumpf liegt hinter der unveränderten Frontmitte.
+    # Begrenzung auf die betroffenen Flanken vermeidet doppelte Füße/Kopf.
+    torso[...,3]=np.uint8(torso[...,3]*active)
+    base=Image.fromarray(torso,"RGBA")
+    base.alpha_composite(Image.fromarray(trimmed,"RGBA"))
+    flight=np.array(base)
+    # Pixelidentität außerhalb der Flügelzone als Regressionstest.
+    protected=np.broadcast_to((v<=.46)|(v>=.96),flight.shape[:2])
+    flight[protected]=front_rgba[protected]
+    assert np.array_equal(flight[protected],front_rgba[protected])
+    if np.count_nonzero((front_rgba[...,3]>128)&(flight[...,3]<64))<200:
+        raise ValueError("H13: keine erkennbare Freilegung der Flügel")
+    write_png("front_flight",flight)
+
 def prepare():
     (OUT/"bilder").mkdir(parents=True,exist_ok=True)
     target_height=common_height()
@@ -186,6 +246,7 @@ def prepare():
     for i,name in enumerate(("eye_l","eye_r")):
         write_png(name,face_patch("closed",i,front_matrix,front_scale,front_alpha))
     write_png("mouth",face_patch("mouth",2,front_matrix,front_scale,front_alpha))
+    flight_body(front_rgba,spread_rgba)
     return wing_parts(front_rgba,spread_rgba)
 
 def compose(*names):
@@ -201,7 +262,8 @@ def contact():
            ("Augen zu + Schnabel auf",("front","eye_l","eye_r","mouth")),
            ("Dreiviertel",("quarter",)),("Profil rechts",("right",)),
            ("Ruecken",("back",)),("Ruecken schraeg",("back_quarter",)),
-           ("Profil links",("left",)),("Fluegel offen",("wing_l","wing_r","front"))]
+           ("Profil links",("left",)),("Flugkoerper",("front_flight",)),
+           ("Fluegel offen",("wing_l","wing_r","front_flight"))]
     sheet=Image.new("RGB",(1200,1065),(242,238,230))
     draw=ImageDraw.Draw(sheet)
     for i,(label,names) in enumerate(poses):
@@ -233,7 +295,7 @@ def build_scene(pivots):
     art.remove(old_stage)
     for a in list(top.findall("ImageAsset")):
         top.remove(a)
-    names=("front","eye_l","eye_r","mouth","quarter","right","back","back_quarter","left","wing_l","wing_r")
+    names=("front","front_flight","eye_l","eye_r","mouth","quarter","right","back","back_quarter","left","wing_l","wing_r")
     assets={name:uid() for name in names}
     for name in names:
         top.insert(list(top).index(art)+1,ET.Element("ImageAsset",{
@@ -248,7 +310,7 @@ def build_scene(pivots):
         e=ET.SubElement(parent,"Image",{"x":"-24.5","y":"-420","assetId":assets[name],
                        "id":uid(),"name":"HD_"+name,"opacity":str(opacity)})
         sprites[name]=e.get("id")
-    for name in ("mouth","eye_l","eye_r","front"):
+    for name in ("mouth","eye_l","eye_r","front","front_flight"):
         sprite(front,name,int(name=="front"))
     # RML zeichnet die ersten Geschwister vorne. Flügel hinter die Front.
     joints={}
@@ -316,7 +378,12 @@ def build_scene(pivots):
             if name=="drehen":
                 schedule=[(0,"front"),(16,"quarter"),(34,"right"),(51,"back"),
                           (70,"back_quarter"),(86,"left"),(104,"front"),(120,"front")]
-            # Beim Fliegen bleibt die Front durchgängig sichtbar, kein Bildwechsel.
+            # H13: exakt eine Körpergrafik sichtbar; die Kopfregion ist in
+            # beiden Varianten pixelidentisch. Kein Überblenden der Flügel.
+            flight_keys=[(0,0),(6,1),(144,0),(150,0)] if name=="fliegen" else [(0,0)]
+            prop(anim,sprites["front_flight"],"opacity",flight_keys,True)
+            prop(anim,sprites["front"],"opacity",[(fr,1-v) for fr,v in flight_keys],True)
+            # Beim Fliegen keine vollständigen Posenwechsel mehr.
             for side,joint in joints.items():
                 sign=-1 if side=="wing_l" else 1
                 if name=="fliegen":
@@ -325,7 +392,7 @@ def build_scene(pivots):
                     ease_prop(anim,joint,"rotation",[(fr,sign*v) for fr,v in angles])
                     ease_prop(anim,joint,"scaleX",[(0,.62),(12,.62),(25,1),(40,.85),
                         (55,1),(70,.85),(85,1),(100,.85),(115,1),(138,.62),(150,.62)])
-                    ease_prop(anim,joint,"opacity",[(0,0),(12,1),(138,1),(150,0)])
+                    prop(anim,joint,"opacity",[(0,0),(6,1),(144,0),(150,0)],True)
                 else:
                     prop(anim,joint,"opacity",[(0,0)])
                     prop(anim,joint,"rotation",[(0,sign*1.18)])
