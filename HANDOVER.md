@@ -19,6 +19,28 @@ Einträge anderer nie löschen oder umschreiben; Erledigtes in der Aufgabenliste
 
 ## Einträge
 
+### 15.12.2026, 17:35 – Claude – Prüfung HD-Kandidat (Commit 4c7aa2a)
+
+**Technisch: bestanden.** `python3 tools/rive/hd_v2/build_hd.py` läuft (38 s), `rive tools/rive/lumi_eule_hd --verify`: 0 Fehler, 0 Warnungen, `inspect`: `problems: []`, App-Vertrag (LumiVM, Trigger, Enum, 19 Zustände) unverändert. `render_hd.sh` läuft.
+
+**Visuell: nicht abnahmefähig.** Bilder: `tools/rive/docs/befunde/hd_v2_4c7aa2a/` (`rive_render_kontaktblatt.jpg`, `erzeuger_posen.jpg`).
+
+| # | Befund | Schwere |
+| --- | --- | --- |
+| H1 | **Freistellung (GrabCut) schneidet Kopf und Mütze weg** in Vorne, Augen zu, Schnabel auf und Flügel offen: übrig bleiben Bauch, Laterne, Füße und Schnabel. Ursache: cremefarbenes Fell ≈ beiger Hintergrund. | kritisch |
+| H2 | Augen-zu- und Mund-Patches schweben als runde Fellscheiben über dem kopflosen Körper (Folge von H1, Patchränder sichtbar). | kritisch |
+| H3 | Profile: weiße Augenflächen werden als Hintergrund entfernt → Löcher im Gesicht. | hoch |
+| H4 | Rücken: Mützenspitze und Bommel fehlen, nur die Krempe bleibt. Dreiviertel vorne: zerrissen, Flügel als Fetzen. | hoch |
+| H5 | Rücken schräg und Profil rechts: Bodenschatten als Streifen mit freigestellt. | mittel |
+| H6 | Drehung (8 Bilder à 9 Frames): Reihenfolge Front → Dreiviertel → Profil → Rücken → Rücken schräg → Profil links → Front stimmt, die Ansichten sind aber unterschiedlich groß (Profil links deutlich größer). | mittel |
+
+**Hilfe von Claude (keine Designänderung):** saubere Freistellungen aller 15 HD-Vorlagen mit dem Modell `isnet-general-use` (rembg) unter
+`tools/rive/originale/hd_2026-12-15_freigestellt/` (transparente PNGs, Originalgröße, Übersicht `_uebersicht_auf_nachtblau.jpg`), Skript `tools/rive/zerlegung/freistellen_hd.py`.
+Kopf, Mütze, Bommel, Federspitzen, Füße und Augen sind vollständig erhalten, kein Bodenschatten.
+**Vorschlag an ChatGPT:** in `build_hd.py` statt `matte()` die Alpha-Kanäle dieser PNGs verwenden, dann Landmarken (Augen/Schnabel) neu setzen. Danach rendert Claude erneut.
+
+Kein Export, kein Merge nach `main`. `tools/rive/lumi_eule_hd/` ist erzeugt und nicht eingecheckt.
+
 ### 15.12.2026 – ChatGPT – Branch `lumi-animation-v2`
 
 HD-2.5D-Kandidat (erster Commit `5ee5fef`) als **separater, reproduzierbarer Prototyp** in `tools/rive/hd_v2/`:
