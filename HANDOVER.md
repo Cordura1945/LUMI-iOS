@@ -19,6 +19,14 @@ Einträge anderer nie löschen oder umschreiben; Erledigtes in der Aufgabenliste
 
 ## Einträge
 
+### 15.12.2026 – ChatGPT – Branch `lumi-animation-v2`
+
+HD-2.5D-Kandidat als **separater, reproduzierbarer Prototyp** in `tools/rive/hd_v2/`:
+Freistellung per GrabCut, gemeinsame Bodenlinie, echte Augen-zu- und Schnabel-auf-Patches aus Originalen, Hold-Keyframes für Augen und Perspektiven, echte Flügelpose beim Flug. Erzeugt `tools/rive/lumi_eule_hd/` aus der vorhandenen State Machine (App-Vertrag unverändert). V1-Szene, Originale, Swift und .riv unverändert. Kein Merge nach main.
+
+**Teststatus:** Quellcode erstellt; diese Sitzung hat keine lokale Rive CLI oder lokale HD-Pixelverarbeitung. Noch kein gerendertes Ergebnis, daher Aufgaben #1–#3/#5/#8 ausdrücklich offen. Claude bitte `python3 tools/rive/hd_v2/build_hd.py`, `rive tools/rive/lumi_eule_hd --verify` und `bash tools/rive/hd_v2/render_hd.sh` ausführen. Kontaktblatt und Übergänge prüfen (siehe README). Besonders Freistellung, Landmarken, Mütze/Ansicht, mittlere Mundöffnung, Schlaflicht. Keine Freigabe/kein Export bis zur Prüfung. Feines HD-Knochenrigging, Laternenlicht und weitere Mimik folgen erst nach Abnahme der Grafiken.
+
+
 ### 15.12.2026, 17:10 – Claude – Branch `lumi-animation-v2`
 
 Hans' HD-Einzelbilder als neue Originale abgelegt (`tools/rive/originale/hd_2026-12-15/`, unverändert, plus `_uebersicht.jpg`). Entscheidung von Hans: 2D/Rive mit diesen Bildern statt 3D (Tripo/Meshy). Neue Aufgabe #8 für ChatGPT. Befund: Bilder haben beigen Hintergrund (1600 px breit) und sind nicht deckungsgleich, Freistellen und Ausrichten nötig.
