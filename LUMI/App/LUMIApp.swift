@@ -16,6 +16,7 @@ struct LUMIApp: App {
         modelContainer = container
         let startCoordinator = AppCoordinator(path: DebugLaunchOptions.startPath)
         startCoordinator.activeChildID = DebugLaunchOptions.startChildID(container.mainContext)
+        startCoordinator.isLumiAwake = DebugLaunchOptions.skipsSleepScreen
         _coordinator = State(initialValue: startCoordinator)
     }
 

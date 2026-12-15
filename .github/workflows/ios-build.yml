@@ -98,6 +98,10 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/LUMI.app
           xcrun simctl launch "$UDID" de.lumi.app
+          sleep 5;  xcrun simctl io "$UDID" screenshot screenshots/00_lumi_schlaeft.png
+          xcrun simctl terminate "$UDID" de.lumi.app || true
+          sleep 1
+          xcrun simctl launch "$UDID" de.lumi.app -LUMISkipSleepScreen
           sleep 4;  xcrun simctl io "$UDID" screenshot screenshots/01_intro.png
           sleep 18; xcrun simctl io "$UDID" screenshot screenshots/02_hauptmenue.png
 
@@ -120,6 +124,7 @@ jobs:
           shot 08_gespraech_begruessung -LUMISeedDemoProfiles -LUMIStartScreen conversation -LUMIRealtimeDemo greeting
           shot 09_gespraech_raetsel -LUMISeedDemoProfiles -LUMIStartScreen conversation -LUMIRealtimeDemo riddle
           shot 10_gespraech_eltern_hinweis -LUMISeedDemoProfiles -LUMIStartScreen conversation -LUMIRealtimeDemo alert
+          shot 11_gespraech_ende -LUMISeedDemoProfiles -LUMIStartScreen conversation -LUMIRealtimeDemo goodnight
 
       - name: Ergebnisse hochladen
         if: always()

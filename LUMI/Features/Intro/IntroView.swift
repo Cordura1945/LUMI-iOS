@@ -8,9 +8,27 @@ struct IntroView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        if coordinator.isLumiAwake {
+            awakeContent
+        } else {
+            SleepingLumiView {
+                wakeLumi()
+            }
+            .transition(.opacity)
+        }
+    }
+
+    private func wakeLumi() {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.8)) {
+            coordinator.isLumiAwake = true
+        }
+        engine.startIntroIfNeeded()
+    }
+
+    private var awakeContent: some View {
         let showsMenu = engine.hasFinishedOneShot
 
-        ZStack {
+        return ZStack {
             NightSkyBackground()
                 .ignoresSafeArea()
 
@@ -46,6 +64,7 @@ struct IntroView: View {
         .onAppear {
             engine.startIntroIfNeeded()
         }
+        .transition(.opacity)
     }
 }
 

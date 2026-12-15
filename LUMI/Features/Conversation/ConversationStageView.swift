@@ -64,7 +64,8 @@ private struct ConversationContent: View {
             ConversationLiveView(model: model, player: player)
         case .ended(let reason):
             ConversationMessageView(
-                systemImage: reason == .hungUp ? "sparkles" : "moon.zzz.fill",
+                systemImage: "sparkles",
+                showsSleepingLumi: true,
                 title: "Bis bald!",
                 message: endMessage(for: reason)
             ) {
@@ -73,6 +74,7 @@ private struct ConversationContent: View {
         case .dailyLimitReached:
             ConversationMessageView(
                 systemImage: "moon.stars.fill",
+                showsSleepingLumi: true,
                 title: "Lumi ist für heute müde",
                 message: "Eure Gesprächszeit für heute ist schon aufgebraucht. Morgen erzählt Lumi dir gern weiter."
             ) {
@@ -275,14 +277,15 @@ private struct LumiSpeechBubble: View {
 
         Text(text.isEmpty ? "…" : text)
             .font(LumiFont.nunito(20, weight: .semibold))
-            .foregroundStyle(LumiColor.textWarmWhite)
+            .foregroundStyle(LumiColor.paperInk)
             .multilineTextAlignment(.center)
             .lineSpacing(3)
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 20)
             .padding(.vertical, 16)
-            .background(shape.fill(.ultraThinMaterial).overlay(shape.fill(Color.white.opacity(0.05))))
-            .overlay(shape.strokeBorder(LumiColor.lumiGold.opacity(0.25), lineWidth: 1))
+            .background(PaperBackground(shape: shape))
+            .overlay(shape.strokeBorder(LumiColor.lumiGold.opacity(0.5), lineWidth: 1))
+            .shadow(color: LumiColor.lumiAmber.opacity(0.18), radius: 12)
             .accessibilityLabel(text.isEmpty ? "Lumi sagt gleich etwas" : "Lumi sagt: \(text)")
     }
 }
@@ -295,22 +298,29 @@ private struct RiddleCardView: View {
         let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
 
         VStack(spacing: 14) {
-            Label("Rätsel", systemImage: "puzzlepiece.fill")
-                .font(LumiFont.nunito(16, weight: .heavy))
-                .foregroundStyle(LumiColor.lumiGold)
+            VStack(spacing: 12) {
+                Label("Rätsel", systemImage: "puzzlepiece.fill")
+                    .font(LumiFont.nunito(16, weight: .heavy))
+                    .foregroundStyle(LumiColor.paperAccent)
 
-            Text(riddle.question)
-                .font(LumiFont.fraunces(22, relativeTo: .title2))
-                .foregroundStyle(LumiColor.textWarmWhite)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-
-            if let hint = riddle.hint {
-                Label(hint, systemImage: "lightbulb.fill")
-                    .font(LumiFont.nunito(16, weight: .semibold))
-                    .foregroundStyle(LumiColor.lumiAmber)
+                Text(riddle.question)
+                    .font(LumiFont.fraunces(22, relativeTo: .title2))
+                    .foregroundStyle(LumiColor.paperInk)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                if let hint = riddle.hint {
+                    Label(hint, systemImage: "lightbulb.fill")
+                        .font(LumiFont.nunito(16, weight: .bold))
+                        .foregroundStyle(LumiColor.paperAccent)
+                        .multilineTextAlignment(.center)
+                }
             }
+            .frame(maxWidth: .infinity)
+            .padding(18)
+            .background(PaperBackground(shape: shape))
+            .overlay(shape.strokeBorder(LumiColor.glowBorder, lineWidth: 1.5))
+            .shadow(color: LumiColor.lumiAmber.opacity(0.2), radius: 16)
 
             VStack(spacing: 12) {
                 ForEach(riddle.choices, id: \.self) { choice in
@@ -325,10 +335,22 @@ private struct RiddleCardView: View {
                 }
             }
         }
-        .padding(18)
-        .background(shape.fill(LumiColor.nightSkySurface.opacity(0.9)))
-        .overlay(shape.strokeBorder(LumiColor.glowBorder, lineWidth: 1.5))
-        .shadow(color: LumiColor.lumiAmber.opacity(0.2), radius: 16)
+    }
+}
+
+/// Warmes Papier (Textur aus dem Asset-Katalog) für Lumis Sprechblase und die Rätselkarte.
+private struct PaperBackground<S: InsettableShape>: View {
+    let shape: S
+
+    var body: some View {
+        Color.clear
+            .overlay {
+                Image("PaperTexture")
+                    .resizable()
+                    .scaledToFill()
+            }
+            .clipShape(shape)
+            .accessibilityHidden(true)
     }
 }
 
@@ -441,12 +463,14 @@ private struct ParentAlertOverlay: View {
 /// Ruhiger Ganzseiten-Hinweis mit großen Knöpfen (Ende, Tageslimit, Fehler).
 private struct ConversationMessageView<Buttons: View>: View {
     let systemImage: String
+    let showsSleepingLumi: Bool
     let title: String
     let message: String
     let buttons: Buttons
 
-    init(systemImage: String, title: String, message: String, @ViewBuilder buttons: () -> Buttons) {
+    init(systemImage: String, showsSleepingLumi: Bool = false, title: String, message: String, @ViewBuilder buttons: () -> Buttons) {
         self.systemImage = systemImage
+        self.showsSleepingLumi = showsSleepingLumi
         self.title = title
         self.message = message
         self.buttons = buttons()
@@ -456,11 +480,15 @@ private struct ConversationMessageView<Buttons: View>: View {
         VStack(spacing: 22) {
             Spacer()
 
-            Image(systemName: systemImage)
-                .font(.system(size: 56, weight: .bold))
-                .foregroundStyle(LumiColor.lumiGold)
-                .shadow(color: LumiColor.lumiAmber.opacity(0.4), radius: 16)
-                .accessibilityHidden(true)
+            if showsSleepingLumi {
+                SleepingLumiImage(maxWidth: 240)
+            } else {
+                Image(systemName: systemImage)
+                    .font(.system(size: 56, weight: .bold))
+                    .foregroundStyle(LumiColor.lumiGold)
+                    .shadow(color: LumiColor.lumiAmber.opacity(0.4), radius: 16)
+                    .accessibilityHidden(true)
+            }
 
             Text(title)
                 .font(LumiFont.fraunces(32, relativeTo: .largeTitle))

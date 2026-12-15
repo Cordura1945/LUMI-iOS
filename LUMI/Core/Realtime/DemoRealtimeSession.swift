@@ -11,6 +11,8 @@ final class DemoRealtimeSession: LumiRealtimeSession {
         case riddle
         /// Begrüßung, danach der Eltern-Hinweis
         case alert
+        /// Begrüßung, danach Gute Nacht und Gesprächsende
+        case goodnight
     }
 
     var onUpdate: ((RealtimeUpdate) -> Void)?
@@ -47,6 +49,11 @@ final class DemoRealtimeSession: LumiRealtimeSession {
                 await $0.say(
                     "Oh, das klingt, als ob dir etwas wehtut. Das tut mir leid. Bitte geh gleich zu Mama oder Papa und zeig es ihnen. Ich warte hier auf dich.",
                     tools: [.setMood(.comfort), .alertParents(category: .pain, note: "Kind sagt, das Knie tut weh.")]
+                )
+            case .goodnight:
+                await $0.say(
+                    "Gute Nacht, mein Schatz. Kuschel dich ganz fest in deine Decke. Meine Laterne leuchtet leise für dich, und morgen erzählen wir weiter.",
+                    tools: [.setMood(.sleepy), .triggerGoodnight]
                 )
             }
         }

@@ -8,7 +8,8 @@ import SwiftData
 /// - `-LUMISeedDemoProfiles`: drei Beispielkinder anlegen
 /// - `-LUMIStartScreen nest|gate|parents|editor|conversation`: direkt auf einem Screen starten
 ///   (`conversation` wählt das erste Kinderprofil aus)
-/// - `-LUMIRealtimeDemo [greeting|riddle|alert]`: Offline-Lumi statt echter Verbindung
+/// - `-LUMIRealtimeDemo [greeting|riddle|alert|goodnight]`: Offline-Lumi statt echter Verbindung
+/// - `-LUMISkipSleepScreen`: ohne „Lumi schläft“ direkt ins Intro (bei `-LUMIStartScreen` automatisch)
 enum DebugLaunchOptions {
     private static let logger = Logger(subsystem: "de.lumi.app", category: "DebugLaunch")
 
@@ -42,6 +43,10 @@ enum DebugLaunchOptions {
         case "conversation": return [.nest, .conversation]
         default: return []
         }
+    }
+
+    static var skipsSleepScreen: Bool {
+        arguments.contains("-LUMISkipSleepScreen") || !startPath.isEmpty
     }
 
     /// Offline-Demo des Live-Gesprächs, optional mit Szene.

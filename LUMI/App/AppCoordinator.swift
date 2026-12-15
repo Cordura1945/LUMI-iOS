@@ -49,6 +49,8 @@ final class AppCoordinator {
     }
 
     var path: [Route]
+    /// Lumi schläft bei jedem App-Start, bis das Kind sie antippt.
+    var isLumiAwake = false
     /// Kind, das gerade zuhört. Wird nur im Arbeitsspeicher gehalten.
     var activeChildID: UUID?
 

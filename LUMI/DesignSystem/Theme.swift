@@ -21,6 +21,10 @@ enum LumiColor {
     static let textMutedStar = Color(hex: 0xA5B0D6)
     /// Auflegen & Eltern-Hinweis
     static let alertCoral = Color(hex: 0xE05A47)
+    /// Dunkle, warme Schrift auf Papier-Karten
+    static let paperInk = Color(hex: 0x3B2A1A)
+    /// Akzent auf Papier-Karten (dunkles Laternen-Braun)
+    static let paperAccent = Color(hex: 0x8A4B12)
 
     /// Verlauf für leuchtende Ränder der Glas-Knöpfe
     static let glowBorder = LinearGradient(
