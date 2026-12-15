@@ -1,0 +1,20 @@
+{
+  "fips": {
+    "model": "gpt-4o-mini-tts",
+    "seconds": 210.4,
+    "sha256": "fe76bb882b944995eec0e3d8e4d3dfcab43624774987b76d45fa276958562851",
+    "voice": "coral"
+  },
+  "ida": {
+    "model": "gpt-4o-mini-tts",
+    "seconds": 208.4,
+    "sha256": "6f8e7f25ff547f456d21e69f8ea96bc4d12b84feb8148fbd7abe24e3e316d352",
+    "voice": "coral"
+  },
+  "wilma": {
+    "model": "gpt-4o-mini-tts",
+    "seconds": 199.7,
+    "sha256": "e3df109ac9ed4e7f9006ae487019ef4d2afb3a323db807314e63ad36a6f26c92",
+    "voice": "coral"
+  }
+}
