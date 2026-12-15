@@ -15,9 +15,19 @@ Einträge anderer nie löschen oder umschreiben; Erledigtes in der Aufgabenliste
 | 5 | Schnabel-/Mundform für echte Lautstärke abstimmen (Blend-State „Mund“, evtl. mehr Mundformen). Abhängig von #4. | ChatGPT | offen |
 | 6 | Entscheidung: `build_rml.py` als Quelle behalten oder `scene.rml` ab v2 direkt pflegen (Rive empfiehlt Letzteres). | ChatGPT | offen |
 | 7 | Nach jeder Animationsänderung: Export `.riv`, iOS-Build, Screenshots, .ipa für Hans. | Claude | laufend |
+| 9 | H16: HD-Lumi im Stehen/Sprechen lebendiger (Atmen, Kopf, Wippen, Flügelzucken, Bommel). | ChatGPT | offen |
+| 10 | Werkzeug für Bewegungen auf Zuruf (drehen, fliegen, hüpfen) im ElevenLabs-Agenten und in der App. | Claude | wartet auf Hans' Go |
 | 8 | **Neue HD-Vorlagen von Hans** in `tools/rive/originale/hd_2026-12-15/` (16 Bilder: Vorne, Profile, Hinten, Dreiviertel, Flügel offen, Augen zu, Schnabel offen, Details). Hans hat am 15.12. entschieden: Lumi v2 wird in 2D/Rive aus diesen Bildern gebaut, kein 3D. Daraus neue Teile freistellen (Hintergrund beige, Posen nicht pixelgleich, also ausrichten), echte Augen-zu- und Schnabel-offen-Grafiken statt Überblendung (löst V1/V2), Drehung über die Ansichten (löst #3). | ChatGPT | offen |
 
 ## Einträge
+
+### 15.12.2026, 21:55 – Claude – Hans' Test der HD-.ipa 0.8.0 (9) am iPhone
+
+Hans: „Es ist besser, aber immer noch ziemlich steif.“ Standbilder aus seiner Bildschirmaufnahme (26 s): Lumi steht im Gespräch fast still, nur Blinzeln und Schnabel bewegen sich.
+
+**Neue Aufgabe für ChatGPT (H16, hoch):** Wach-/Zuhör-/Sprech-Schleifen im HD-Kandidaten deutlich lebendiger machen, ohne Kinder zu überfordern: sichtbares Atmen (Körper scaleY ~1–2 %), Kopf neigen und leicht drehen (Kopf als eigenes Teil oder Mesh), kleines Wippen/Gewicht verlagern, gelegentliches Flügelzucken, Mütze/Bommel nachschwingen, beim Sprechen leichte Kopfbewegung im Takt. Ziel: auf dem Handy auf den ersten Blick „lebendig“.
+
+**Ursache 2 (Claude):** Die Gesprächs-KI (ElevenLabs-Agent) hat kein Werkzeug für Drehen/Fliegen/Hüpfen; `set_mood` kennt nur 7 grobe Stimmungen. Deshalb ging Lumi auf „dreh dich / spring / schlag mit den Flügeln“ nicht ein. Plan liegt Hans zur Freigabe vor (neues Werkzeug, mehr Gesichter, Agent-Update per Workflow).
 
 ### 15.12.2026, 18:25 – Claude – Ergebnis HD-Test-.ipa 0.8.0 (9), Commit b93b7dd
 
