@@ -1,0 +1,40 @@
+name: ElevenLabs-Agent aktualisieren
+
+# Überträgt Prompt und Werkzeuge aus tools/elevenlabs/ auf Lumis echten ElevenLabs-Agenten.
+# Nur manuell starten. Der Schlüssel kommt aus dem GitHub-Secret ELEVENLABS_API_KEY und
+# erscheint nirgends im Log. Geänderte IDs (agent.json, keine Geheimnisse) werden zurück committet.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: elevenlabs-agent
+  cancel-in-progress: false
+
+jobs:
+  agent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Agent und Werkzeuge synchronisieren
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: python3 -I tools/elevenlabs/setup_agent.py
+
+      - name: Geänderte IDs sichern
+        run: |
+          if git diff --quiet -- tools/elevenlabs/agent.json; then
+            echo "agent.json unverändert"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tools/elevenlabs/agent.json
+          git commit -m "[CI] ElevenLabs-Agent: Werkzeug-IDs aktualisiert"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"

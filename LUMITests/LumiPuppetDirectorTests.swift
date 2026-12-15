@@ -56,6 +56,26 @@ final class LumiPuppetDirectorTests: XCTestCase {
         XCTAssertEqual(puppet.signals, [.listening(false), .speaking(false)])
     }
 
+    func testMovesFireTheMatchingTriggers() {
+        XCTAssertTrue(director.perform(.drehen))
+        XCTAssertTrue(director.perform(.fliegen))
+        XCTAssertTrue(director.perform(.fluegel_schlagen))
+        XCTAssertTrue(director.perform(.huepfen))
+        XCTAssertEqual(puppet.triggers, [.spin, .fly, .fly, .cheer])
+        XCTAssertEqual(puppet.lastMood, .froh)
+    }
+
+    func testFaceIsShownOnThePuppet() {
+        XCTAssertTrue(director.show(.ueberrascht))
+        XCTAssertEqual(puppet.lastMood, .ueberrascht)
+    }
+
+    func testWithoutPuppetMovesReportFallback() {
+        let lonely = LumiPuppetDirector()
+        XCTAssertFalse(lonely.perform(.drehen))
+        XCTAssertFalse(lonely.show(.lachen))
+    }
+
     func testHappyLaughsAndCheers() {
         director.react(.happy)
         XCTAssertEqual(puppet.lastMood, .lachen)

@@ -266,6 +266,19 @@ final class ConversationModel {
             apply(mood)
             return "ok"
 
+        case .move(let move):
+            if !video.puppetDirector.perform(move) {
+                // Ohne Rive-Figur zeigt das Video wenigstens Freude.
+                video.react(with: .happy, thenLoop: currentLoop)
+            }
+            return "ok"
+
+        case .face(let face):
+            if !video.puppetDirector.show(face) {
+                apply(Self.videoMood(for: face))
+            }
+            return "ok"
+
         case .playNestStory(let storyID):
             return requestStory(id: storyID)
 
@@ -336,6 +349,17 @@ final class ConversationModel {
 
     private var currentLoop: LumiClip {
         activity == .lumiSpeaking ? .speaking : .listening
+    }
+
+    /// Nächste Video-Stimmung für ein Rive-Gesicht (Rückfall ohne Rive-Datei).
+    static func videoMood(for face: LumiPuppetMood) -> LumiMood {
+        switch face {
+        case .froh, .lachen, .ueberrascht, .wach: .happy
+        case .traurig, .schuechtern: .comfort
+        case .nachdenklich, .neugierig: .thinking
+        case .muede: .sleepy
+        case .ruhig: .listening
+        }
     }
 
     private func apply(_ mood: LumiMood) {

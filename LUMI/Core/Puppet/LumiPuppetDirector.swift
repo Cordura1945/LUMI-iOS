@@ -102,6 +102,30 @@ final class LumiPuppetDirector {
         }
     }
 
+    /// Bewegung auf Zuruf der Gesprächs-KI. Gibt `false` zurück, wenn keine Rive-Figur da ist.
+    @discardableResult
+    func perform(_ move: LumiMove) -> Bool {
+        guard let puppet else { return false }
+        switch move {
+        case .drehen:
+            puppet.fire(.spin)
+        case .fliegen, .fluegel_schlagen:
+            puppet.fire(.fly)
+        case .huepfen:
+            setMood(.froh, hold: false)
+            puppet.fire(.cheer)
+        }
+        return true
+    }
+
+    /// Gesichtsausdruck auf Zuruf der Gesprächs-KI. Kehrt nach `moodHoldSeconds` zu „ruhig“ zurück.
+    @discardableResult
+    func show(_ face: LumiPuppetMood) -> Bool {
+        guard puppet != nil else { return false }
+        setMood(face, hold: face == .muede)
+        return true
+    }
+
     /// Setzt einen Gesichtsausdruck. Kurze Ausdrücke kehren nach `moodHoldSeconds` zu „ruhig“ zurück.
     func setMood(_ mood: LumiPuppetMood, hold: Bool) {
         moodResetTask?.cancel()

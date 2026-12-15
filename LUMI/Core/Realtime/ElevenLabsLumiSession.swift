@@ -17,6 +17,8 @@ final class ElevenLabsLumiSession: LumiRealtimeSession {
     /// Werkzeuge, die der Agent in der App aufrufen darf (siehe tools/elevenlabs/setup_agent.py).
     static let clientToolNames = [
         "set_mood",
+        "lumi_bewegung",
+        "lumi_gesicht",
         "set_story_title",
         "remember_fact",
         "alert_parents",

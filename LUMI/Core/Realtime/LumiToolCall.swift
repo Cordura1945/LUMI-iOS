@@ -11,6 +11,18 @@ enum LumiMood: String, CaseIterable, Equatable {
     case sleepy
 }
 
+/// Große Bewegung der Figur auf Zuruf (`lumi_bewegung`).
+enum LumiMove: String, CaseIterable, Equatable {
+    /// Pirouette auf der Stelle
+    case drehen
+    /// Kurz hochfliegen und landen
+    case fliegen
+    /// Freudenhüpfer
+    case huepfen
+    /// Mit den Flügeln schlagen
+    case fluegel_schlagen
+}
+
 /// Grund für einen Eltern-Hinweis (`alert_parents`).
 enum ParentAlertCategory: String, CaseIterable, Equatable {
     case pain
@@ -40,6 +52,10 @@ enum ParentAlertCategory: String, CaseIterable, Equatable {
 /// Geprüfte Bildschirm-Signale des Modells.
 enum LumiToolCall: Equatable {
     case setMood(LumiMood)
+    /// Große Bewegung der Rive-Figur (drehen, fliegen, hüpfen, Flügel schlagen)
+    case move(LumiMove)
+    /// Gesichtsausdruck der Rive-Figur
+    case face(LumiPuppetMood)
     /// Fertig aufgenommene Nest-Geschichte starten (`nil` = Lumi sucht eine aus)
     case playNestStory(storyID: String?)
     case setStoryTitle(String)
@@ -85,6 +101,18 @@ enum LumiToolParser {
                 throw LumiToolError.invalidArguments("Unbekannte Stimmung.")
             }
             return .setMood(mood)
+
+        case "lumi_bewegung":
+            guard let raw = json["bewegung"] as? String, let move = LumiMove(rawValue: raw) else {
+                throw LumiToolError.invalidArguments("Unbekannte Bewegung.")
+            }
+            return .move(move)
+
+        case "lumi_gesicht":
+            guard let raw = json["gesicht"] as? String, let face = LumiPuppetMood(rawValue: raw) else {
+                throw LumiToolError.invalidArguments("Unbekanntes Gesicht.")
+            }
+            return .face(face)
 
         case "play_nest_story":
             guard let raw = clean(json["story"])?.lowercased() else {

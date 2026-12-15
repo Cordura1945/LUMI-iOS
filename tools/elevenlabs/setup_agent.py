@@ -47,6 +47,32 @@ TOOLS = [
         "required": ["mood"],
     },
     {
+        "name": "lumi_bewegung",
+        "description": "Lässt Lumi sich sichtbar bewegen: drehen (Pirouette), fliegen (kurz hochfliegen), huepfen (Freudenhüpfer), fluegel_schlagen. Aufrufen, wenn das Kind darum bittet, und ab und zu von selbst, wenn es passt.",
+        "expects_response": False,
+        "properties": {
+            "bewegung": {
+                "type": "string",
+                "description": "Welche Bewegung",
+                "enum": ["drehen", "fliegen", "huepfen", "fluegel_schlagen"],
+            }
+        },
+        "required": ["bewegung"],
+    },
+    {
+        "name": "lumi_gesicht",
+        "description": "Zeigt Lumis Gesichtsausdruck passend zu dem, was sie gerade sagt oder fühlt.",
+        "expects_response": False,
+        "properties": {
+            "gesicht": {
+                "type": "string",
+                "description": "Gesichtsausdruck",
+                "enum": ["ruhig", "froh", "lachen", "traurig", "muede", "wach", "neugierig", "ueberrascht", "nachdenklich", "schuechtern"],
+            }
+        },
+        "required": ["gesicht"],
+    },
+    {
         "name": "set_story_title",
         "description": "Merkt sich den Titel der gerade erfundenen Geschichte für die Eltern.",
         "expects_response": False,

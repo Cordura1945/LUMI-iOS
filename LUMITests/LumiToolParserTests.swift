@@ -7,6 +7,32 @@ final class LumiToolParserTests: XCTestCase {
         XCTAssertThrowsError(try LumiToolParser.parse(name: "set_mood", arguments: #"{"mood":"wütend"}"#))
     }
 
+    func testMoveAndFaceTools() throws {
+        XCTAssertEqual(try LumiToolParser.parse(name: "lumi_bewegung", arguments: #"{"bewegung":"drehen"}"#), .move(.drehen))
+        XCTAssertEqual(try LumiToolParser.parse(name: "lumi_bewegung", arguments: #"{"bewegung":"fluegel_schlagen"}"#), .move(.fluegel_schlagen))
+        XCTAssertThrowsError(try LumiToolParser.parse(name: "lumi_bewegung", arguments: #"{"bewegung":"tanzen"}"#))
+        XCTAssertEqual(try LumiToolParser.parse(name: "lumi_gesicht", arguments: #"{"gesicht":"ueberrascht"}"#), .face(.ueberrascht))
+        XCTAssertThrowsError(try LumiToolParser.parse(name: "lumi_gesicht", arguments: #"{"gesicht":"wütend"}"#))
+    }
+
+    @MainActor
+    func testAgentToolNamesAreAllUnderstood() {
+        let samples = [
+            "set_mood": #"{"mood":"happy"}"#,
+            "lumi_bewegung": #"{"bewegung":"fliegen"}"#,
+            "lumi_gesicht": #"{"gesicht":"lachen"}"#,
+            "set_story_title": #"{"title":"Fips"}"#,
+            "remember_fact": #"{"fact":"Mag Igel"}"#,
+            "alert_parents": #"{"reason_category":"fear","short_note":"Angst"}"#,
+            "play_nest_story": #"{"story":"any"}"#,
+            "trigger_goodnight": "{}",
+        ]
+        XCTAssertEqual(Set(samples.keys), Set(ElevenLabsLumiSession.clientToolNames))
+        for (name, arguments) in samples {
+            XCTAssertNoThrow(try LumiToolParser.parse(name: name, arguments: arguments), name)
+        }
+    }
+
     func testPlayNestStory() throws {
         XCTAssertEqual(try LumiToolParser.parse(name: "play_nest_story", arguments: #"{"story":"fips"}"#), .playNestStory(storyID: "fips"))
         XCTAssertEqual(try LumiToolParser.parse(name: "play_nest_story", arguments: #"{"story":"Ida"}"#), .playNestStory(storyID: "ida"))
