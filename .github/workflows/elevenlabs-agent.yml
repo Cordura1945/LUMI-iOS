@@ -1,11 +1,18 @@
 name: ElevenLabs-Agent aktualisieren
 
 # Überträgt Prompt und Werkzeuge aus tools/elevenlabs/ auf Lumis echten ElevenLabs-Agenten.
-# Nur manuell starten. Der Schlüssel kommt aus dem GitHub-Secret ELEVENLABS_API_KEY und
+# Läuft bei Änderungen an Prompt/Werkzeugen auf lumi-animation-v2 (Dispatch per API geht nur für
+# Workflows auf main; nach einem Merge auf main reicht workflow_dispatch). Freigegeben von Hans am 15.12.2026. Der Schlüssel kommt aus dem GitHub-Secret ELEVENLABS_API_KEY und
 # erscheint nirgends im Log. Geänderte IDs (agent.json, keine Geheimnisse) werden zurück committet.
 
 on:
   workflow_dispatch:
+  push:
+    branches: [lumi-animation-v2]
+    paths:
+      - "tools/elevenlabs/lumi_prompt.md"
+      - "tools/elevenlabs/setup_agent.py"
+      - ".github/workflows/elevenlabs-agent.yml"
 
 permissions:
   contents: write
