@@ -24,7 +24,18 @@ final class LumiVideoEngine {
         case unavailable
     }
 
-    private(set) var phase: Phase = .idle
+    private(set) var phase: Phase = .idle {
+        didSet {
+            guard phase != oldValue else { return }
+            updatePuppetForIntro(from: oldValue, to: phase)
+        }
+    }
+
+    /// Lumis Rive-Figur, falls `lumi_eule.riv` im Bundle liegt. Dann zeigt die Bühne sie statt des Videos;
+    /// die Videos laufen nur noch unsichtbar weiter (Takt und Ton von Lumis Vorstellung).
+    @ObservationIgnored private(set) var puppet: LumiRivePuppet?
+    /// Übersetzt die Clip-Befehle in Signale für die Figur.
+    @ObservationIgnored let puppetDirector = LumiPuppetDirector()
 
     /// `true`, sobald das Intro vorbei oder übersprungen ist (oder kein Video vorhanden ist).
     var hasFinishedOneShot: Bool {
@@ -61,6 +72,25 @@ final class LumiVideoEngine {
         observeAppLifecycle()
     }
 
+    // MARK: - Rive-Figur
+
+    /// Verbindet die Rive-Figur. Ohne ladbare `.riv`-Datei bleibt alles beim Video.
+    func attach(puppet: LumiRivePuppet) {
+        guard puppet.isAvailable else { return }
+        self.puppet = puppet
+        puppetDirector.puppet = puppet
+    }
+
+    /// Während Lumi sich im Intro vorstellt (der Ton kommt aus dem Video), bewegt die Figur den Schnabel.
+    private func updatePuppetForIntro(from oldPhase: Phase, to newPhase: Phase) {
+        if newPhase == .oneShot(.introLanding) {
+            puppetDirector.react(.introLanding)
+            puppet?.setSpeaking(true)
+        } else if oldPhase == .oneShot(.introLanding) {
+            puppet?.setSpeaking(false)
+        }
+    }
+
     // MARK: - Öffentliche Steuerung
 
     /// Startet das Intro genau einmal; danach läuft `idle_loop`.
@@ -87,17 +117,24 @@ final class LumiVideoEngine {
     /// Spielt mehrere Einmal-Clips nacheinander und wechselt danach nahtlos in die Schleife.
     /// Fehlende Dateien werden übersprungen.
     func playSequence(_ clips: [LumiClip], thenLoop loop: LumiClip) {
+        // Die Vorstellung meldet sich selbst, sobald sie wirklich läuft (siehe `updatePuppetForIntro`).
+        for clip in clips where clip != .introLanding {
+            puppetDirector.react(clip)
+        }
+        puppetDirector.loop(loop)
         enqueue(oneShots: clips, loop: loop)
     }
 
     /// Wechselt direkt in eine Dauerschleife.
     func loop(_ clip: LumiClip) {
+        puppetDirector.loop(clip)
         enqueue(oneShots: [], loop: clip)
     }
 
     /// Wechselt die Dauerschleife nur, wenn sich der tatsächlich gespielte Clip ändert.
     /// Fehlt z. B. `speaking.mp4`, läuft `idle_loop` einfach ruhig weiter, ohne neu zu starten.
     func switchLoop(to clip: LumiClip) {
+        puppetDirector.loop(clip)
         guard let target = availableLoop(for: clip) else {
             loop(clip)
             return
@@ -116,11 +153,14 @@ final class LumiVideoEngine {
 
     /// Spielt einen Einmal-Clip (z. B. `happy`), falls die Datei vorhanden ist; sonst bleibt die Schleife ungestört.
     func react(with clip: LumiClip, thenLoop loopClip: LumiClip) {
+        // Die Figur reagiert immer, auch wenn es zu dieser Reaktion kein Video gibt.
+        puppetDirector.react(clip)
         guard clip.url(in: bundle) != nil else {
             switchLoop(to: loopClip)
             return
         }
-        play(clip, thenLoop: loopClip)
+        puppetDirector.loop(loopClip)
+        enqueue(oneShots: [clip], loop: loopClip)
     }
 
     /// Welche Schleife tatsächlich liefe (ohne Fehlermeldung im Log).

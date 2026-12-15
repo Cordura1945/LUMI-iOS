@@ -4,7 +4,7 @@ import SwiftUI
 @main
 struct LUMIApp: App {
     @State private var coordinator: AppCoordinator
-    @State private var videoEngine = LumiVideoEngine()
+    @State private var videoEngine: LumiVideoEngine
     private let modelContainer: ModelContainer
 
     init() {
@@ -17,6 +17,11 @@ struct LUMIApp: App {
         let startCoordinator = AppCoordinator(path: DebugLaunchOptions.startPath)
         startCoordinator.isLumiAwake = DebugLaunchOptions.skipsSleepScreen
         _coordinator = State(initialValue: startCoordinator)
+
+        // Lumi als Rive-Figur, sobald `lumi_eule.riv` im Bundle liegt (sonst bleibt das Video).
+        let engine = LumiVideoEngine()
+        engine.attach(puppet: LumiRivePuppet())
+        _videoEngine = State(initialValue: engine)
     }
 
     var body: some Scene {

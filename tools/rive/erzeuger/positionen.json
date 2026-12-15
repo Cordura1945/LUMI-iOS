@@ -1,0 +1,163 @@
+{
+ "artboard": {
+  "breite": 941,
+  "hoehe": 1040
+ },
+ "hinweis": "Koordinaten = Bildmitte im Artboard (Ursprung oben links, y nach unten)",
+ "teile": [
+  {
+   "datei": "00_Referenz_komplett.png",
+   "breite": 775,
+   "hoehe": 956,
+   "x_mitte": 459.5,
+   "y_mitte": 515.0
+  },
+  {
+   "datei": "01_Koerper.png",
+   "breite": 671,
+   "hoehe": 456,
+   "x_mitte": 495.5,
+   "y_mitte": 723.0
+  },
+  {
+   "datei": "02_Laterne_aus.png",
+   "breite": 315,
+   "hoehe": 319,
+   "x_mitte": 500.5,
+   "y_mitte": 739.5
+  },
+  {
+   "datei": "03_Laterne_Leuchten.png",
+   "breite": 315,
+   "hoehe": 319,
+   "x_mitte": 500.5,
+   "y_mitte": 739.5
+  },
+  {
+   "datei": "04_Laterne_Lichtschein.png",
+   "breite": 461,
+   "hoehe": 443,
+   "x_mitte": 500.5,
+   "y_mitte": 735.5
+  },
+  {
+   "datei": "05_Fuss_links.png",
+   "breite": 128,
+   "hoehe": 66,
+   "x_mitte": 374.0,
+   "y_mitte": 958.0
+  },
+  {
+   "datei": "06_Fuss_rechts.png",
+   "breite": 128,
+   "hoehe": 66,
+   "x_mitte": 591.0,
+   "y_mitte": 958.0
+  },
+  {
+   "datei": "07_Fluegel_links.png",
+   "breite": 193,
+   "hoehe": 362,
+   "x_mitte": 221.5,
+   "y_mitte": 713.0
+  },
+  {
+   "datei": "08_Fluegel_rechts.png",
+   "breite": 164,
+   "hoehe": 347,
+   "x_mitte": 765.0,
+   "y_mitte": 708.5
+  },
+  {
+   "datei": "09_Kopf.png",
+   "breite": 615,
+   "hoehe": 411,
+   "x_mitte": 500.5,
+   "y_mitte": 395.5
+  },
+  {
+   "datei": "10_Lid_zu_links.png",
+   "breite": 143,
+   "hoehe": 123,
+   "x_mitte": 400.5,
+   "y_mitte": 438.5
+  },
+  {
+   "datei": "11_Lid_zu_rechts.png",
+   "breite": 139,
+   "hoehe": 119,
+   "x_mitte": 607.5,
+   "y_mitte": 428.5
+  },
+  {
+   "datei": "12_Auge_links.png",
+   "breite": 127,
+   "hoehe": 127,
+   "x_mitte": 400.5,
+   "y_mitte": 440.5
+  },
+  {
+   "datei": "13_Glanz_links.png",
+   "breite": 55,
+   "hoehe": 71,
+   "x_mitte": 403.5,
+   "y_mitte": 451.5
+  },
+  {
+   "datei": "14_Auge_rechts.png",
+   "breite": 123,
+   "hoehe": 123,
+   "x_mitte": 607.5,
+   "y_mitte": 430.5
+  },
+  {
+   "datei": "15_Glanz_rechts.png",
+   "breite": 76,
+   "hoehe": 79,
+   "x_mitte": 611.0,
+   "y_mitte": 439.5
+  },
+  {
+   "datei": "16_Braue_links.png",
+   "breite": 58,
+   "hoehe": 31,
+   "x_mitte": 382.0,
+   "y_mitte": 354.5
+  },
+  {
+   "datei": "17_Braue_rechts.png",
+   "breite": 55,
+   "hoehe": 24,
+   "x_mitte": 609.5,
+   "y_mitte": 337.0
+  },
+  {
+   "datei": "18_Schnabel_oben.png",
+   "breite": 77,
+   "hoehe": 51,
+   "x_mitte": 508.5,
+   "y_mitte": 469.5
+  },
+  {
+   "datei": "19_Schnabel_unten.png",
+   "breite": 68,
+   "hoehe": 35,
+   "x_mitte": 508.0,
+   "y_mitte": 504.5
+  },
+  {
+   "datei": "20_Mund_innen.png",
+   "breite": 55,
+   "hoehe": 31,
+   "x_mitte": 507.5,
+   "y_mitte": 492.5
+  },
+  {
+   "datei": "21_Muetze.png",
+   "breite": 617,
+   "hoehe": 406,
+   "x_mitte": 382.5,
+   "y_mitte": 240.0
+  }
+ ]
+}

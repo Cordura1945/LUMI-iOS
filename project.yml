@@ -9,6 +9,10 @@ packages:
   ElevenLabs:
     url: https://github.com/elevenlabs/elevenlabs-swift-sdk
     exactVersion: 4.0.0
+  # Lumi als animierte Figur (Rive-State-Machine aus LUMI/Resources/Rive/lumi_eule.riv)
+  RiveRuntime:
+    url: https://github.com/rive-app/rive-ios
+    exactVersion: 6.32.0
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -22,6 +26,8 @@ targets:
     dependencies:
       - package: ElevenLabs
         product: ElevenLabs
+      - package: RiveRuntime
+        product: RiveRuntime
     info:
       path: LUMI/Info.plist
       properties:
@@ -50,8 +56,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: de.lumi.app
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
-        MARKETING_VERSION: 0.6.0
-        CURRENT_PROJECT_VERSION: 7
+        MARKETING_VERSION: 0.7.0
+        CURRENT_PROJECT_VERSION: 8
         LUMI_TOKEN_SERVER_URL: https://lumi-token-server.text2nym.workers.dev/session
         LUMI_CLIENT_TOKEN: 9147853d9871748faf5fc00172bf74e7cac7e0b722528be8
     scheme:

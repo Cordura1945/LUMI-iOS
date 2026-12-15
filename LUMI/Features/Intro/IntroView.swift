@@ -36,7 +36,7 @@ struct IntroView: View {
                     .ignoresSafeArea()
                     .opacity(step.dawn)
 
-                LumiWakeStage(step: step, player: engine.player, lantern: lanternState)
+                LumiWakeStage(step: step, player: engine.player, lantern: lanternState, puppet: engine.puppet)
                     .frame(width: layout.stageSide, height: layout.stageSide)
                     .position(x: geometry.size.width / 2, y: layout.stageCenterY)
                     .accessibilityElement(children: .ignore)
@@ -75,6 +75,7 @@ struct IntroView: View {
                 if step != .awake {
                     step = .awake
                 }
+                engine.puppetDirector.wakeUp()
                 if DebugLaunchOptions.skipsIntro {
                     engine.loop(.idleLoop)
                 } else {
@@ -91,6 +92,8 @@ struct IntroView: View {
         .onChange(of: coordinator.isLumiAwake) { _, isAwake in
             // Gute Nacht, Geschichte zu Ende oder Elternbereich: Lumi schläft wieder ein.
             guard !isAwake else { return }
+            // Die Figur schläft mit ein (schläft sie schon, passiert nichts).
+            engine.puppetDirector.react(.fallAsleep)
             wakeTask?.cancel()
             wakeTask = nil
             stopAwakeModel()
@@ -316,6 +319,9 @@ struct LumiWakeStage: View {
     let step: WakeStep
     let player: AVPlayer
     var lantern: LanternState = .quiet
+    /// Lumis Rive-Figur. Ist sie da, ersetzt sie Schlafbild, Video und Laternenschein:
+    /// Sie schläft, wacht auf und leuchtet selbst.
+    var puppet: LumiRivePuppet?
 
     /// Mitte der Laterne im quadratischen Video (gemessen im Clip)
     static let videoLanternCenter = UnitPoint(x: 0.5, y: 0.58)
@@ -330,14 +336,18 @@ struct LumiWakeStage: View {
 
     var body: some View {
         ZStack {
-            LumiStageView(player: player, framed: false)
-                .opacity(step.videoOpacity)
+            if let puppet {
+                LumiPuppetView(puppet: puppet)
+            } else {
+                LumiStageView(player: player, framed: false)
+                    .opacity(step.videoOpacity)
 
-            LanternGlowView(state: lantern, center: Self.videoLanternCenter)
-                .opacity(step == .awake ? 1 : 0)
+                LanternGlowView(state: lantern, center: Self.videoLanternCenter)
+                    .opacity(step == .awake ? 1 : 0)
 
-            SleepingLumiPainting(lanternGlow: step.lanternGlow)
-                .opacity(step.paintingOpacity)
+                SleepingLumiPainting(lanternGlow: step.lanternGlow)
+                    .opacity(step.paintingOpacity)
+            }
 
             bloomLight
         }
