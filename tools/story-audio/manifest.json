@@ -1,20 +1,20 @@
 {
   "fips": {
     "model": "gpt-4o-mini-tts",
-    "seconds": 210.4,
-    "sha256": "fe76bb882b944995eec0e3d8e4d3dfcab43624774987b76d45fa276958562851",
+    "seconds": 215.7,
+    "sha256": "4eba990e1936c41fdec174f97530399bbb0dd094e0e8de492f5c64dda88dd301",
     "voice": "coral"
   },
   "ida": {
     "model": "gpt-4o-mini-tts",
-    "seconds": 208.4,
-    "sha256": "6f8e7f25ff547f456d21e69f8ea96bc4d12b84feb8148fbd7abe24e3e316d352",
+    "seconds": 213.2,
+    "sha256": "7ec155bdb444b9f9bebf729c5f24d4ad000a8ea8d1990f125a6da9ecb8131057",
     "voice": "coral"
   },
   "wilma": {
     "model": "gpt-4o-mini-tts",
-    "seconds": 199.7,
-    "sha256": "e3df109ac9ed4e7f9006ae487019ef4d2afb3a323db807314e63ad36a6f26c92",
+    "seconds": 205.8,
+    "sha256": "3f597105608f49617a95904c18eb87c41a3a615e2fbc83e56bf7932db53ba27d",
     "voice": "coral"
   }
 }
