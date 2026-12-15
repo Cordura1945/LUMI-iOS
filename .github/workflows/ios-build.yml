@@ -10,6 +10,9 @@ concurrency:
   group: ios-build-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: write
+
 jobs:
   build:
     name: Kompilieren & Simulator-Screenshots
@@ -105,6 +108,24 @@ jobs:
           sleep 4;  xcrun simctl io "$UDID" screenshot screenshots/01_intro.png
           sleep 18; xcrun simctl io "$UDID" screenshot screenshots/02_hauptmenue.png
 
+          # Aufwach-Sequenz: einzelne Phasen eingefroren …
+          for STEP in glowing blooming revealing; do
+            xcrun simctl terminate "$UDID" de.lumi.app || true
+            sleep 1
+            xcrun simctl launch "$UDID" de.lumi.app -LUMIWakeStep "$STEP"
+            sleep 5; xcrun simctl io "$UDID" screenshot "screenshots/00_aufwachen_phase_$STEP.png"
+          done
+          # … und einmal der echte Ablauf (Lumi wird 1 s nach dem Start geweckt)
+          xcrun simctl terminate "$UDID" de.lumi.app || true
+          sleep 1
+          xcrun simctl launch "$UDID" de.lumi.app -LUMIAutoWake
+          sleep 2.2; xcrun simctl io "$UDID" screenshot screenshots/00_aufwachen_1.png
+          sleep 1.3; xcrun simctl io "$UDID" screenshot screenshots/00_aufwachen_2.png
+          sleep 1.0; xcrun simctl io "$UDID" screenshot screenshots/00_aufwachen_3.png
+          sleep 1.5; xcrun simctl io "$UDID" screenshot screenshots/00_aufwachen_4.png
+          sleep 2.5; xcrun simctl io "$UDID" screenshot screenshots/00_aufwachen_5.png
+          sleep 20;  xcrun simctl io "$UDID" screenshot screenshots/00_aufwachen_6_menue.png
+
           # Modul 2: Screens direkt mit Beispieldaten im flüchtigen Speicher starten (nur DEBUG)
           shot() {
             NAME="$1"; shift
@@ -131,6 +152,18 @@ jobs:
           shot 13_geschichte_bereit -LUMISeedDemoProfiles -LUMIStartScreen story
           shot 14_geschichte_laeuft -LUMISeedDemoProfiles -LUMIStartScreen story -LUMIStoryDemo playing
           shot 15_geschichte_gute_nacht -LUMISeedDemoProfiles -LUMIStartScreen story -LUMIStoryDemo finished
+
+      - name: Screenshots als Vorschau-Release ablegen (nur manueller Start)
+        if: always() && github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -d screenshots ] || exit 0
+          TAG="ci-screens-${GITHUB_REF_NAME//\//-}"
+          (cd screenshots && zip -q ../screenshots.zip *.png)
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" screenshots.zip --prerelease --target "$GITHUB_SHA" \
+            --title "CI-Screenshots $GITHUB_REF_NAME" --notes "Simulator-Screenshots aus Lauf ${{ github.run_number }}"
 
       - name: Ergebnisse hochladen
         if: always()

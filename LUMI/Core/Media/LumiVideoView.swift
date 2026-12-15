@@ -33,12 +33,16 @@ struct LumiVideoView: UIViewRepresentable {
 
 /// Lumis Bühne: das Video unverändert in einem ruhigen, abgerundeten Fenster mit goldenem Rand
 /// und sanftem Laternenschein dahinter.
+///
+/// Mit `framed: false` fällt der Rahmen weg: Die Ränder des Videos laufen weich aus,
+/// sodass Lumi frei im hellen Laternenlicht des Start-Screens steht.
 struct LumiStageView: View {
     let player: AVPlayer
     var cornerRadius: CGFloat = 40
+    var framed: Bool = true
 
     /// Hintergrundton des Videos (aus dem Clip gemessen), damit vor dem ersten Bild kein Dunkel aufblitzt.
-    private static let videoBackdrop = Color(hex: 0xDEC8B4)
+    static let videoBackdrop = Color(hex: 0xDEC8B4)
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
@@ -47,11 +51,29 @@ struct LumiStageView: View {
             .aspectRatio(1, contentMode: .fit)
             .background(Self.videoBackdrop)
             .clipShape(shape)
+            .mask {
+                if framed {
+                    Rectangle()
+                } else {
+                    GeometryReader { geometry in
+                        RadialGradient(
+                            gradient: Gradient(stops: [
+                                .init(color: .black, location: 0.72),
+                                .init(color: .clear, location: 1)
+                            ]),
+                            center: .center,
+                            startRadius: 0,
+                            endRadius: geometry.size.width * 0.6
+                        )
+                    }
+                }
+            }
             .overlay {
                 shape.strokeBorder(LumiColor.glowBorder, lineWidth: 1.5)
+                    .opacity(framed ? 1 : 0)
             }
-            .shadow(color: LumiColor.lumiAmber.opacity(0.25), radius: 28)
-            .shadow(color: LumiColor.lumiGold.opacity(0.15), radius: 10)
+            .shadow(color: LumiColor.lumiAmber.opacity(framed ? 0.25 : 0), radius: 28)
+            .shadow(color: LumiColor.lumiGold.opacity(framed ? 0.15 : 0), radius: 10)
             .accessibilityElement()
             .accessibilityLabel("Lumi, die kleine Eule mit ihrer Laterne")
             .accessibilityAddTraits(.isImage)

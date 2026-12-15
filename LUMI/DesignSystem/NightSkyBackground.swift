@@ -2,7 +2,16 @@ import SwiftUI
 
 /// Ruhiger Nachthimmel: sanfter Verlauf und wenige, langsam glimmende Sterne.
 /// Bewusst reizarm gehalten, damit Lumi im Mittelpunkt bleibt.
-struct NightSkyBackground: View {
+struct NightSkyBackground: View, Animatable {
+    /// 1 = alle Sterne sichtbar, 0 = Sterne ausgeblendet (z. B. wenn Lumis Laterne den Himmel erhellt).
+    var starVisibility: Double = 1
+
+    /// Damit die Sterne beim Aufwachen weich verblassen statt zu springen.
+    var animatableData: Double {
+        get { starVisibility }
+        set { starVisibility = newValue }
+    }
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let stars: [Star] = Star.makeField(count: 28, seed: 0x4C554D49)
@@ -26,7 +35,7 @@ struct NightSkyBackground: View {
                             width: star.radius * 2,
                             height: star.radius * 2
                         )
-                        context.opacity = star.baseOpacity * twinkle
+                        context.opacity = star.baseOpacity * twinkle * starVisibility
                         context.fill(Path(ellipseIn: rect), with: .color(LumiColor.lumiGold))
                     }
                 }

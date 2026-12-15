@@ -3,9 +3,9 @@ import Observation
 import OSLog
 import UIKit
 
-/// Spielt Lumis Videoclips ab: Einmal-Clips (z. B. Intro) gehen ohne Lücke in eine Dauerschleife über.
+/// Spielt Lumis Videoclips ab: Einmal-Clips (z. B. Aufwachen + Intro) gehen ohne Lücke in eine Dauerschleife über.
 ///
-/// Technik: Der Einmal-Clip liegt als erstes Element in einer `AVQueuePlayer`-Warteschlange,
+/// Technik: Die Einmal-Clips liegen als erste Elemente in einer `AVQueuePlayer`-Warteschlange,
 /// dahinter hängt ein `AVPlayerLooper` seine Schleifen-Kopien (`.loopingItemsFollowExistingItems`, iOS 17).
 /// Dadurch gibt es beim Übergang und beim Überspringen kein schwarzes Bild.
 @MainActor
@@ -37,8 +37,11 @@ final class LumiVideoEngine {
     let player: AVQueuePlayer
 
     @ObservationIgnored private var looper: AVPlayerLooper?
-    @ObservationIgnored private var oneShotItem: AVPlayerItem?
+    /// Noch ausstehende Einmal-Clips in Abspielreihenfolge (der erste läuft gerade).
+    @ObservationIgnored private var oneShotItems: [(clip: LumiClip, item: AVPlayerItem)] = []
     @ObservationIgnored private var activeLoopClip: LumiClip?
+    /// Einmal-Clips des laufenden Auftrags, solange sie noch geladen werden.
+    @ObservationIgnored private var pendingOneShots: [LumiClip] = []
     @ObservationIgnored private var requestGeneration = 0
     @ObservationIgnored private var currentItemObservation: NSKeyValueObservation?
     private let notificationTokens = NotificationTokenBag()
@@ -63,14 +66,30 @@ final class LumiVideoEngine {
         play(.introLanding, thenLoop: .idleLoop)
     }
 
+    /// Start-Ritual: Lumi öffnet die Augen (`wake_up`). Beim ersten Aufwachen nach App-Start
+    /// folgt direkt ihre Vorstellung, später (z. B. nach einer Geschichte) nur die ruhige Schleife.
+    func wakeUp() {
+        if phase == .idle {
+            playSequence([.wakeUp, .introLanding], thenLoop: .idleLoop)
+        } else {
+            play(.wakeUp, thenLoop: .idleLoop)
+        }
+    }
+
     /// Spielt einen Einmal-Clip und wechselt danach nahtlos in die angegebene Schleife.
     func play(_ clip: LumiClip, thenLoop loop: LumiClip) {
-        enqueue(oneShot: clip, loop: loop)
+        playSequence([clip], thenLoop: loop)
+    }
+
+    /// Spielt mehrere Einmal-Clips nacheinander und wechselt danach nahtlos in die Schleife.
+    /// Fehlende Dateien werden übersprungen.
+    func playSequence(_ clips: [LumiClip], thenLoop loop: LumiClip) {
+        enqueue(oneShots: clips, loop: loop)
     }
 
     /// Wechselt direkt in eine Dauerschleife.
     func loop(_ clip: LumiClip) {
-        enqueue(oneShot: nil, loop: clip)
+        enqueue(oneShots: [], loop: clip)
     }
 
     /// Wechselt die Dauerschleife nur, wenn sich der tatsächlich gespielte Clip ändert.
@@ -109,22 +128,23 @@ final class LumiVideoEngine {
     }
 
     /// Überspringt den laufenden Einmal-Clip sofort (Antippen des Bildschirms).
+    /// Folgt noch ein weiterer Einmal-Clip (z. B. Intro nach dem Aufwachen), startet dieser.
     func skipOneShot() {
         switch phase {
         case .preparing:
-            // Noch nicht gestartet: Einmal-Clip gar nicht erst abspielen.
+            // Noch nicht gestartet: den ersten Einmal-Clip gar nicht erst abspielen.
             if let activeLoopClip {
-                enqueue(oneShot: nil, loop: activeLoopClip)
+                enqueue(oneShots: Array(pendingOneShots.dropFirst()), loop: activeLoopClip)
             }
         case .oneShot:
-            guard let oneShotItem, player.currentItem === oneShotItem else { return }
-            if looper != nil {
+            guard let current = oneShotItems.first, player.currentItem === current.item else { return }
+            if looper != nil || oneShotItems.count > 1 {
                 player.advanceToNextItem()
                 syncPhaseWithCurrentItem()
             } else {
                 player.pause()
                 player.removeAllItems()
-                self.oneShotItem = nil
+                oneShotItems = []
                 phase = .unavailable
             }
         case .idle, .looping, .unavailable:
@@ -134,15 +154,17 @@ final class LumiVideoEngine {
 
     // MARK: - Warteschlange aufbauen
 
-    private func enqueue(oneShot: LumiClip?, loop requestedLoop: LumiClip) {
+    private func enqueue(oneShots: [LumiClip], loop requestedLoop: LumiClip) {
         requestGeneration += 1
         let generation = requestGeneration
 
-        let oneShotURL = oneShot.flatMap { clip in
-            clip.url(in: bundle) ?? logMissing(clip)
+        let oneShotSources: [(clip: LumiClip, url: URL)] = oneShots.compactMap { clip in
+            guard let url = clip.url(in: bundle) ?? logMissing(clip) else { return nil }
+            return (clip, url)
         }
         let resolvedLoop = resolveLoop(requestedLoop)
         activeLoopClip = resolvedLoop?.clip
+        pendingOneShots = oneShotSources.map(\.clip)
         phase = .preparing
 
         Task { [weak self] in
@@ -158,23 +180,27 @@ final class LumiVideoEngine {
                 }
             }
             guard let self, generation == self.requestGeneration else { return }
-            self.buildQueue(oneShot: oneShot, oneShotURL: oneShotURL, loopItem: loopItem)
+            self.buildQueue(oneShots: oneShotSources, loopItem: loopItem)
         }
     }
 
-    private func buildQueue(oneShot: LumiClip?, oneShotURL: URL?, loopItem: AVPlayerItem?) {
+    private func buildQueue(oneShots: [(clip: LumiClip, url: URL)], loopItem: AVPlayerItem?) {
         player.pause()
         looper?.disableLooping()
         looper = nil
         player.removeAllItems()
-        oneShotItem = nil
+        oneShotItems = []
 
-        if let oneShot, let oneShotURL {
-            let item = AVPlayerItem(url: oneShotURL)
-            player.insert(item, after: nil)
-            oneShotItem = item
-            player.isMuted = !oneShot.playsOwnAudio
-            phase = .oneShot(oneShot)
+        var previous: AVPlayerItem?
+        for source in oneShots {
+            let item = AVPlayerItem(url: source.url)
+            player.insert(item, after: previous)
+            oneShotItems.append((source.clip, item))
+            previous = item
+        }
+        if let first = oneShotItems.first {
+            player.isMuted = !first.clip.playsOwnAudio
+            phase = .oneShot(first.clip)
         }
 
         if let loopItem {
@@ -188,7 +214,7 @@ final class LumiVideoEngine {
             activeLoopClip = nil
         }
 
-        if oneShotItem == nil {
+        if oneShotItems.isEmpty {
             if let activeLoopClip {
                 player.isMuted = true
                 phase = .looping(activeLoopClip)
@@ -235,14 +261,23 @@ final class LumiVideoEngine {
         guard case .oneShot = phase else { return }
         guard let current = player.currentItem else {
             if looper == nil {
-                oneShotItem = nil
+                oneShotItems = []
                 phase = .unavailable
             }
             return
         }
-        guard current !== oneShotItem else { return }
+        if let index = oneShotItems.firstIndex(where: { $0.item === current }) {
+            // Nächster Einmal-Clip der Reihe läuft (z. B. Intro nach dem Aufwachen).
+            oneShotItems.removeFirst(index)
+            let clip = oneShotItems[0].clip
+            player.isMuted = !clip.playsOwnAudio
+            if phase != .oneShot(clip) {
+                phase = .oneShot(clip)
+            }
+            return
+        }
 
-        oneShotItem = nil
+        oneShotItems = []
         player.isMuted = true
         if let activeLoopClip {
             phase = .looping(activeLoopClip)

@@ -10,6 +10,9 @@ enum LumiClip: String, CaseIterable, Sendable {
 
     // Einmal-Clips
     case introLanding = "intro_landing"
+    /// Aufwachen: Augen zu (ruhiges Standbild), dann öffnet Lumi langsam die Augen.
+    /// Rückwärts laufendes Ende von `intro_landing`, ohne Ton.
+    case wakeUp = "wake_up"
     case helloWave = "hello_wave"
     case thinking = "thinking"
     case happy = "happy"
@@ -22,7 +25,7 @@ enum LumiClip: String, CaseIterable, Sendable {
     var isLoop: Bool {
         switch self {
         case .idleLoop, .listening, .speaking: true
-        case .introLanding, .helloWave, .thinking, .happy, .comfort, .fallAsleep: false
+        case .introLanding, .wakeUp, .helloWave, .thinking, .happy, .comfort, .fallAsleep: false
         }
     }
 

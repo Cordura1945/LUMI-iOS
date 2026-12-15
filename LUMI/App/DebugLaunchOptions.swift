@@ -11,6 +11,8 @@ import SwiftData
 /// - `-LUMIStoryDemo playing|finished`: Nest-Geschichte sofort abspielen bzw. gleich den Gute-Nacht-Zustand zeigen
 /// - `-LUMIRealtimeDemo [greeting|riddle|alert|goodnight]`: Offline-Lumi statt echter Verbindung
 /// - `-LUMISkipSleepScreen`: ohne „Lumi schläft“ direkt ins Intro (bei `-LUMIStartScreen` automatisch)
+/// - `-LUMIAutoWake`: Lumi wird 1 s nach dem Start automatisch geweckt (Screenshots der Aufwach-Sequenz)
+/// - `-LUMIWakeStep sleeping|glowing|blooming|revealing|awake`: eine Phase der Aufwach-Sequenz einfrieren
 enum DebugLaunchOptions {
     private static let logger = Logger(subsystem: "de.lumi.app", category: "DebugLaunch")
 
@@ -52,6 +54,19 @@ enum DebugLaunchOptions {
 
     static var skipsSleepScreen: Bool {
         arguments.contains("-LUMISkipSleepScreen") || !startPath.isEmpty
+    }
+
+    static var autoWake: Bool {
+        arguments.contains("-LUMIAutoWake")
+    }
+
+    /// Eingefrorene Phase der Aufwach-Sequenz für Screenshots.
+    static var frozenWakeStep: WakeStep? {
+        guard
+            let flagIndex = arguments.firstIndex(of: "-LUMIWakeStep"),
+            arguments.indices.contains(flagIndex + 1)
+        else { return nil }
+        return WakeStep(debugName: arguments[flagIndex + 1])
     }
 
     /// Offline-Demo des Live-Gesprächs, optional mit Szene.
