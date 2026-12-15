@@ -81,7 +81,13 @@ def unpremultiply(pm):
 
 def aligned_pose(name):
     rgb,alpha,s,box,foot=matte(name)
-    k=930./(foot[1]-box[1])
+    # Gemeinsame Höhe für alle Ansichten; Flügel dürfen am Rand nicht abschneiden.
+    # Begrenzung anhand der konservativen Rechtecke aus der Übersicht.
+    visible=("front","quarter","right","back","back_quarter","left","wings")
+    max_height=min((SIZE[0]/2-14)*(POSES[n][2][1]-POSES[n][1][1])/
+                   max(POSES[n][2][0]-POSES[n][1][0],POSES[n][1][2]-POSES[n][2][0])
+                   for n in visible)
+    k=min(930.,max_height)/(foot[1]-box[1])
     M=np.array([[k,0,470.5-k*foot[0]],[0,k,985-k*foot[1]]],np.float64)
     a=alpha[...,None].astype(np.float32)/255
     pm=np.concatenate((rgb.astype(np.float32)*a,a*255),axis=2)
