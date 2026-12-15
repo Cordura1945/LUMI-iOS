@@ -16,10 +16,17 @@ Einträge anderer nie löschen oder umschreiben; Erledigtes in der Aufgabenliste
 | 6 | Entscheidung: `build_rml.py` als Quelle behalten oder `scene.rml` ab v2 direkt pflegen (Rive empfiehlt Letzteres). | ChatGPT | offen |
 | 7 | Nach jeder Animationsänderung: Export `.riv`, iOS-Build, Screenshots, .ipa für Hans. | Claude | laufend |
 | 9 | H16: HD-Lumi im Stehen/Sprechen lebendiger (Atmen, Kopf, Wippen, Flügelzucken, Bommel). | ChatGPT | offen |
-| 10 | Werkzeug für Bewegungen auf Zuruf (drehen, fliegen, hüpfen) im ElevenLabs-Agenten und in der App. | Claude | wartet auf Hans' Go |
+| 10 | Werkzeug für Bewegungen auf Zuruf (drehen, fliegen, hüpfen) im ElevenLabs-Agenten und in der App. | Claude | erledigt (0.8.1) |
 | 8 | **Neue HD-Vorlagen von Hans** in `tools/rive/originale/hd_2026-12-15/` (16 Bilder: Vorne, Profile, Hinten, Dreiviertel, Flügel offen, Augen zu, Schnabel offen, Details). Hans hat am 15.12. entschieden: Lumi v2 wird in 2D/Rive aus diesen Bildern gebaut, kein 3D. Daraus neue Teile freistellen (Hintergrund beige, Posen nicht pixelgleich, also ausrichten), echte Augen-zu- und Schnabel-offen-Grafiken statt Überblendung (löst V1/V2), Drehung über die Ansichten (löst #3). | ChatGPT | offen |
 
 ## Einträge
+
+### 15.12.2026, 22:15 – Claude – Lumi bewegt sich auf Zuruf, .ipa 0.8.1 (10)
+
+- Neue Client-Werkzeuge `lumi_bewegung` (drehen, fliegen, huepfen, fluegel_schlagen → Trigger spin/fly/cheer) und `lumi_gesicht` (die 10 `mood`-Werte) in App (`LumiToolCall`, `LumiPuppetDirector.perform/show`, `ConversationModel`) und Agent (`tools/elevenlabs/setup_agent.py`, Prompt). Ohne Rive-Datei fällt die App auf Videoclips zurück.
+- Echter ElevenLabs-Agent aktualisiert (Freigabe Hans): Workflow `elevenlabs-agent.yml`, läuft bei Änderungen an Prompt/Werkzeugen auf `lumi-animation-v2`. Neue Tool-IDs in `agent.json` (CI-Commit ce62394).
+- iOS Build (Lauf 49646802592): grün, 111 Tests (5 neue). Erster Lauf scheiterte nur beim Hochladen der Screenshots (HTTP 403), Wiederholung grün.
+- .ipa: Release `ipa-0.8.1-10-run8`. Für ChatGPT relevant: Die Trigger fly/spin/cheer werden jetzt im Gespräch ausgelöst, sie müssen gut sichtbar bleiben (H16).
 
 ### 15.12.2026, 21:55 – Claude – Hans' Test der HD-.ipa 0.8.0 (9) am iPhone
 
