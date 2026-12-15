@@ -54,15 +54,15 @@ jobs:
           if [ -z "$URL" ]; then echo "Kein Token-Server eingetragen – Demo-Modus."; exit 0; fi
           STATUS=$(curl -sS -o response.json -w '%{http_code}' -X POST "$URL" \
             -H "Content-Type: application/json" -H "X-Lumi-Client: $CLIENT" \
-            --data '{"child_age":4,"topics":["stars"],"voice":"bright","speech_rate":0.95,"listening_patience_seconds":2.5}')
+            --data '{"child_age":4,"topics":["stars"],"voice":"bright","speech_rate":0.95,"listening_patience_seconds":2.5,"ui":"voice","provider":"elevenlabs"}')
           echo "HTTP-Status: $STATUS"
           python3 -c '
-          import json, time
+          import json
           d = json.load(open("response.json"))
-          if "client_secret" in d:
-              print("Token ok:", d["client_secret"][:3] + "…", "Modell", d["model"], "gültig noch", round(d["expires_at"] - time.time()), "s")
+          if d.get("provider") == "elevenlabs" and isinstance(d.get("conversation_token"), str):
+              print("ElevenLabs-Token ok (", len(d["conversation_token"]), "Zeichen ), Variablen:", sorted(d.get("dynamic_variables", {})))
           else:
-              print("Antwort:", d)
+              print("Antwort:", {k: v for k, v in d.items() if k not in ("conversation_token", "client_secret")})
               raise SystemExit(1)
           '
           rm -f response.json

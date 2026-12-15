@@ -1,0 +1,14 @@
+{
+  "agent_id": "agent_5301m9wg9pnffecr7ymx2x24tpbs",
+  "llm": "claude-haiku-5-5",
+  "tool_ids": {
+    "alert_parents": "tool_7501m9wg9janevettpky860x5gde",
+    "play_nest_story": "tool_9401m9wg9jcwe8vs7a9b4vsa6q2d",
+    "remember_fact": "tool_4601m9wg9j8xe0x9kbwqvsfze5fg",
+    "set_mood": "tool_2501m9wg0qvcey68mhkxrdch3r8x",
+    "set_story_title": "tool_9001m9wg9j6sfjhb4ywmnt2eygg9",
+    "trigger_goodnight": "tool_0101m9wg9jnjec0at14jhp9d95kd"
+  },
+  "tts_model": "eleven_v4_turbo",
+  "voice_id": "hO2yZ8lxM3axUxL8OeKX"
+}

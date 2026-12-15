@@ -33,7 +33,7 @@ final class ParentSettings {
     }
 }
 
-/// Stimmen-Auswahl für Lumi. Die Zuordnung zur Stimme des Sprachmodells folgt im Realtime-Modul.
+/// Stimmen-Auswahl für Lumi (ElevenLabs-Stimmen; die Rohwerte bleiben für gespeicherte Einstellungen gleich).
 enum LumiVoice: String, CaseIterable, Identifiable, Codable {
     case bright
     case calm
@@ -42,8 +42,23 @@ enum LumiVoice: String, CaseIterable, Identifiable, Codable {
 
     var title: String {
         switch self {
-        case .bright: "Hell & kindlich"
-        case .calm: "Ruhig & sanft"
+        case .bright: "Mini"
+        case .calm: "Milly"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .bright: "Hell, hoch und fröhlich. Erzählt auch die Nest-Geschichten."
+        case .calm: "Neugierig und sanft, etwas ruhiger."
+        }
+    }
+
+    /// Stimme bei ElevenLabs. Mini spricht auch die Nest-Geschichten.
+    var elevenLabsVoiceID: String {
+        switch self {
+        case .bright: "hO2yZ8lxM3axUxL8OeKX"
+        case .calm: "VD1if7jDVYtAKs4P0FIY"
         }
     }
 }

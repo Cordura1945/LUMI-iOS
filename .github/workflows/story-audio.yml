@@ -2,7 +2,7 @@ name: Geschichten-Audio erzeugen
 
 # Erzeugt die Audiodateien der Nest-Geschichten einmalig mit Lumis Stimme und committet sie
 # in denselben Branch. Läuft automatisch, wenn sich die Geschichtentexte ändern, oder manuell.
-# Benötigtes Repo-Secret: OPENAI_API_KEY (verlässt nie den Workflow, landet nie in der App).
+# Benötigtes Repo-Secret: ELEVENLABS_API_KEY (verlässt nie den Workflow, landet nie in der App).
 on:
   push:
     paths:
@@ -36,7 +36,7 @@ jobs:
 
       - name: Audio erzeugen
         env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
         run: |
           if [ "${{ inputs.force }}" = "true" ]; then
             python3 -I tools/story-audio/generate_story_audio.py --force

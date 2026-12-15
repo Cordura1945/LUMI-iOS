@@ -10,6 +10,8 @@ struct RealtimeSessionProfile: Equatable, Encodable {
     let listeningPatienceSeconds: Double
     /// Vollbild-App ohne Knöpfe: Der Token-Server gibt Lumi dann nur Sprach-Werkzeuge (inkl. Nest-Geschichten).
     let interaction = "voice"
+    /// Lumis Stimme kommt vom ElevenLabs-Agenten.
+    let provider = "elevenlabs"
 
     enum CodingKeys: String, CodingKey {
         case childAge = "child_age"
@@ -18,6 +20,7 @@ struct RealtimeSessionProfile: Equatable, Encodable {
         case speechRate = "speech_rate"
         case listeningPatienceSeconds = "listening_patience_seconds"
         case interaction = "ui"
+        case provider
     }
 
     init(child: ChildProfile, settings: ParentSettings) {
@@ -37,23 +40,15 @@ struct RealtimeSessionProfile: Equatable, Encodable {
     }
 }
 
-/// Kurzlebiges Sitzungs-Token für genau ein Gespräch.
-struct RealtimeToken: Equatable {
-    let value: String
-    let expiresAt: Date
-    let model: String
+/// Zugang für genau ein Gespräch mit Lumis ElevenLabs-Agenten: ein kurzlebiger Gesprächs-Token
+/// und die Werte für die Platzhalter im Agenten-Prompt (nur Alter, Altersstil und Themen).
+struct ConversationGrant: Equatable {
+    static let allowedVariables: Set<String> = ["child_age", "age_style", "child_topics"]
+    static let maxTokenLength = 8_192
+    static let maxVariableLength = 600
 
-    var websocketURL: URL {
-        var components = URLComponents()
-        components.scheme = "wss"
-        components.host = "api.openai.com"
-        components.path = "/v1/realtime"
-        components.queryItems = [URLQueryItem(name: "model", value: model)]
-        guard let url = components.url else {
-            preconditionFailure("Die Realtime-Adresse ist fest vorgegeben und immer gültig")
-        }
-        return url
-    }
+    let conversationToken: String
+    let dynamicVariables: [String: String]
 }
 
 /// Adresse des Token-Servers und Kennung der App. Kommt aus den Build-Einstellungen (Info.plist),
@@ -88,16 +83,11 @@ enum TokenServiceError: Error, Equatable {
     case notConfigured
     case httpStatus(Int)
     case invalidResponse
-    case tokenLifetimeTooLong
-    case tokenExpired
 }
 
-/// Holt vor jedem Gespräch ein Ephemeral Token (TTL ≤ 90 s) vom eigenen LUMI-Backend.
+/// Holt vor jedem Gespräch einen kurzlebigen Gesprächs-Token vom eigenen LUMI-Backend.
+/// Der ElevenLabs-API-Key liegt nur dort und erreicht die App nie.
 struct TokenService {
-    static let maxTokenLifetime: TimeInterval = 90
-    /// Toleranz für leicht abweichende Uhren
-    static let clockTolerance: TimeInterval = 10
-
     let configuration: TokenServiceConfiguration
     let urlSession: URLSession
 
@@ -106,7 +96,7 @@ struct TokenService {
         self.urlSession = urlSession
     }
 
-    func fetchToken(for profile: RealtimeSessionProfile, now: Date = .now) async throws -> RealtimeToken {
+    func fetchGrant(for profile: RealtimeSessionProfile) async throws -> ConversationGrant {
         var request = URLRequest(url: configuration.endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -120,36 +110,45 @@ struct TokenService {
         guard (200..<300).contains(http.statusCode) else {
             throw TokenServiceError.httpStatus(http.statusCode)
         }
-        return try Self.decodeToken(from: data, now: now)
+        return try Self.decodeGrant(from: data)
     }
 
-    /// Prüft die Antwort des Token-Servers: nur `ek_`-Tokens mit kurzer Laufzeit werden akzeptiert.
-    static func decodeToken(from data: Data, now: Date) throws -> RealtimeToken {
+    /// Prüft die Antwort des Token-Servers: nur ein ElevenLabs-Gesprächstoken ohne Leerzeichen
+    /// und ausschließlich die drei bekannten Prompt-Variablen werden akzeptiert.
+    static func decodeGrant(from data: Data) throws -> ConversationGrant {
         guard
             let object = try? JSONSerialization.jsonObject(with: data),
             let json = object as? [String: Any],
-            let value = json["client_secret"] as? String,
-            value.hasPrefix("ek_"),
-            let expiresAtSeconds = (json["expires_at"] as? NSNumber)?.doubleValue,
-            let model = json["model"] as? String,
-            isValidModelName(model)
+            json["provider"] as? String == "elevenlabs",
+            let token = json["conversation_token"] as? String,
+            isPlausibleToken(token),
+            let rawVariables = json["dynamic_variables"] as? [String: Any]
         else {
             throw TokenServiceError.invalidResponse
         }
 
-        let expiresAt = Date(timeIntervalSince1970: expiresAtSeconds)
-        let lifetime = expiresAt.timeIntervalSince(now)
-        guard lifetime > 0 else {
-            throw TokenServiceError.tokenExpired
+        var variables: [String: String] = [:]
+        for (key, value) in rawVariables {
+            guard
+                ConversationGrant.allowedVariables.contains(key),
+                let text = value as? String,
+                text.count <= ConversationGrant.maxVariableLength
+            else {
+                throw TokenServiceError.invalidResponse
+            }
+            variables[key] = text
         }
-        guard lifetime <= maxTokenLifetime + clockTolerance else {
-            throw TokenServiceError.tokenLifetimeTooLong
+        guard Set(variables.keys) == ConversationGrant.allowedVariables else {
+            throw TokenServiceError.invalidResponse
         }
-        return RealtimeToken(value: value, expiresAt: expiresAt, model: model)
+        return ConversationGrant(conversationToken: token, dynamicVariables: variables)
     }
 
-    static func isValidModelName(_ model: String) -> Bool {
-        let allowed = Set("abcdefghijklmnopqrstuvwxyz0123456789-._")
-        return !model.isEmpty && model.count <= 64 && model.allSatisfy { allowed.contains($0) }
+    static func isPlausibleToken(_ token: String) -> Bool {
+        !token.isEmpty
+            && token.count <= ConversationGrant.maxTokenLength
+            && !token.hasPrefix("sk_")
+            && !token.hasPrefix("sk-")
+            && token.unicodeScalars.allSatisfy { $0.isASCII && !CharacterSet.whitespacesAndNewlines.contains($0) }
     }
 }

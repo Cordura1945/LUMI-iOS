@@ -64,20 +64,18 @@ Der Workflow führt zusätzlich die Unit-Tests aus und macht Screenshots `03_nes
 ```text
 LUMI/
 ├── Core/Audio/
-│   ├── AudioSessionManager.swift          .ambient ↔ .playAndRecord/.voiceChat, Mikrofon-Erlaubnis
-│   ├── RealtimeAudioPipeline.swift        AVAudioEngine: Mikrofon → PCM16 24 kHz, Wiedergabe, Barge-In
+│   ├── AudioSessionManager.swift          .ambient / .playback, Mikrofon-Erlaubnis
 │   └── SessionTimerManager.swift          15 min (Abschied ab 13:30), 2 min Stille, Tageslimit
 ├── Core/Realtime/
-│   ├── RealtimeEvents.swift               Server-/Client-Ereignisse (JSON)
 │   ├── LumiToolCall.swift                 7 Tool-Calls, streng geprüft
 │   ├── LumiRealtimeSession.swift          Schnittstelle für echte und Demo-Verbindung
-│   ├── OpenAIRealtimeSession.swift        WebSocket mit Ephemeral Token
+│   ├── ElevenLabsLumiSession.swift        Gespräch mit Lumis ElevenLabs-Agenten (WebRTC)
 │   └── DemoRealtimeSession.swift          Offline-Lumi für Simulator, CI und Tests
-├── Core/Security/TokenService.swift       Token (ek_…, TTL ≤ 90 s) vom eigenen Server
+├── Core/Security/TokenService.swift       Kurzlebiger Gesprächs-Token vom eigenen Server
 ├── Core/Persistence/Models/ConversationLog.swift   Gesprächsdauer, Geschichtentitel, Eltern-Hinweise
 ├── Features/Conversation/                 ConversationStageView + ConversationModel
 └── Features/Parents/ConversationInsightsPanel.swift  Hinweise, Gesprächszeit, gemerkte Fakten
-backend/token-server/                      Cloudflare Worker: einziger Ort mit dem OpenAI-Key
+backend/token-server/                      Cloudflare Worker: einziger Ort mit den API-Keys
 ```
 
 ### Datenschutz
@@ -87,7 +85,7 @@ backend/token-server/                      Cloudflare Worker: einziger Ort mit d
 
 ### Token-Server einrichten (einmalig, alles im Browser)
 1. Kostenloses Cloudflare-Konto anlegen. Unter **My Profile → API Tokens → Create Token** die Vorlage **„Edit Cloudflare Workers“** wählen. Die **Account ID** steht in der Workers-Übersicht rechts.
-2. Im GitHub-Repo unter **Settings → Secrets and variables → Actions** diese Secrets anlegen: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `OPENAI_API_KEY`. (Die App-Kennung `LUMI_CLIENT_TOKEN` steht bereits in `wrangler.toml` und `project.yml`; sie ist kein Geheimnis.)
+2. Im GitHub-Repo unter **Settings → Secrets and variables → Actions** diese Secrets anlegen: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `ELEVENLABS_API_KEY`, `OPENAI_API_KEY`. (Die App-Kennung `LUMI_CLIENT_TOKEN` steht bereits in `wrangler.toml` und `project.yml`; sie ist kein Geheimnis.)
 3. **Actions → „Token-Server deployen“ → Run workflow.** Der Lauf zeigt am Ende die Worker-Adresse und prüft, ob ein gültiges Kurzzeit-Token kommt.
 4. Die Adresse mit `/session` am Ende in `project.yml` bei `LUMI_TOKEN_SERVER_URL` eintragen. Ab dann bauen alle Builds mit echter Verbindung; ohne Adresse läuft im Debug-Build die Offline-Demo.
 
@@ -108,7 +106,7 @@ LUMI/
 ├── Features/OfflineStories/StoryPlayerView.swift     # Player mit Titelkarte, Fortschritt, Gute-Nacht-Ende
 ├── Features/OfflineStories/StoryPlayerModel.swift    # Zustände bereit → läuft ⇄ pausiert → zu Ende
 └── Resources/Stories/stories.json + story_<id>.m4a   # Texte und fertige Audiodateien
-tools/story-audio/generate_story_audio.py    # erzeugt die .m4a einmalig (OpenAI TTS, Stimme „coral“)
+tools/story-audio/generate_story_audio.py    # erzeugt die .m4a einmalig (ElevenLabs, Stimme „Mini“)
 .github/workflows/story-audio.yml            # läuft bei Textänderungen und committet die Audiodateien
 ```
 
@@ -119,11 +117,26 @@ tools/story-audio/generate_story_audio.py    # erzeugt die .m4a einmalig (OpenAI
 - Ohne Audiodatei liest die deutsche Systemstimme des iPhones vor, damit die App nie stumm bleibt.
 
 ### Datenschutz
-- Kein Netzwerk, kein Mikrofon. An OpenAI gehen nur einmalig im Workflow die fest geschriebenen Geschichtentexte, nie Kinderdaten.
+- Kein Netzwerk, kein Mikrofon. An ElevenLabs gehen nur einmalig im Workflow die fest geschriebenen Geschichtentexte, nie Kinderdaten.
 - „Zuletzt gehört“ wird nur lokal gespeichert und nur, wenn im Nest ein Kind ausgewählt wurde. Eltern sehen und löschen die Einträge im Elternbereich.
 
 ### Geschichten ändern
-Text in `LUMI/Resources/Stories/stories.json` ändern und pushen. Der Workflow „Geschichten-Audio erzeugen“ spricht nur geänderte Geschichten neu (Repo-Secret `OPENAI_API_KEY`) und committet die Dateien in denselben Branch.
+Text in `LUMI/Resources/Stories/stories.json` ändern und pushen. Der Workflow „Geschichten-Audio erzeugen“ spricht nur geänderte Geschichten neu (Repo-Secret `ELEVENLABS_API_KEY`) und committet die Dateien in denselben Branch.
 
 ### CI
 Screenshots `12_geschichten`, `13_geschichte_bereit`, `14_geschichte_laeuft`, `15_geschichte_gute_nacht` (`-LUMIStartScreen stories|story`, `-LUMIStoryDemo playing|finished`).
+
+## Lumis Stimme: ElevenLabs Agents
+
+```text
+LUMI/Core/Realtime/ElevenLabsLumiSession.swift   # ElevenLabs Swift SDK (4.0.0): Gespräch, Sprechzustand, Client-Tools
+tools/elevenlabs/lumi_prompt.md                  # Lumis System-Prompt mit {{child_age}}, {{age_style}}, {{child_topics}}
+tools/elevenlabs/setup_agent.py                  # legt den Agenten samt Werkzeugen an bzw. gleicht ihn ab (idempotent)
+tools/elevenlabs/agent.json                      # Agent-ID, Standardstimme, Werkzeug-IDs
+```
+
+- **Stimmen:** „Mini“ (hell & hoch, Standard, erzählt auch die Nest-Geschichten) und „Milly“ (neugierig & sanft), auswählbar im Elternbereich unter **Stimme**. Die App schickt nur die Stimmen-ID und das Tempo als erlaubte Überschreibung mit.
+- **Ablauf:** App → Token-Server (`provider: "elevenlabs"`) → kurzlebiger Gesprächs-Token + Alter/Themen als Prompt-Variablen → WebRTC-Gespräch mit dem Agenten. Der ElevenLabs-API-Key liegt nur als Secret im Worker.
+- **Datenschutz:** Agent mit Zero-Retention-Modus und ohne Sprachaufnahme; Name und gemerkte Fakten verlassen das Gerät nie.
+- **Agent ändern:** `ELEVENLABS_API_KEY=… python3 tools/elevenlabs/setup_agent.py` (Prompt in `lumi_prompt.md` anpassen, dann erneut ausführen).
+

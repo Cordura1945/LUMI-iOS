@@ -254,12 +254,19 @@ struct ParentSettingsPanel: View {
         LumiPanel(title: "Lumis Einstellungen", systemImage: "slider.horizontal.3") {
             VStack(alignment: .leading, spacing: 22) {
                 settingBlock(title: "Stimme", value: nil) {
-                    Picker("Stimme", selection: $settings.voiceID) {
-                        ForEach(LumiVoice.allCases) { voice in
-                            Text(voice.title).tag(voice.rawValue)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Picker("Stimme", selection: $settings.voiceID) {
+                            ForEach(LumiVoice.allCases) { voice in
+                                Text(voice.title).tag(voice.rawValue)
+                            }
                         }
+                        .pickerStyle(.segmented)
+
+                        Text(settings.voice.detail)
+                            .font(LumiFont.nunito(15, weight: .semibold))
+                            .foregroundStyle(LumiColor.textMutedStar)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    .pickerStyle(.segmented)
                 }
 
                 settingBlock(title: "Sprechtempo", value: speechRateText) {

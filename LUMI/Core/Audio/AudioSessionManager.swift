@@ -3,7 +3,7 @@ import OSLog
 
 /// Verwaltet die AVAudioSession.
 /// - Außerhalb des Gesprächs: ruhige Wiedergabe (`.ambient`), respektiert den Stummschalter.
-/// - Im Live-Gespräch: `.playAndRecord` mit `.voiceChat` (Echo-Unterdrückung, Lautsprecher).
+/// - Im Live-Gespräch: übernimmt das ElevenLabs-SDK (WebRTC mit Echo-Unterdrückung); danach zurück zu `.ambient`.
 /// - Bei Nest-Geschichten: `.playback`, damit die Geschichte auch bei Stummschalter und gesperrtem Bildschirm weiterläuft.
 enum AudioSessionManager {
     private static let logger = Logger(subsystem: "de.lumi.app", category: "AudioSession")
@@ -23,19 +23,6 @@ enum AudioSessionManager {
         } catch {
             logger.error("Audio-Session konnte nicht konfiguriert werden: \(error.localizedDescription, privacy: .public)")
         }
-    }
-
-    /// Sprach-Session für das Live-Gespräch: Mikrofon + Lautsprecher mit Echo-Unterdrückung.
-    static func configureForConversation() throws {
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(
-            .playAndRecord,
-            mode: .voiceChat,
-            options: [.defaultToSpeaker, .allowBluetooth, .allowBluetoothA2DP]
-        )
-        try session.setPreferredSampleRate(24_000)
-        try session.setPreferredIOBufferDuration(0.02)
-        try session.setActive(true)
     }
 
     /// Beendet die Sprach-Session und kehrt zur ruhigen Wiedergabe zurück.

@@ -3,12 +3,16 @@
 // POST /session  (Header: X-Lumi-Client: <App-Kennung>)
 // Body: { child_age, topics[], voice, speech_rate, listening_patience_seconds, ui? }
 //   ui: "voice" = Vollbild-App ohne Knöpfe (nur Sprache, Nest-Geschichten per Tool). Ohne Angabe: alte App mit Knöpfen.
+//   provider: "elevenlabs" = Lumis Stimme über den ElevenLabs-Agenten. Antwort dann:
+//     { provider: "elevenlabs", conversation_token: "…", dynamic_variables: { child_age, age_style, child_topics } }
+//   Ohne Angabe: OpenAI Realtime wie bisher.
 // Antwort: { client_secret: "ek_…", expires_at: <Unix-Sekunden>, model }
 //
 // Datenschutz: Es werden weder Name noch Fakten noch Geräte-IDs angenommen oder weitergegeben.
 // Der Server speichert nichts und schreibt keine Inhalte ins Log.
 
 const OPENAI_CLIENT_SECRETS_URL = "https://api.openai.com/v1/realtime/client_secrets";
+const ELEVENLABS_TOKEN_URL = "https://api.elevenlabs.io/v1/convai/conversation/token";
 const TOKEN_TTL_SECONDS = 60;
 
 const TOPICS = {
@@ -143,7 +147,7 @@ export default {
     if (request.method !== "POST") {
       return json({ error: "method_not_allowed" }, 405);
     }
-    if (!env.OPENAI_API_KEY || !env.LUMI_CLIENT_TOKEN) {
+    if (!env.LUMI_CLIENT_TOKEN) {
       return json({ error: "server_not_configured" }, 503);
     }
     if (!timingSafeEqual(request.headers.get("X-Lumi-Client") || "", env.LUMI_CLIENT_TOKEN)) {
@@ -167,6 +171,13 @@ export default {
       return json({ error: "invalid_profile" }, 400);
     }
 
+    if (body.provider === "elevenlabs") {
+      return elevenLabsSession(profile, env);
+    }
+
+    if (!env.OPENAI_API_KEY) {
+      return json({ error: "server_not_configured" }, 503);
+    }
     const model = env.LUMI_REALTIME_MODEL || "gpt-realtime";
     const upstream = await fetch(OPENAI_CLIENT_SECRETS_URL, {
       method: "POST",
@@ -240,6 +251,34 @@ export function buildSessionRequest(profile, model) {
         },
       },
     },
+  };
+}
+
+// Kurzlebiger Gesprächs-Token für Lumis ElevenLabs-Agenten. Der API-Key verlässt den Worker nie.
+async function elevenLabsSession(profile, env) {
+  if (!env.ELEVENLABS_API_KEY || !env.ELEVENLABS_AGENT_ID) {
+    return json({ error: "server_not_configured" }, 503);
+  }
+  const url = `${ELEVENLABS_TOKEN_URL}?agent_id=${encodeURIComponent(env.ELEVENLABS_AGENT_ID)}`;
+  const upstream = await fetch(url, { headers: { "xi-api-key": env.ELEVENLABS_API_KEY } });
+  if (!upstream.ok) {
+    // Nur der Statuscode, niemals Inhalte.
+    console.error(`conversation_token fehlgeschlagen: HTTP ${upstream.status}`);
+    return json({ error: "upstream_error", status: upstream.status }, 502);
+  }
+  const result = await upstream.json();
+  if (typeof result.token !== "string") {
+    return json({ error: "upstream_invalid" }, 502);
+  }
+  return json({ provider: "elevenlabs", conversation_token: result.token, dynamic_variables: dynamicVariablesFor(profile) });
+}
+
+// Werte für die Platzhalter im Agenten-Prompt ({{child_age}} usw.). Nur Alter und Themen, nie Namen.
+export function dynamicVariablesFor(profile) {
+  return {
+    child_age: String(profile.age),
+    age_style: ageStyleFor(profile.age),
+    child_topics: topicsFor(profile),
   };
 }
 

@@ -1,5 +1,6 @@
 # LUMI Token-Server (Cloudflare Worker)
-# Gibt pro Gespräch ein kurzlebiges Realtime-Token aus. Der OpenAI-Key liegt nur hier als Secret.
+# Gibt pro Gespräch einen kurzlebigen Token aus (ElevenLabs-Agent oder OpenAI Realtime).
+# Die API-Keys (ELEVENLABS_API_KEY, OPENAI_API_KEY) liegen nur hier als Worker-Secrets.
 name = "lumi-token-server"
 main = "src/index.js"
 compatibility_date = "2025-09-01"
@@ -11,6 +12,8 @@ enabled = false
 
 [vars]
 LUMI_REALTIME_MODEL = "gpt-realtime"
+# Lumis Agent bei ElevenLabs (keine Geheimsache; der API-Key liegt nur als Secret im Worker).
+ELEVENLABS_AGENT_ID = "agent_5301m9wg9pnffecr7ymx2x24tpbs"
 # App-Kennung (kein Geheimnis: steckt ohnehin in jeder App-Kopie). Filtert nur fremde Aufrufe aus.
 LUMI_CLIENT_TOKEN = "9147853d9871748faf5fc00172bf74e7cac7e0b722528be8"
 

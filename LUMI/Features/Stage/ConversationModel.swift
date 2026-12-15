@@ -159,9 +159,10 @@ final class ConversationModel {
                 phase = .microphoneDenied
                 return
             }
-            newSession = OpenAIRealtimeSession(
+            newSession = ElevenLabsLumiSession(
                 tokenService: TokenService(configuration: configuration),
-                profile: RealtimeSessionProfile(child: child, settings: settings)
+                profile: RealtimeSessionProfile(child: child, settings: settings),
+                voice: settings.voice
             )
         }
 

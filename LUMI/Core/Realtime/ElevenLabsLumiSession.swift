@@ -1,0 +1,236 @@
+import Combine
+import ElevenLabs
+import Foundation
+import OSLog
+
+/// Live-Gespräch mit Lumis ElevenLabs-Agenten (Sprache rein, Sprache raus, über WebRTC).
+///
+/// Ablauf: kurzlebigen Gesprächs-Token vom eigenen Token-Server holen → Gespräch mit dem Agenten
+/// starten (Stimme und Tempo aus dem Elternbereich, Alter und Themen als Prompt-Variablen) →
+/// Lumis Sprechzustand und die Bildschirm-Signale (Client-Tools) an die Oberfläche geben.
+/// System-Prompt, Werkzeuge und Datenschutz (keine Aufnahmen, Zero-Retention) liegen fest im Agenten.
+@MainActor
+final class ElevenLabsLumiSession: LumiRealtimeSession {
+    var onUpdate: ((RealtimeUpdate) -> Void)?
+    var toolHandler: ((LumiToolCall) -> String)?
+
+    /// Werkzeuge, die der Agent in der App aufrufen darf (siehe tools/elevenlabs/setup_agent.py).
+    static let clientToolNames = [
+        "set_mood",
+        "set_story_title",
+        "remember_fact",
+        "alert_parents",
+        "play_nest_story",
+        "trigger_goodnight",
+    ]
+
+    /// VAD-Schwellen mit Abstand, damit kurzes Rauschen nicht hin und her schaltet.
+    static let childSpeechStartScore = 0.7
+    static let childSpeechStopScore = 0.3
+
+    private static let logger = Logger(subsystem: "de.lumi.app", category: "ElevenLabsSession")
+
+    private let tokenService: TokenService
+    private let profile: RealtimeSessionProfile
+    private let voice: LumiVoice
+    private let client: ConversationClient
+    private var subscriptions = Set<AnyCancellable>()
+
+    private var isStopped = false
+    private var isConnected = false
+    private var lumiIsSpeaking = false
+    private var childIsSpeaking = false
+
+    init(tokenService: TokenService, profile: RealtimeSessionProfile, voice: LumiVoice) {
+        self.tokenService = tokenService
+        self.profile = profile
+        self.voice = voice
+        self.client = ConversationClient(logLevel: .warning)
+    }
+
+    // MARK: - LumiRealtimeSession
+
+    func start() async throws {
+        let grant: ConversationGrant
+        do {
+            grant = try await tokenService.fetchGrant(for: profile)
+        } catch {
+            Self.logger.error("Gesprächs-Token konnte nicht geholt werden: \(String(describing: error), privacy: .public)")
+            throw RealtimeFailure.tokenUnavailable
+        }
+        guard !isStopped else { return }
+
+        client.callbacks = makeCallbacks()
+        observeAgentState()
+
+        let config = ConversationConfig(
+            ttsOverrides: TTSOverrides(voiceId: voice.elevenLabsVoiceID, speed: profile.speechRate),
+            dynamicVariables: grant.dynamicVariables.mapValues { DynamicVariableValue.string($0) }
+        )
+
+        do {
+            _ = try await client.startVoiceConversation(.conversationToken(grant.conversationToken), config: config)
+        } catch let error as ConversationError {
+            Self.logger.error("Gespräch konnte nicht starten: \(error.localizedDescription, privacy: .public)")
+            await shutDownAfterFailedStart()
+            if case .microphoneFailed = error {
+                throw RealtimeFailure.microphoneUnavailable
+            }
+            throw RealtimeFailure.connectionLost
+        } catch {
+            Self.logger.error("Gespräch konnte nicht starten: \(error.localizedDescription, privacy: .public)")
+            await shutDownAfterFailedStart()
+            throw RealtimeFailure.connectionLost
+        }
+
+        guard !isStopped else {
+            await client.endConversation()
+            return
+        }
+        isConnected = true
+        onUpdate?(.connected)
+    }
+
+    func sendChildText(_ text: String) {
+        guard isConnected, !isStopped else { return }
+        Task { [client] in
+            try? await client.sendMessage(text)
+        }
+    }
+
+    /// Hinweise stehen in eckigen Klammern; der Agenten-Prompt sagt Lumi, sie zu befolgen, ohne sie vorzulesen.
+    func sendSystemNote(_ text: String) {
+        guard isConnected, !isStopped else { return }
+        Task { [client] in
+            try? await client.sendMessage("[\(text)]")
+        }
+    }
+
+    func interruptLumi() {
+        guard isConnected, !isStopped else { return }
+        Task { [client] in
+            try? await client.interruptAgent()
+        }
+    }
+
+    func stop() {
+        guard !isStopped else { return }
+        isStopped = true
+        isConnected = false
+        subscriptions.removeAll()
+        client.callbacks = ConversationCallbacks()
+        Task { [client] in
+            await client.endConversation()
+            AudioSessionManager.endConversation()
+        }
+    }
+
+    // MARK: - Meldungen des Agenten
+
+    private func makeCallbacks() -> ConversationCallbacks {
+        var tools: [String: ClientToolHandler] = [:]
+        for name in Self.clientToolNames {
+            tools[name] = { [weak self] event in
+                guard let self else { return .result("ok") }
+                return .result(self.runTool(event))
+            }
+        }
+
+        return ConversationCallbacks(
+            onDisconnect: { [weak self] reason in
+                Task { @MainActor in
+                    self?.handleDisconnect(reason)
+                }
+            },
+            onAgentResponse: { [weak self] text, _ in
+                Task { @MainActor in
+                    guard let self, !self.isStopped else { return }
+                    self.onUpdate?(.lumiText(text))
+                }
+            },
+            onVadScore: { [weak self] score in
+                Task { @MainActor in
+                    self?.handleVadScore(score)
+                }
+            },
+            clientTools: tools,
+            onUnhandledClientToolCall: { event in
+                .result(LumiToolError.unknownTool(event.toolName).modelFeedback)
+            }
+        )
+    }
+
+    private func observeAgentState() {
+        client.$agentState
+            .removeDuplicates()
+            .sink { [weak self] state in
+                self?.handleAgentState(state)
+            }
+            .store(in: &subscriptions)
+    }
+
+    private func handleAgentState(_ state: AgentState) {
+        guard !isStopped else { return }
+        switch state {
+        case .speaking:
+            guard !lumiIsSpeaking else { return }
+            lumiIsSpeaking = true
+            onUpdate?(.lumiStartedSpeaking)
+        case .listening:
+            guard lumiIsSpeaking else { return }
+            lumiIsSpeaking = false
+            onUpdate?(.lumiFinishedSpeaking)
+        case .thinking:
+            break
+        }
+    }
+
+    private func handleVadScore(_ score: Double) {
+        guard isConnected, !isStopped else { return }
+        if !childIsSpeaking, score >= Self.childSpeechStartScore {
+            childIsSpeaking = true
+            onUpdate?(.childStartedSpeaking)
+        } else if childIsSpeaking, score <= Self.childSpeechStopScore {
+            childIsSpeaking = false
+            onUpdate?(.childStoppedSpeaking)
+        }
+    }
+
+    private func handleDisconnect(_ reason: EndReason) {
+        guard !isStopped else { return }
+        isConnected = false
+        if lumiIsSpeaking {
+            lumiIsSpeaking = false
+            onUpdate?(.lumiFinishedSpeaking)
+        }
+        guard !isStopped else { return }
+        switch reason {
+        case .userEnded:
+            break
+        case .agentEnded(let details), .error(let details):
+            Self.logger.notice("Gespräch beendet: \(details.message ?? "ohne Angabe", privacy: .public)")
+            onUpdate?(.failed(.connectionLost))
+        }
+    }
+
+    /// Prüft den Aufruf wie jedes Bildschirm-Signal und gibt die Rückmeldung an den Agenten zurück.
+    private func runTool(_ event: ClientToolCallEvent) -> String {
+        guard !isStopped else { return "Das Gespräch ist schon beendet." }
+        let arguments = String(data: event.parametersData, encoding: .utf8) ?? "{}"
+        do {
+            let call = try LumiToolParser.parse(name: event.toolName, arguments: arguments)
+            return toolHandler?(call) ?? "ok"
+        } catch let error as LumiToolError {
+            Self.logger.notice("Tool-Call abgelehnt: \(event.toolName, privacy: .public)")
+            return error.modelFeedback
+        } catch {
+            return LumiToolError.invalidArguments("Unbekannter Fehler.").modelFeedback
+        }
+    }
+
+    private func shutDownAfterFailedStart() async {
+        subscriptions.removeAll()
+        await client.endConversation()
+        AudioSessionManager.endConversation()
+    }
+}

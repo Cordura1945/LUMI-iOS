@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Erzeugt die Audiodateien der Nest-Geschichten einmalig mit Lumis Stimme (OpenAI Text-to-Speech).
+"""Erzeugt die Audiodateien der Nest-Geschichten einmalig mit Lumis Stimme (ElevenLabs Text-to-Speech).
 
-Läuft nur im GitHub-Workflow „Geschichten-Audio erzeugen“. Verschickt werden ausschließlich die
-fest geschriebenen Geschichtentexte aus LUMI/Resources/Stories/stories.json, niemals Kinderdaten.
-Der API-Schlüssel kommt aus dem Repo-Secret OPENAI_API_KEY und landet nie in der App.
+Läuft im GitHub-Workflow „Geschichten-Audio erzeugen“ (oder lokal mit gesetztem Schlüssel). Verschickt
+werden ausschließlich die fest geschriebenen Geschichtentexte aus LUMI/Resources/Stories/stories.json,
+niemals Kinderdaten. Der API-Schlüssel kommt aus ELEVENLABS_API_KEY und landet nie in der App.
 
 Eine Geschichte wird nur neu erzeugt, wenn sich Text, Stimme, Modell oder Sprechanweisung geändert
 haben (Prüfsumme in tools/story-audio/manifest.json) oder wenn --force übergeben wird.
@@ -26,23 +26,14 @@ STORIES_FILE = REPO_ROOT / "LUMI" / "Resources" / "Stories" / "stories.json"
 AUDIO_DIR = REPO_ROOT / "LUMI" / "Resources" / "Stories"
 MANIFEST_FILE = Path(__file__).resolve().parent / "manifest.json"
 
-API_URL = "https://api.openai.com/v1/audio/speech"
-MODEL = os.environ.get("LUMI_TTS_MODEL", "gpt-4o-mini-tts")
-# Gleiche Stimme wie Lumis Standardstimme im Live-Gespräch („Hell & kindlich“ → coral).
-VOICE = os.environ.get("LUMI_TTS_VOICE", "coral")
-INSTRUCTIONS = (
-    "Du bist Lumi, eine kleine, niedliche, warmherzige Eule mit heller Stimme, und erzählst einem Kind zwischen zwei und sieben Jahren "
-    "eine Gute-Nacht-Geschichte auf Deutsch. Sprich ruhig, langsam, leise und liebevoll, mit hörbaren, "
-    "sanften Pausen nach jedem Satz. Lautmalereien wie „Summ, summ“ oder „Tapp, tapp“ klingen leise und "
-    "verspielt. Stimmen von Tieren nur ganz zart andeuten, nie laut oder aufgeregt. Zum Ende der Geschichte "
-    "wirst du immer langsamer, leiser und schläfriger."
-)
+# Gleiche Stimme wie Lumis Standardstimme im Live-Gespräch (Mini, siehe tools/elevenlabs/agent.json).
+VOICE = os.environ.get("LUMI_TTS_VOICE", "hO2yZ8lxM3axUxL8OeKX")
+MODEL = os.environ.get("LUMI_TTS_MODEL", "eleven_multilingual_v2")
+API_URL = f"https://api.elevenlabs.io/v1/text-to-speech/{VOICE}?output_format=pcm_24000"
+# Ruhiges Gute-Nacht-Erzählen: etwas langsamer und stabiler als im Gespräch.
+VOICE_SETTINGS = {"stability": 0.6, "similarity_boost": 0.8, "style": 0.2, "use_speaker_boost": True, "speed": 0.9}
 
 SAMPLE_RATE = 24_000          # PCM-Ausgabe der API: 24 kHz, 16 Bit, mono, little-endian
-# Lumis Stimme klingt hoch und niedlich: +7 Halbtöne bei gleichem Tempo (von Hans gewählt).
-# Muss zu `RealtimeAudioPipeline.voicePitchCents` (700 Cent) in der App passen.
-PITCH_SEMITONES = 7
-PITCH_RATIO = 2 ** (PITCH_SEMITONES / 12)
 BYTES_PER_SECOND = SAMPLE_RATE * 2
 LEAD_IN_SECONDS = 0.8
 PARAGRAPH_PAUSE_SECONDS = 1.1
@@ -58,11 +49,10 @@ def fingerprint(story: dict) -> str:
         {
             "model": MODEL,
             "voice": VOICE,
-            "instructions": INSTRUCTIONS,
+            "settings": VOICE_SETTINGS,
             "title": story["title"],
             "paragraphs": story["paragraphs"],
             "pause": PARAGRAPH_PAUSE_SECONDS,
-            "pitch": PITCH_SEMITONES,
         },
         ensure_ascii=False,
         sort_keys=True,
@@ -72,18 +62,12 @@ def fingerprint(story: dict) -> str:
 
 def speak(text: str, api_key: str) -> bytes:
     body = json.dumps(
-        {
-            "model": MODEL,
-            "voice": VOICE,
-            "input": text,
-            "instructions": INSTRUCTIONS,
-            "response_format": "pcm",
-        }
+        {"text": text, "model_id": MODEL, "language_code": "de", "voice_settings": VOICE_SETTINGS}
     ).encode("utf-8")
     request = urllib.request.Request(
         API_URL,
         data=body,
-        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+        headers={"xi-api-key": api_key, "Content-Type": "application/json", "Accept": "audio/pcm"},
         method="POST",
     )
     for attempt in range(1, 5):
@@ -99,7 +83,7 @@ def speak(text: str, api_key: str) -> bytes:
                 print(f"  HTTP {error.code}, neuer Versuch in {attempt * 5} s …", flush=True)
                 time.sleep(attempt * 5)
                 continue
-            raise RuntimeError(f"OpenAI antwortet mit HTTP {error.code}: {detail}") from None
+            raise RuntimeError(f"ElevenLabs antwortet mit HTTP {error.code}: {detail}") from None
         except (urllib.error.URLError, TimeoutError, RuntimeError) as error:
             if attempt < 4:
                 print(f"  Fehler ({error}), neuer Versuch in {attempt * 5} s …", flush=True)
@@ -107,12 +91,6 @@ def speak(text: str, api_key: str) -> bytes:
                 continue
             raise
     raise RuntimeError("Sprachausgabe fehlgeschlagen")
-
-
-def pitch_filter() -> str:
-    if PITCH_SEMITONES == 0:
-        return "anull"
-    return f"asetrate={SAMPLE_RATE * PITCH_RATIO:.3f},aresample={SAMPLE_RATE},atempo={1 / PITCH_RATIO:.6f}"
 
 
 def encode(pcm: bytes, target: Path) -> None:
@@ -124,9 +102,8 @@ def encode(pcm: bytes, target: Path) -> None:
             [
                 "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
                 "-f", "s16le", "-ar", str(SAMPLE_RATE), "-ac", "1", "-i", raw_path,
-                # Tonhöhe anheben (Tempo bleibt gleich), dann ruhige Gute-Nacht-Lautstärke,
-                # gleichmäßig über alle drei Geschichten
-                "-af", pitch_filter() + ",loudnorm=I=-21:TP=-3:LRA=9",
+                # ruhige Gute-Nacht-Lautstärke, gleichmäßig über alle drei Geschichten
+                "-af", "loudnorm=I=-21:TP=-3:LRA=9",
                 "-ar", str(SAMPLE_RATE), "-ac", "1",
                 "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart",
                 str(target),
@@ -142,9 +119,9 @@ def main() -> int:
     parser.add_argument("--force", action="store_true", help="alle Geschichten neu erzeugen")
     arguments = parser.parse_args()
 
-    api_key = os.environ.get("OPENAI_API_KEY", "").strip()
+    api_key = os.environ.get("ELEVENLABS_API_KEY", "").strip()
     if not api_key:
-        print("::error::Repo-Secret OPENAI_API_KEY fehlt.", file=sys.stderr)
+        print("::error::Repo-Secret ELEVENLABS_API_KEY fehlt.", file=sys.stderr)
         return 1
 
     stories = json.loads(STORIES_FILE.read_text(encoding="utf-8"))["stories"]
