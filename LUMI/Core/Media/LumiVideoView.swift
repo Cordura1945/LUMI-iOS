@@ -58,12 +58,12 @@ struct LumiStageView: View {
                     GeometryReader { geometry in
                         RadialGradient(
                             gradient: Gradient(stops: [
-                                .init(color: .black, location: 0.72),
+                                .init(color: .black, location: 0.8),
                                 .init(color: .clear, location: 1)
                             ]),
                             center: .center,
                             startRadius: 0,
-                            endRadius: geometry.size.width * 0.6
+                            endRadius: geometry.size.width * 0.52
                         )
                     }
                 }

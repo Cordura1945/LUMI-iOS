@@ -225,9 +225,9 @@ struct LumiWakeStage: View {
             RadialGradient(
                 gradient: Gradient(stops: [
                     .init(color: Color(hex: 0xF4E4CC), location: 0),
-                    .init(color: Color(hex: 0xE2CEB6), location: 0.42),
-                    .init(color: Color(hex: 0xE2C29A).opacity(0.9), location: 0.55),
-                    .init(color: LumiColor.lumiAmber.opacity(0.35), location: 0.75),
+                    .init(color: Color(hex: 0xE6D2B8), location: 0.45),
+                    .init(color: Color(hex: 0xE2C29A).opacity(0.85), location: 0.56),
+                    .init(color: LumiColor.lumiAmber.opacity(0.22), location: 0.78),
                     .init(color: LumiColor.lumiAmber.opacity(0), location: 1)
                 ]),
                 center: .center,
