@@ -1,0 +1,85 @@
+name: iPhone-App (.ipa) bauen
+
+# Baut eine UNSIGNIERTE .ipa für echte iPhones (ohne Apple-Developer-Account).
+# Signieren und Aufspielen übernimmt Sideloadly oder AltStore mit einer Apple-ID.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ipa-build]
+
+concurrency:
+  group: ipa-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  ipa:
+    name: Unsignierte .ipa erzeugen
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode-Version anzeigen
+        run: xcodebuild -version
+
+      - name: XcodeGen installieren
+        run: brew install xcodegen
+
+      - name: Xcode-Projekt erzeugen
+        run: xcodegen generate
+
+      - name: Release-Build für iPhone (ohne Signatur)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project LUMI.xcodeproj \
+            -scheme LUMI \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build.log
+
+      - name: .ipa packen
+        id: pack
+        run: |
+          APP=build/Build/Products/Release-iphoneos/LUMI.app
+          test -d "$APP"
+          VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist")
+          BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist")
+          echo "Bundle-ID: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")"
+          echo "Version $VERSION ($BUILD)"
+          rm -rf Payload && mkdir Payload
+          cp -R "$APP" Payload/
+          NAME="Lumi-$VERSION-$BUILD-run${{ github.run_number }}.ipa"
+          ditto -c -k --sequesterRsrc --keepParent Payload "$NAME"
+          ls -lh "$NAME"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+
+      - name: Als Actions-Artifact hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.pack.outputs.name }}
+          path: ${{ steps.pack.outputs.name }}
+          if-no-files-found: error
+
+      - name: Als GitHub-Release (Pre-Release) veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="ipa-${{ steps.pack.outputs.version }}-${{ steps.pack.outputs.build }}-run${{ github.run_number }}"
+          gh release create "$TAG" "${{ steps.pack.outputs.name }}" \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --prerelease \
+            --title "Lumi ${{ steps.pack.outputs.version }} (Build ${{ steps.pack.outputs.build }}, unsigniert)" \
+            --notes "Unsignierte .ipa für iPhone (iOS 17+). Mit Sideloadly oder AltStore und einer Apple-ID signieren und aufspielen. Mit kostenloser Apple-ID 7 Tage gültig."
