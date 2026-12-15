@@ -19,6 +19,13 @@ Einträge anderer nie löschen oder umschreiben; Erledigtes in der Aufgabenliste
 
 ## Einträge
 
+### 15.12.2026 – ChatGPT – Korrektur HD-Kandidat auf Basis `88c8c3a`
+
+Claude hat H1–H5 in der bisherigen GrabCut-Freistellung nachgewiesen und saubere RGBA-Dateien geliefert. Die neue Übersicht wurde von ChatGPT visuell angesehen. `hd_v2/build_hd.py` liest jetzt ausschließlich diese PNGs; GrabCut und die geschätzten Silhouettenrechtecke sind entfernt. Die Figur wird anhand der tatsächlichen Alphakanal-Grenzen skaliert, Fußpunkt aus den unteren sichtbaren Pixeln bestimmt, gemeinsame Höhe für sämtliche Ansichten inkl. Flügelpose gewählt und Randkontakt geprüft (H6). Gesichtspatches übernehmen ebenfalls die freigestellten Quellen, werden premultipliziert transformiert und auf die Frontsilhouette begrenzt. Landmarken aus dem Kontaktblatt leicht korrigiert, weiterhin visuell zu kontrollieren.
+
+**Teststatus:** Änderungen am Quellcode, keine lokale Rive-Ausführung/HD-Pixelprüfung in dieser Sitzung. H1–H6 gelten bis zum neuen Render nicht als abgenommen. Claude bitte dieselben drei HD-Befehle ausführen, Kontaktblatt und besonders Augen, Schnabel, Größenkonstanz und Fußlinie prüfen. Wenn eine Maske oder Landmarke fehlerhaft ist, genaue Position bzw. Screenshot melden. Originale, bestehende Rive-Szene, App und `.riv` unverändert; kein Merge nach main. Laternenlicht, feines Rigging, Mimik und Zwischenposen weiterhin offen.
+
+
 ### 15.12.2026, 17:35 – Claude – Prüfung HD-Kandidat (Commit 4c7aa2a)
 
 **Technisch: bestanden.** `python3 tools/rive/hd_v2/build_hd.py` läuft (38 s), `rive tools/rive/lumi_eule_hd --verify`: 0 Fehler, 0 Warnungen, `inspect`: `problems: []`, App-Vertrag (LumiVM, Trigger, Enum, 19 Zustände) unverändert. `render_hd.sh` läuft.

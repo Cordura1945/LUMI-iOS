@@ -12,15 +12,19 @@ rive tools/rive/lumi_eule_hd --verify
 bash tools/rive/hd_v2/render_hd.sh
 ```
 
-Der Erzeuger erstellt freigestellte HD-Ansichten, registriert sie auf einer Bodenlinie,
+Der Erzeuger übernimmt die von Claude freigestellten RGBA-Originale aus
+`originale/hd_2026-12-15_freigestellt/` (Commit `88c8c3a`) ohne erneute Segmentierung.
+Die sichtbare Silhouettenhöhe und der Fußpunkt werden aus dem Alphakanal ermittelt;
+alle Ansichten werden auf eine gemeinsame Höhe und Bodenlinie registriert.
 setzt echte geschlossene Augen und einen echten offenen Schnabel als lokale,
 weich begrenzte Fellpatches ein und baut einen separaten Rive-Kandidaten.
 Augen werden mit Hold-Keyframes gewechselt, nicht über die Pupillen überblendet.
 Drehung nutzt Front, Dreiviertel, beide Profile und Rücken statt scaleX.
 Der Kandidat nutzt bei Flug echte Flügelposen.
 
-**Noch zu prüfen:** Freistellmaske (besonders helle Federspitzen und Füße), Landmarken
-und Patchränder, Standhöhe, Wechsel der Ansichten und Rive-CLI-Schema. Die Bilder
+**Noch zu prüfen:** visuelle Vollständigkeit nach der Skalierung (besonders Federspitzen
+und Füße), Landmarken und Patchränder, Standhöhe, Wechsel der Ansichten und Rive-CLI-Schema.
+Die Original-Alphakanäle werden nicht verändert; nur die abgeleiteten Assets werden skaliert. Die Bilder
 sind nicht pixelgleich. Keine fehlende Dreiviertelansicht spiegeln: asymmetrische
 Mütze würde springen. Die aktuelle Drehung ist deshalb diskret; weitere Zwischenposen
 oder ein Mesh-Warp sind der nächste Schritt. Der Mund-Blend kann bei mittleren

@@ -8,97 +8,102 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 RIVE = Path(__file__).resolve().parents[1]
-SRC = RIVE / "originale" / "hd_2026-12-15"
+SRC = RIVE / "originale" / "hd_2026-12-15_freigestellt"
 OUT = RIVE / "lumi_eule_hd"
 SIZE = (941, 1040)
-# Koordinaten relativ zur 300 px breiten Kachel im HD-Kontaktblatt:
-# Silhouettenrechteck und Fußpunkt; auf Originalauflösung umgerechnet.
+# Freigestellte Originale (Claude, 88c8c3a). Keine erneute Segmentierung.
 POSES = {
-    "front": ("01_Vorne.png", (53,10,271,261), (176,258)),
-    "quarter": ("05_Dreiviertel_vorne_A.png", (50,7,267,259), (174,255)),
-    "right": ("02_Profil_Blick_nach_rechts.png", (64,10,252,262), (167,258)),
-    "back": ("03_Hinten.png", (39,9,254,260), (140,256)),
-    "back_quarter": ("07_Dreiviertel_hinten.png", (55,7,263,259), (155,255)),
-    "left": ("04_Profil_Blick_nach_links.png", (54,9,246,260), (137,256)),
-    "wings": ("09_Fluegel_offen_vorne.png", (28,4,295,247), (165,242)),
-    "closed": ("11_Augen_geschlossen.png", (33,4,251,259), (155,255)),
-    "mouth": ("12_Schnabel_offen.png", (23,3,244,260), (145,255)),
+    "front": "01_Vorne.png",
+    "quarter": "05_Dreiviertel_vorne_A.png",
+    "right": "02_Profil_Blick_nach_rechts.png",
+    "back": "03_Hinten.png",
+    "back_quarter": "07_Dreiviertel_hinten.png",
+    "left": "04_Profil_Blick_nach_links.png",
+    "wings": "09_Fluegel_offen_vorne.png",
+    "closed": "11_Augen_geschlossen.png",
+    "mouth": "12_Schnabel_offen.png",
 }
-# Augenmitten und obere Schnabelmitte; Startwerte aus dem Kontaktblatt.
+VISIBLE = ("front","quarter","right","back","back_quarter","left","wings")
+# Landmarken relativ zur 300 px breiten Originalkachel; freigestellte
+# PNGs haben laut Übergabe dieselbe Größe wie die Originale.
 FACE = {
-    "front": ((145,111),(202,105),(177,123)),
-    "closed": ((120,104),(185,98),(155,111)),
+    "front": ((145,111),(202,105),(176,123)),
+    "closed": ((122,105),(184,99),(155,111)),
     "mouth": ((117,100),(173,94),(146,109)),
 }
 
 def load(name):
-    file, box, foot = POSES[name]
-    rgb = np.asarray(Image.open(SRC / file).convert("RGB"))
-    s = rgb.shape[1]/300.
-    return rgb, s, np.array(box)*s, np.array(foot)*s
+    with Image.open(SRC / POSES[name]) as im:
+        if "A" not in im.getbands():
+            raise ValueError(f"{name}: freigestelltes RGBA-Original fehlt")
+        rgba = np.array(im.convert("RGBA"))
+    alpha=rgba[...,3]
+    if not (np.any(alpha<16) and np.any(alpha>240)):
+        raise ValueError(f"{name}: unplausibler Alphakanal")
+    return rgba,rgba.shape[1]/300.
 
-def matte(name):
-    rgb,s,box,foot=load(name)
-    h,w=rgb.shape[:2]
-    shrink=min(1.,900./max(h,w))
-    small=cv2.resize(rgb,(round(w*shrink),round(h*shrink)),interpolation=cv2.INTER_AREA)
-    sh,sw=small.shape[:2]
-    x0,y0,x1,y1=np.round(box*shrink).astype(int)
-    x0,y0=max(1,x0),max(1,y0)
-    x1,y1=min(sw-1,x1),min(sh-1,y1)
-    if x1<=x0 or y1<=y0:
-        raise ValueError(f"{name}: ungültiger Silhouettenbereich")
-    mask=np.full((sh,sw),cv2.GC_BGD,np.uint8)
-    mask[y0:y1,x0:x1]=cv2.GC_PR_BGD
-    cv2.ellipse(mask,((x0+x1)//2,int(y0+.57*(y1-y0))),
-                (max(1,int(.28*(x1-x0))),max(1,int(.37*(y1-y0)))),
-                0,0,360,cv2.GC_PR_FGD,-1)
-    b=small.astype(np.int16)
-    blue=(b[...,2]>b[...,0]+12)&(b[...,2]>b[...,1]+5)
-    inside=np.zeros_like(blue)
-    inside[y0:y1,x0:x1]=True
-    mask[blue&inside]=cv2.GC_FGD
-    bg,fg=np.zeros((1,65),np.float64),np.zeros((1,65),np.float64)
-    cv2.setRNGSeed(7)
-    cv2.grabCut(small,mask,None,bg,fg,5,cv2.GC_INIT_WITH_MASK)
-    binary=np.uint8((mask==cv2.GC_FGD)|(mask==cv2.GC_PR_FGD))
-    count,labels,stats,_=cv2.connectedComponentsWithStats(binary,connectivity=8)
-    if count<2:
-        raise ValueError(f"{name}: kein Vordergrund")
-    label=1+np.argmax(stats[1:,cv2.CC_STAT_AREA])
-    binary=np.uint8(labels==label)*255
-    binary=cv2.morphologyEx(binary,cv2.MORPH_CLOSE,np.ones((5,5),np.uint8))
-    alpha=cv2.resize(binary,(w,h),interpolation=cv2.INTER_LINEAR)
-    alpha=cv2.GaussianBlur(alpha,(0,0),.85)
-    if not .12<np.mean(alpha>128)<.85:
-        raise ValueError(f"{name}: unplausible Silhouette")
-    return rgb,alpha,s,box,foot
+def geometry(alpha):
+    # Robuste Höhe aus dem sichtbaren Hauptbereich; dünne Federspitzen
+    # zählen zusätzlich für den Sicherheitsabstand zum Artboard-Rand.
+    y,x=np.nonzero(alpha>=128)
+    if not len(y):
+        raise ValueError("Keine sichtbare Figur")
+    top,bottom=int(y.min()),int(y.max())
+    height=bottom-top+1
+    if height < alpha.shape[0]*.35:
+        raise ValueError("Silhouette ist unerwartet klein")
+    feet=x[y>=bottom-max(4,round(height*.055))]
+    foot=float((np.percentile(feet,5)+np.percentile(feet,95))/2)
+    sy,sx=np.nonzero(alpha>=16)
+    extent=(int(sx.min()),int(sy.min()),int(sx.max()),int(sy.max()))
+    return height,foot,float(bottom),extent
+
+def common_height():
+    # Gemeinsame Silhouettenhöhe, nicht mehr aus geschätzten Rechtecken.
+    # Auch Flügel, Bommel und Federspitzen müssen in die Bühne passen.
+    cap=930.
+    for name in VISIBLE:
+        rgba,_=load(name)
+        height,foot,bottom,(x0,y0,x1,y1)=geometry(rgba[...,3])
+        radius=max(foot-x0,x1-foot,1.)
+        cap=min(cap,(SIZE[0]/2-18)*height/radius,
+                (985-18)*height/max(bottom-y0,1.),
+                (SIZE[1]-985-18)*height/max(y1-bottom,1.))
+    if cap<400:
+        raise ValueError(f"Unplausible gemeinsame Höhe: {cap:.1f}")
+    return cap
 
 def unpremultiply(pm):
     a=pm[...,3:4]
     rgb=np.divide(pm[...,:3]*255,a,out=np.zeros_like(pm[...,:3]),where=a>1e-4)
     return np.uint8(np.clip(np.concatenate((rgb,a),axis=2),0,255))
 
-def aligned_pose(name):
-    rgb,alpha,s,box,foot=matte(name)
-    # Gemeinsame Höhe für alle Ansichten; Flügel dürfen am Rand nicht abschneiden.
-    # Begrenzung anhand der konservativen Rechtecke aus der Übersicht.
-    visible=("front","quarter","right","back","back_quarter","left","wings")
-    max_height=min((SIZE[0]/2-14)*(POSES[n][2][1]-POSES[n][1][1])/
-                   max(POSES[n][2][0]-POSES[n][1][0],POSES[n][1][2]-POSES[n][2][0])
-                   for n in visible)
-    k=min(930.,max_height)/(foot[1]-box[1])
-    M=np.array([[k,0,470.5-k*foot[0]],[0,k,985-k*foot[1]]],np.float64)
-    a=alpha[...,None].astype(np.float32)/255
-    pm=np.concatenate((rgb.astype(np.float32)*a,a*255),axis=2)
-    result=cv2.warpAffine(pm,M,SIZE,flags=cv2.INTER_LINEAR,borderMode=cv2.BORDER_CONSTANT)
-    return unpremultiply(result),M,s
+def warp_rgba(rgba,M):
+    a=rgba[...,3:4].astype(np.float32)/255
+    pm=np.concatenate((rgba[...,:3].astype(np.float32)*a,a*255),axis=2)
+    result=cv2.warpAffine(pm,M,SIZE,flags=cv2.INTER_LINEAR,
+                          borderMode=cv2.BORDER_CONSTANT)
+    return unpremultiply(result)
+
+def aligned_pose(name,target_height):
+    rgba,s=load(name)
+    height,foot,bottom,_=geometry(rgba[...,3])
+    k=target_height/height
+    M=np.array([[k,0,470.5-k*foot],[0,k,985-k*bottom]],np.float64)
+    result=warp_rgba(rgba,M)
+    alpha=result[...,3]
+    # Kein Abschneiden: bei Randkontakt abbrechen statt kaputte PNGs ausgeben.
+    if any(np.any(edge>=16) for edge in
+           (alpha[0,:],alpha[-1,:],alpha[:,0],alpha[:,-1])):
+        raise ValueError(f"{name}: sichtbare Pixel am Bühnenrand")
+    print(f"{name}: Höhe {target_height:.1f}, Faktor {k:.4f}, Fuß x={foot:.1f}")
+    return result,M,s
 
 def point(M,p):
     return M[:,:2]@np.asarray(p,dtype=float)+M[:,2]
 
-def face_patch(name,index,front_matrix,front_scale):
-    rgb,scale,_,_=load(name)
+def face_patch(name,index,front_matrix,front_scale,front_alpha):
+    rgba,scale=load(name)
     f=np.asarray(FACE["front"],dtype=float)*front_scale
     src=np.asarray(FACE[name],dtype=float)*scale
     dst=np.array([point(front_matrix,p) for p in f])
@@ -107,33 +112,41 @@ def face_patch(name,index,front_matrix,front_scale):
     theta=math.atan2(dv[1],dv[0])-math.atan2(sv[1],sv[0])
     R=ratio*np.array([[math.cos(theta),-math.sin(theta)],[math.sin(theta),math.cos(theta)]])
     A=np.column_stack((R,dst[index]-R@src[index]))
-    warped=cv2.warpAffine(rgb,A,SIZE,flags=cv2.INTER_LINEAR,borderMode=cv2.BORDER_CONSTANT)
+    warped=warp_rgba(rgba,A)
     yy,xx=np.ogrid[:SIZE[1],:SIZE[0]]
     cx,cy=dst[index]
     unit=np.linalg.norm(dv)/57
     if index==2:
         cy+=6*unit
-        rx,ry=24*unit,25*unit
+        rx,ry=22*unit,24*unit
     else:
-        rx,ry=25*unit,23*unit
+        rx,ry=24*unit,23*unit
     d=np.sqrt(((xx-cx)/rx)**2+((yy-cy)/ry)**2)
-    t=np.clip((1-d)/.28,0,1)
-    alpha=np.uint8(255*t*t*(3-2*t))
-    return np.dstack((warped,alpha))
+    # Der Kern muss die alten Augen bzw. den geschlossenen Schnabel
+    # vollständig verdecken; nur der Fellrand wird weich ausgeblendet.
+    # Keine Hintergrundpixel aus den Originalen und keine schwebenden Patches.
+    t=np.clip((1-d)/.24,0,1)
+    alpha=t*t*(3-2*t)
+    alpha*=warped[...,3].astype(np.float32)/255
+    alpha*=front_alpha.astype(np.float32)/255
+    warped[...,3]=np.uint8(255*alpha)
+    return warped
 
 def write_png(name,rgba):
     Image.fromarray(rgba,"RGBA").save(OUT/"bilder"/f"{name}.png",optimize=True)
 
 def prepare():
     (OUT/"bilder").mkdir(parents=True,exist_ok=True)
-    for name in ("front","quarter","right","back","back_quarter","left","wings"):
-        rgba,M,s=aligned_pose(name)
+    target_height=common_height()
+    for name in VISIBLE:
+        rgba,M,s=aligned_pose(name,target_height)
         write_png(name,rgba)
         if name=="front":
             front_matrix,front_scale=M,s
+            front_alpha=rgba[...,3].copy()
     for i,name in enumerate(("eye_l","eye_r")):
-        write_png(name,face_patch("closed",i,front_matrix,front_scale))
-    write_png("mouth",face_patch("mouth",2,front_matrix,front_scale))
+        write_png(name,face_patch("closed",i,front_matrix,front_scale,front_alpha))
+    write_png("mouth",face_patch("mouth",2,front_matrix,front_scale,front_alpha))
 
 def compose(*names):
     im=Image.new("RGBA",SIZE)
