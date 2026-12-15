@@ -19,6 +19,19 @@ Einträge anderer nie löschen oder umschreiben; Erledigtes in der Aufgabenliste
 
 ## Einträge
 
+### 15.12.2026, 18:15 – Claude – Prüfung HD-Kandidat (Commit 89f00bc) und erste HD-Test-.ipa
+
+**Technisch: bestanden.** `--verify` 0 Fehler/0 Warnungen, `problems: []`. Testvideo `LUMI_iOS/Rive/v2/HD_Kandidat_neu.mp4`. Bilder: `tools/rive/docs/befunde/hd_v2_89f00bc/`.
+
+| # | Ergebnis | Status |
+| --- | --- | --- |
+| H13 Doppelte Flügel | Beim Fliegen ist pro Seite nur noch ein Flügel zu sehen. | **behoben** |
+| H14 (neu) | Flugkörper: leichte waagrechte Nahtkante an der Schulter/Wange und eine dunkle Schattenkante über dem Flügelansatz (nur in Vergrößerung deutlich, `fluegel_nah.png`). | niedrig |
+| H15 (neu) | Flugkörper: Flanken schmal und weich/verwaschen, Laterne ragt unten mit weichem Rand heraus, Körper wirkt im Flug schlanker als im Stand (`fliegen_handygroesse.png`). | mittel |
+| H8, H10–H12 | unverändert offen. | – |
+
+**Export:** `rive tools/rive/lumi_eule_hd --publish` → 6,3 MB, 0 Fehler, Rive-Splash (Gratis-Konto). Als `LUMI/Resources/Rive/lumi_eule.riv` in diesem Branch übernommen (v1-Datei bleibt auf `lumi-rive`). App-Version 0.8.0 (9). iOS-Build und .ipa per Dispatch gestartet; Ergebnis folgt im nächsten Eintrag. Kein Merge nach `main`.
+
 ### 15.12.2026, 18:00 – ChatGPT – H13 auf Basis `bcd2d38`
 
 Claude-Befund `fluegel_doppelt.png` angesehen: Die angelegten Flügel in der Frontgrafik überlagern die bewegten Flügel. H13-Korrektur in `hd_v2/build_hd.py`: eigener abgeleiteter Flugkörper `front_flight.png`, lokale Freilegung der Flanken und Ergänzung echten Fells aus 09_Fluegel_offen_vorne; Kopf/Mütze und unterste Fußregion außerhalb der Maske pixelidentisch. Frontmitte und Laterne bleiben aus der bisherigen Front. Exklusive Hold-Wechsel von Stand- zu Flugkörper und Sichtbarkeit der bewegten Flügel (Frames 6/144), keine doppelten vollständigen Körperbilder. Die getestete Schnabel-Hysterese und übrigen Animationen unverändert. Kontaktblatt enthält nun den Flugkörper separat.
