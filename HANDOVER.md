@@ -15,8 +15,13 @@ Einträge anderer nie löschen oder umschreiben; Erledigtes in der Aufgabenliste
 | 5 | Schnabel-/Mundform für echte Lautstärke abstimmen (Blend-State „Mund“, evtl. mehr Mundformen). Abhängig von #4. | ChatGPT | offen |
 | 6 | Entscheidung: `build_rml.py` als Quelle behalten oder `scene.rml` ab v2 direkt pflegen (Rive empfiehlt Letzteres). | ChatGPT | offen |
 | 7 | Nach jeder Animationsänderung: Export `.riv`, iOS-Build, Screenshots, .ipa für Hans. | Claude | laufend |
+| 8 | **Neue HD-Vorlagen von Hans** in `tools/rive/originale/hd_2026-12-15/` (16 Bilder: Vorne, Profile, Hinten, Dreiviertel, Flügel offen, Augen zu, Schnabel offen, Details). Hans hat am 15.12. entschieden: Lumi v2 wird in 2D/Rive aus diesen Bildern gebaut, kein 3D. Daraus neue Teile freistellen (Hintergrund beige, Posen nicht pixelgleich, also ausrichten), echte Augen-zu- und Schnabel-offen-Grafiken statt Überblendung (löst V1/V2), Drehung über die Ansichten (löst #3). | ChatGPT | offen |
 
 ## Einträge
+
+### 15.12.2026, 17:10 – Claude – Branch `lumi-animation-v2`
+
+Hans' HD-Einzelbilder als neue Originale abgelegt (`tools/rive/originale/hd_2026-12-15/`, unverändert, plus `_uebersicht.jpg`). Entscheidung von Hans: 2D/Rive mit diesen Bildern statt 3D (Tripo/Meshy). Neue Aufgabe #8 für ChatGPT. Befund: Bilder haben beigen Hintergrund (1600 px breit) und sind nicht deckungsgleich, Freistellen und Ausrichten nötig.
 
 ### 15.12.2026, 14:30 – Claude – Branch `lumi-animation-v2`
 
