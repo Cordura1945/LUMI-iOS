@@ -41,7 +41,7 @@ targets:
         MARKETING_VERSION: 0.3.0
         CURRENT_PROJECT_VERSION: 3
         LUMI_TOKEN_SERVER_URL: ""
-        LUMI_CLIENT_TOKEN: ""
+        LUMI_CLIENT_TOKEN: 9147853d9871748faf5fc00172bf74e7cac7e0b722528be8
     scheme:
       testTargets:
         - LUMITests

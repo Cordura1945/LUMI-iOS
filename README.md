@@ -82,15 +82,15 @@ backend/token-server/                      Cloudflare Worker: einziger Ort mit d
 ```
 
 ### Datenschutz
-- In der App steckt **kein** API-Key. Sie kennt nur die Adresse des Token-Servers und eine App-Kennung (beides Build-Einstellungen).
+- In der App steckt **kein** API-Key. Sie kennt nur die Adresse des Token-Servers und eine App-Kennung (beides Build-Einstellungen in `project.yml`).
 - An den Token-Server gehen nur Alter, Lieblingsthemen, Stimme, Tempo und Zuhör-Geduld – nie Name, Fakten oder Geräte-IDs. Der Server speichert nichts.
 - Lokal gespeichert werden nur Dauer, Geschichtentitel, Eltern-Hinweise und gemerkte Fakten; keine Tonaufnahmen, keine Mitschrift. Die Spracheingabe des Kindes wird nicht transkribiert.
 
 ### Token-Server einrichten (einmalig, alles im Browser)
 1. Kostenloses Cloudflare-Konto anlegen. Unter **My Profile → API Tokens → Create Token** die Vorlage **„Edit Cloudflare Workers“** wählen. Die **Account ID** steht in der Workers-Übersicht rechts.
-2. Im GitHub-Repo unter **Settings → Secrets and variables → Actions** diese Secrets anlegen: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `OPENAI_API_KEY`, `LUMI_CLIENT_TOKEN` (eine beliebige lange Zufallszeichenkette, z. B. aus einem Passwort-Generator).
+2. Im GitHub-Repo unter **Settings → Secrets and variables → Actions** diese Secrets anlegen: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `OPENAI_API_KEY`. (Die App-Kennung `LUMI_CLIENT_TOKEN` steht bereits in `wrangler.toml` und `project.yml`; sie ist kein Geheimnis.)
 3. **Actions → „Token-Server deployen“ → Run workflow.** Der Lauf zeigt am Ende die Worker-Adresse und prüft, ob ein gültiges Kurzzeit-Token kommt.
-4. Die Adresse mit `/session` am Ende als Repo-**Variable** `LUMI_TOKEN_SERVER_URL` anlegen (Tab „Variables“). Ab dann bauen alle Builds mit echter Verbindung; ohne Adresse läuft im Debug-Build die Offline-Demo.
+4. Die Adresse mit `/session` am Ende in `project.yml` bei `LUMI_TOKEN_SERVER_URL` eintragen. Ab dann bauen alle Builds mit echter Verbindung; ohne Adresse läuft im Debug-Build die Offline-Demo.
 
 ### Verhalten
 - Nach der Begrüßung hört Lumi zu. Spricht das Kind los, verstummt Lumi sofort (Barge-In) und das Video wechselt aufs Zuhören.

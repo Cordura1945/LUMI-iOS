@@ -53,8 +53,6 @@ jobs:
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
-            LUMI_TOKEN_SERVER_URL="${{ vars.LUMI_TOKEN_SERVER_URL }}" \
-            LUMI_CLIENT_TOKEN="${{ secrets.LUMI_CLIENT_TOKEN }}" \
             build 2>&1 | tee build.log | grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" build.log
 
@@ -68,8 +66,6 @@ jobs:
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
-            LUMI_TOKEN_SERVER_URL="${{ vars.LUMI_TOKEN_SERVER_URL }}" \
-            LUMI_CLIENT_TOKEN="${{ secrets.LUMI_CLIENT_TOKEN }}" \
             test 2>&1 | tee test.log | grep -E "error:|Test Case .* failed|Executed [0-9]+ test|TEST (SUCCEEDED|FAILED)" || true
           grep -q "TEST SUCCEEDED" test.log
 

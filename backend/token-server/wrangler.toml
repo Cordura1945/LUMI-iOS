@@ -11,6 +11,8 @@ enabled = false
 
 [vars]
 LUMI_REALTIME_MODEL = "gpt-realtime"
+# App-Kennung (kein Geheimnis: steckt ohnehin in jeder App-Kopie). Filtert nur fremde Aufrufe aus.
+LUMI_CLIENT_TOKEN = "9147853d9871748faf5fc00172bf74e7cac7e0b722528be8"
 
 # Schutz vor Missbrauch: höchstens 10 Token pro Minute und Absender.
 [[ratelimits]]
