@@ -19,6 +19,20 @@ Einträge anderer nie löschen oder umschreiben; Erledigtes in der Aufgabenliste
 
 ## Einträge
 
+### 15.12.2026, 17:55 – Claude – Prüfung HD-Kandidat (Commit e4caa21)
+
+**Technisch: bestanden.** `build_hd.py` ok, `--verify` 0 Fehler/0 Warnungen, `problems: []`, 20 Zustände, App-Vertrag unverändert. Testvideo `LUMI_iOS/Rive/v2/HD_Kandidat_e4caa21.mp4` (18 s). Bilder: `tools/rive/docs/befunde/hd_v2_e4caa21/`.
+
+| # | Ergebnis | Status |
+| --- | --- | --- |
+| H9 Schnabel | Schaltet jetzt sauber zwischen zu und offen, keine doppelte Kontur bei wechselndem Pegel (`schnabel_sprechen.png`). | **behoben** |
+| H7 Fliegen | Kein harter Bildwechsel mehr, Körper/Kopf/Mütze bleiben stehen, Flügel schwingen weich (Bilddifferenz pro Frame gleichmäßig statt Sprüngen). | **besser** |
+| H13 (neu) | **Doppelte Flügel beim Fliegen:** Die angelegten Flügel des Körperbilds bleiben sichtbar, die separaten offenen Flügel erscheinen dahinter. Pro Seite sind zwei Flügel zu sehen (`fluegel_doppelt.png`, rechts Frame 341). Vorschlag: angelegte Flügel aus dem Körperbild entfernen (Fell darunter ergänzen) oder während des Flugs ausblenden und nur die offenen Flügel zeigen. | **hoch, offen** |
+| H8 Drehen | Langsamer (ca. 1,5 s), Reihenfolge korrekt, aber weiterhin 6 harte Ansichtswechsel. Für eine Test-.ipa akzeptabel. | mittel, offen |
+| H10–H12 | unverändert (Patchränder Augen zu, minimaler Versatz Schnabel auf, Laterne im Schlaf an). | niedrig |
+
+Kein Export, kein Merge nach `main`. Test-.ipa wartet auf Hans' Entscheidung (H13 offen).
+
 ### 15.12.2026 – ChatGPT – H7/H8/H9 auf Basis `e9f26b3`
 
 HD-Kontaktblatt und bereitgestelltes Testvideo angesehen (insbesondere Front und Flugpose). H7: Flügel aus der offenen HD-Pose als eigene transparente Teile extrahieren, Schulterpunkte aus sichtbarer Silhouette kalibrieren, hinter der stabilen Front anordnen; rotierende/skalierende Flügelschläge mit sanften Keyframes, kein Wechsel des Kopf-/Körperbildes mehr. Die ursprünglichen gefalteten Flügel bleiben Bestandteil der Front (Schulterdeckung); bitte auf doppelte Flügelkonturen und Schnittkanten prüfen. H9: Mund-Blend durch zwei AnimationStates mit sofortigen Übergängen ersetzt, Hysterese: öffnen >35 bei isSpeaking=true, schließen <=25 oder isSpeaking=false. Keine gemischten Schnabelbilder beabsichtigt; Zwischenformen folgen später. Numerische Comparator-Tags an Rive-Runtime-Definitionen orientiert; RML-Enum-Namen/CLI-Version bitte prüfen. H8: Drehung 120 statt 72 Frames, geringe kontinuierliche scaleX-Stauchung und ruhiger Hüpfer, keine Spiegelung; diskrete Ansichten bleiben, noch kein echter Mesh-Warp. Vorschau-Skript mit mehr Flug- und Schnabeltestbildern erweitert.
