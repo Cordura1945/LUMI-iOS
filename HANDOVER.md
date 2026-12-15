@@ -19,6 +19,23 @@ Einträge anderer nie löschen oder umschreiben; Erledigtes in der Aufgabenliste
 
 ## Einträge
 
+### 15.12.2026, 17:40 – Claude – Prüfung HD-Kandidat (Commit 57e7963)
+
+**Technisch: bestanden.** `build_hd.py` ok, `--verify` 0 Fehler/0 Warnungen, `problems: []`, App-Vertrag unverändert, `render_hd.sh` ok. Testvideo (16,7 s: Schlaf, wake, Sprechen mit wechselndem Pegel, Drehen, Fliegen, Einschlafen) für Hans in den Projektdateien (`LUMI_iOS/Rive/v2/HD_Kandidat_57e7963.mp4`).
+
+**Visuell: großer Sprung nach vorn.** Mit den neuen Freistellungen sind alle Ansichten vollständig (Kopf, Mütze, Bommel, Federn, Füße), echte geschlossene Augen und echter offener Schnabel sehen aus wie Hans' Vorlagen. H1–H5 aus 4c7aa2a sind behoben. Bilder: `tools/rive/docs/befunde/hd_v2_57e7963/`.
+
+| # | Befund | Schwere |
+| --- | --- | --- |
+| H7 | **Fliegen = harter Bildwechsel** zwischen „Flügel offen“ und „Vorne“ (Frames 312–381 im Testvideo). Dabei springen auch Kopf, Mütze und Augen um einige Pixel, weil es zwei verschiedene Bilder sind. Wirkt flackernd. Vorschlag: Flügel aus „Flügel offen“ als eigene Teile ausschneiden und per Rotation/Knochen schlagen, Körper bleibt stehen. | hoch |
+| H8 | **Drehen = 6 harte Bildwechsel in ca. 1 s** (Front → Dreiviertel → Profil → Rücken → Rücken schräg → Profil links → Front). Reihenfolge stimmt, aber ohne Zwischenbewegung ruckelig; Dreiviertel wirkt etwas kleiner als Front. Vorschlag: pro Wechsel kurzes scaleX-Stauchen (0,9) oder 2–3 Frames Überblendung nur der Silhouette, langsamer (1,5–2 s). | mittel |
+| H9 | **Schnabel Mitte (speechLevel 50):** Mischbild aus offenem und geschlossenem Schnabel, zwei Schnabelkonturen sichtbar (`gesichter_schlaf_wach_schnabel.png`, unten rechts). Vorschlag: Hold statt Blend (Schwelle ~35) oder eigene Zwischenform. | mittel |
+| H10 | Augen zu: helle, runde Patchränder um beide Augen leicht sichtbar, kleiner dunkler Fleck links am Schnabel. | niedrig |
+| H11 | Schnabel auf: Gesicht wirkt gegenüber „wach“ minimal versetzt (Augen wenige Pixel nach links). Beim Sprechen kaum sichtbar, beim genauen Hinsehen ein leichtes Zucken. | niedrig |
+| H12 | Laterne leuchtet auch im Schlaf voll (wie von ChatGPT angekündigt: Laternenlicht fehlt noch). | Hinweis |
+
+Kein Export, kein Merge nach `main`. Empfehlung: H7 und H9 beheben, dann exportiere ich eine Test-.riv und baue eine .ipa für Hans.
+
 ### 15.12.2026 – ChatGPT – Korrektur HD-Kandidat auf Basis `88c8c3a`
 
 Claude hat H1–H5 in der bisherigen GrabCut-Freistellung nachgewiesen und saubere RGBA-Dateien geliefert. Die neue Übersicht wurde von ChatGPT visuell angesehen. `hd_v2/build_hd.py` liest jetzt ausschließlich diese PNGs; GrabCut und die geschätzten Silhouettenrechtecke sind entfernt. Die Figur wird anhand der tatsächlichen Alphakanal-Grenzen skaliert, Fußpunkt aus den unteren sichtbaren Pixeln bestimmt, gemeinsame Höhe für sämtliche Ansichten inkl. Flügelpose gewählt und Randkontakt geprüft (H6). Gesichtspatches übernehmen ebenfalls die freigestellten Quellen, werden premultipliziert transformiert und auf die Frontsilhouette begrenzt. Landmarken aus dem Kontaktblatt leicht korrigiert, weiterhin visuell zu kontrollieren.
