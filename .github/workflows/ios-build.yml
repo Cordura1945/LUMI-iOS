@@ -104,9 +104,9 @@ jobs:
           sleep 5;  xcrun simctl io "$UDID" screenshot screenshots/00_lumi_schlaeft.png
           xcrun simctl terminate "$UDID" de.lumi.app || true
           sleep 1
-          xcrun simctl launch "$UDID" de.lumi.app -LUMISkipSleepScreen
-          sleep 4;  xcrun simctl io "$UDID" screenshot screenshots/01_intro.png
-          sleep 18; xcrun simctl io "$UDID" screenshot screenshots/02_hauptmenue.png
+          xcrun simctl launch "$UDID" de.lumi.app -LUMIInMemoryStore -LUMISeedDemoProfiles -LUMISkipSleepScreen -LUMIRealtimeDemo greeting
+          sleep 4;  xcrun simctl io "$UDID" screenshot screenshots/01_intro_vollbild.png
+          sleep 18; xcrun simctl io "$UDID" screenshot screenshots/02_gespraech_nach_intro.png
 
           # Aufwach-Sequenz: einzelne Phasen eingefroren …
           for STEP in glowing blooming revealing; do
@@ -118,13 +118,13 @@ jobs:
           # … und einmal der echte Ablauf (Lumi wird 1 s nach dem Start geweckt)
           xcrun simctl terminate "$UDID" de.lumi.app || true
           sleep 1
-          xcrun simctl launch "$UDID" de.lumi.app -LUMIAutoWake
+          xcrun simctl launch "$UDID" de.lumi.app -LUMIInMemoryStore -LUMISeedDemoProfiles -LUMIAutoWake -LUMIRealtimeDemo greeting
           sleep 2.2; xcrun simctl io "$UDID" screenshot screenshots/00_aufwachen_1.png
           sleep 1.3; xcrun simctl io "$UDID" screenshot screenshots/00_aufwachen_2.png
           sleep 1.0; xcrun simctl io "$UDID" screenshot screenshots/00_aufwachen_3.png
           sleep 1.5; xcrun simctl io "$UDID" screenshot screenshots/00_aufwachen_4.png
           sleep 2.5; xcrun simctl io "$UDID" screenshot screenshots/00_aufwachen_5.png
-          sleep 20;  xcrun simctl io "$UDID" screenshot screenshots/00_aufwachen_6_menue.png
+          sleep 20;  xcrun simctl io "$UDID" screenshot screenshots/00_aufwachen_6_gespraech.png
 
           # Modul 2: Screens direkt mit Beispieldaten im flüchtigen Speicher starten (nur DEBUG)
           shot() {
@@ -135,23 +135,19 @@ jobs:
             sleep 6
             xcrun simctl io "$UDID" screenshot "screenshots/$NAME.png"
           }
-          shot 03_nest_leer -LUMIStartScreen nest
-          shot 04_nest_kinder -LUMISeedDemoProfiles -LUMIStartScreen nest
           shot 05_eltern_rechenaufgabe -LUMIStartScreen gate
           shot 06_elternbereich -LUMISeedDemoProfiles -LUMIStartScreen parents
           shot 07_kind_hinzufuegen -LUMIStartScreen editor
 
-          # Modul 3: Live-Gespräch im Offline-Demo-Modus (kein Mikrofon, kein Netz)
-          shot 08_gespraech_begruessung -LUMISeedDemoProfiles -LUMIStartScreen conversation -LUMIRealtimeDemo greeting
-          shot 09_gespraech_raetsel -LUMISeedDemoProfiles -LUMIStartScreen conversation -LUMIRealtimeDemo riddle
-          shot 10_gespraech_eltern_hinweis -LUMISeedDemoProfiles -LUMIStartScreen conversation -LUMIRealtimeDemo alert
-          shot 11_gespraech_ende -LUMISeedDemoProfiles -LUMIStartScreen conversation -LUMIRealtimeDemo goodnight
-
-          # Modul 4: Nest-Geschichten (offline)
-          shot 12_geschichten -LUMIStartScreen stories
-          shot 13_geschichte_bereit -LUMISeedDemoProfiles -LUMIStartScreen story
-          shot 14_geschichte_laeuft -LUMISeedDemoProfiles -LUMIStartScreen story -LUMIStoryDemo playing
-          shot 15_geschichte_gute_nacht -LUMISeedDemoProfiles -LUMIStartScreen story -LUMIStoryDemo finished
+          # Vollbild-Lumi, nur Sprache: Gespräch im Offline-Demo-Modus (kein Mikrofon, kein Netz)
+          shot 08_gespraech_begruessung -LUMISeedDemoProfiles -LUMISkipIntro -LUMIRealtimeDemo greeting
+          shot 09_gespraech_raetsel -LUMISeedDemoProfiles -LUMISkipIntro -LUMIRealtimeDemo riddle
+          shot 10_gespraech_eltern_hinweis -LUMISeedDemoProfiles -LUMISkipIntro -LUMIRealtimeDemo alert
+          shot 11_gute_nacht_lumi_schlaeft -LUMISeedDemoProfiles -LUMISkipIntro -LUMIRealtimeDemo goodnight
+          # Kind wünscht sich eine Nest-Geschichte: sie läuft auf derselben Vollbild-Bühne
+          shot 12_nest_geschichte_laeuft -LUMISeedDemoProfiles -LUMISkipIntro -LUMIRealtimeDemo story
+          # Noch kein Kind angelegt: Hinweis für Eltern
+          shot 13_kein_kind_hinweis -LUMISkipIntro -LUMIRealtimeDemo greeting
 
       - name: Screenshots als Vorschau-Release ablegen (nur manueller Start)
         if: always() && github.event_name == 'workflow_dispatch'

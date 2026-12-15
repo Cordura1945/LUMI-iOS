@@ -8,6 +8,8 @@ struct RealtimeSessionProfile: Equatable, Encodable {
     let voice: String
     let speechRate: Double
     let listeningPatienceSeconds: Double
+    /// Vollbild-App ohne Knöpfe: Der Token-Server gibt Lumi dann nur Sprach-Werkzeuge (inkl. Nest-Geschichten).
+    let interaction = "voice"
 
     enum CodingKeys: String, CodingKey {
         case childAge = "child_age"
@@ -15,6 +17,7 @@ struct RealtimeSessionProfile: Equatable, Encodable {
         case voice
         case speechRate = "speech_rate"
         case listeningPatienceSeconds = "listening_patience_seconds"
+        case interaction = "ui"
     }
 
     init(child: ChildProfile, settings: ParentSettings) {

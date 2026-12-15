@@ -36,7 +36,7 @@ protocol LumiRealtimeSession: AnyObject {
     var toolHandler: ((LumiToolCall) -> String)? { get set }
 
     func start() async throws
-    /// Antwort des Kindes per Knopf (Antwort-Knöpfe, Rätsel, Schnellwünsche).
+    /// Text im Namen des Kindes (z. B. für Tests und die Offline-Demo; das Kind selbst spricht nur).
     func sendChildText(_ text: String)
     /// Unsichtbarer Hinweis an Lumi (z. B. „Zeit ist fast um“).
     func sendSystemNote(_ text: String)

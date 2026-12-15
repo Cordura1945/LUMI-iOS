@@ -7,24 +7,16 @@ final class LumiToolParserTests: XCTestCase {
         XCTAssertThrowsError(try LumiToolParser.parse(name: "set_mood", arguments: #"{"mood":"wütend"}"#))
     }
 
-    func testShowRiddleNeedsTwoToThreeChoices() throws {
-        let call = try LumiToolParser.parse(
-            name: "show_riddle",
-            arguments: #"{"question":"Wer hoppelt?","hint":"Lange Ohren","choices":["Hase","Fisch"]}"#
-        )
-        XCTAssertEqual(call, .showRiddle(question: "Wer hoppelt?", hint: "Lange Ohren", choices: ["Hase", "Fisch"]))
-
-        XCTAssertThrowsError(try LumiToolParser.parse(name: "show_riddle", arguments: #"{"question":"Wer?","choices":["Hase"]}"#))
-        XCTAssertThrowsError(try LumiToolParser.parse(name: "show_riddle", arguments: #"{"question":"Wer?","choices":["A","B","C","D"]}"#))
+    func testPlayNestStory() throws {
+        XCTAssertEqual(try LumiToolParser.parse(name: "play_nest_story", arguments: #"{"story":"fips"}"#), .playNestStory(storyID: "fips"))
+        XCTAssertEqual(try LumiToolParser.parse(name: "play_nest_story", arguments: #"{"story":"Ida"}"#), .playNestStory(storyID: "ida"))
+        XCTAssertEqual(try LumiToolParser.parse(name: "play_nest_story", arguments: #"{"story":"any"}"#), .playNestStory(storyID: nil))
+        XCTAssertThrowsError(try LumiToolParser.parse(name: "play_nest_story", arguments: "{}"))
     }
 
-    func testDuplicateChoicesAreRemoved() throws {
-        let call = try LumiToolParser.parse(name: "set_quick_choices", arguments: #"{"buttons":["Ja!","ja!","Nein"]}"#)
-        XCTAssertEqual(call, .setQuickChoices(["Ja!", "Nein"]))
-    }
-
-    func testEmptyQuickChoicesClearButtons() throws {
-        XCTAssertEqual(try LumiToolParser.parse(name: "set_quick_choices", arguments: #"{"buttons":[]}"#), .setQuickChoices([]))
+    func testButtonToolsOfTheOldAppAreUnknown() {
+        XCTAssertThrowsError(try LumiToolParser.parse(name: "show_riddle", arguments: #"{"question":"Wer?","choices":["Hase","Fisch"]}"#))
+        XCTAssertThrowsError(try LumiToolParser.parse(name: "set_quick_choices", arguments: #"{"buttons":[]}"#))
     }
 
     func testRememberFactAllowsOnlyHarmlessShortFacts() throws {

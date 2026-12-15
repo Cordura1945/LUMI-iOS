@@ -1,94 +1,157 @@
 import AVFoundation
+import SwiftData
 import SwiftUI
+import UIKit
 
-/// Start-Screen mit Start-Ritual: Lumi schläft. Eine sanfte Berührung weckt sie in einer ruhigen
-/// Sequenz (Laterne leuchtet, Himmel wird hell, Augen gehen auf), danach stellt sie sich vor
-/// und die leuchtenden Glas-Knöpfe des Hauptmenüs erscheinen.
+/// Lumis einziger Kinder-Screen. Lumi schläft, bis das Kind sie antippt. Dann wacht sie in einer ruhigen
+/// Sequenz auf (Laterne leuchtet, Licht hüllt sie ein), füllt den ganzen Bildschirm und stellt sich vor.
+/// Danach beginnt sofort das Gespräch: Das Kind spricht nur, es gibt keine Knöpfe, Blasen oder Texte.
+/// Eltern erreichen ihren Bereich über ein unsichtbares Feld oben rechts (3 Sekunden gedrückt halten).
 struct IntroView: View {
     @Environment(AppCoordinator.self) private var coordinator
     @Environment(LumiVideoEngine.self) private var engine
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var step: WakeStep = .sleeping
     @State private var wakeTask: Task<Void, Never>?
     @State private var didRunDebugWake = false
+    @State private var awakeModel: AwakeLumiModel?
+
+    /// Lumi ist wach und hat sich fertig vorgestellt: Jetzt darf das Gespräch beginnen.
+    private var isReadyToTalk: Bool {
+        step == .awake && engine.hasFinishedOneShot
+    }
 
     var body: some View {
-        let showsMenu = step == .awake && engine.hasFinishedOneShot
+        GeometryReader { geometry in
+            let layout = StageLayout(size: geometry.size, isFullscreen: step >= .blooming)
 
-        ZStack {
-            NightSkyBackground(starVisibility: step.starVisibility)
-                .ignoresSafeArea()
+            ZStack(alignment: .top) {
+                NightSkyBackground(starVisibility: step.starVisibility)
+                    .ignoresSafeArea()
 
-            VStack(spacing: 0) {
-                LumiWakeStage(step: step, player: engine.player)
-                    .frame(maxWidth: 360)
-                    .padding(.top, 8)
+                LumiDaylightBackdrop()
+                    .ignoresSafeArea()
+                    .opacity(step.dawn)
+
+                LumiWakeStage(step: step, player: engine.player, lantern: lanternState)
+                    .frame(width: layout.stageSide, height: layout.stageSide)
+                    .position(x: geometry.size.width / 2, y: layout.stageCenterY)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(step == .sleeping ? "Pssst, Lumi schläft." : "Lumi, die kleine Eule mit ihrer Laterne")
-                    .accessibilityHint(step == .sleeping ? "Doppelt tippen, um Lumi zu wecken." : "Doppelt tippen überspringt Lumis Vorstellung.")
-                    .accessibilityAddTraits(.isButton)
+                    .accessibilityLabel(stageAccessibilityLabel)
+                    .accessibilityHint(step == .sleeping ? "Doppelt tippen, um Lumi zu wecken." : "")
+                    .accessibilityAddTraits(step == .sleeping ? .isButton : .isImage)
                     .accessibilityAction {
                         handleTap()
                     }
 
-                ZStack(alignment: .top) {
-                    SleepCaption()
-                        .padding(.top, 28)
-                        .opacity(step.sleepTextOpacity)
+                SleepCaption()
+                    .padding(.top, layout.captionTop)
+                    .padding(.horizontal, LumiMetrics.screenPadding)
+                    .opacity(step.sleepTextOpacity)
 
-                    VStack(spacing: 0) {
-                        Text("Lumi")
-                            .font(LumiFont.fraunces(40, weight: .semibold, relativeTo: .largeTitle))
-                            .foregroundStyle(LumiColor.lumiGold)
-                            .shadow(color: LumiColor.nightSkyDeep.opacity(0.55), radius: 6)
-                            .padding(.top, 20)
-                            .opacity(showsMenu ? 1 : 0)
-                            .animation(reduceMotion ? nil : .easeOut(duration: 0.6), value: showsMenu)
-                            .accessibilityAddTraits(.isHeader)
-                            .accessibilityHidden(!showsMenu)
-
-                        Spacer(minLength: LumiMetrics.buttonSpacing)
-
-                        MainMenuView(isVisible: showsMenu) { route in
-                            coordinator.open(route)
-                        }
+                if let awakeModel {
+                    AwakeLumiOverlays(model: awakeModel) {
+                        openParentArea()
                     }
                 }
             }
-            .padding(.horizontal, LumiMetrics.screenPadding)
-            .padding(.bottom, 16)
+            .overlay(alignment: .topTrailing) {
+                HiddenParentCorner {
+                    openParentArea()
+                }
+            }
         }
         .contentShape(Rectangle())
         .onTapGesture {
             handleTap()
         }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.4), value: awakeModel?.mode)
         .onAppear {
             if coordinator.isLumiAwake {
-                // Zurück aus einem Menüpunkt oder Direktstart ohne Schlaf-Screen
+                // Direktstart ohne Schlaf-Screen (nur DEBUG/CI)
                 if step != .awake {
                     step = .awake
                 }
-                engine.startIntroIfNeeded()
+                if DebugLaunchOptions.skipsIntro {
+                    engine.loop(.idleLoop)
+                } else {
+                    engine.startIntroIfNeeded()
+                }
             } else {
                 runDebugWakeIfRequested()
             }
+            beginTalkingIfReady()
+        }
+        .onChange(of: isReadyToTalk) { _, _ in
+            beginTalkingIfReady()
         }
         .onChange(of: coordinator.isLumiAwake) { _, isAwake in
-            // Nach einer Gute-Nacht-Geschichte schläft Lumi wieder ein.
+            // Gute Nacht, Geschichte zu Ende oder Elternbereich: Lumi schläft wieder ein.
             guard !isAwake else { return }
             wakeTask?.cancel()
             wakeTask = nil
-            step = .sleeping
+            stopAwakeModel()
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 1.2)) {
+                step = .sleeping
+            }
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .background {
+                awakeModel?.appWentToBackground()
+            }
         }
         .onDisappear {
             wakeTask?.cancel()
             wakeTask = nil
-            if coordinator.isLumiAwake {
-                step = .awake
-            }
+            stopAwakeModel()
         }
     }
+
+    // MARK: - Lumis Laterne & VoiceOver
+
+    private var lanternState: LanternState {
+        guard let awakeModel else { return .quiet }
+        switch awakeModel.mode {
+        case .talking:
+            guard let conversation = awakeModel.conversation, conversation.phase == .live || conversation.phase == .closing else {
+                return .quiet
+            }
+            switch conversation.activity {
+            case .listening: return .listening
+            case .childSpeaking: return .hearingChild
+            case .lumiSpeaking: return .speaking
+            }
+        case .story:
+            return .listening
+        case .waiting, .parentNeeded, .asleep:
+            return .quiet
+        }
+    }
+
+    private var stageAccessibilityLabel: String {
+        if step == .sleeping {
+            return "Pssst, Lumi schläft."
+        }
+        if let awakeModel {
+            switch awakeModel.mode {
+            case .story(let story):
+                return "Lumi erzählt die Nest-Geschichte \(story.title)."
+            case .talking:
+                if let line = awakeModel.conversation?.lumiLine, !line.isEmpty {
+                    return "Lumi sagt: \(line)"
+                }
+                return "Lumi hört dir zu. Sprich einfach mit ihr."
+            case .waiting, .parentNeeded, .asleep:
+                break
+            }
+        }
+        return "Lumi, die kleine Eule mit ihrer Laterne"
+    }
+
+    // MARK: - Ablauf
 
     private func handleTap() {
         switch step {
@@ -105,7 +168,13 @@ struct IntroView: View {
                 engine.skipOneShot()
             }
         case .awake:
-            engine.skipOneShot()
+            if let awakeModel {
+                // Eine durch einen Anruf o. Ä. angehaltene Geschichte läuft mit einer Berührung weiter.
+                awakeModel.resumeStoryIfPaused()
+            } else {
+                // Lumis Vorstellung überspringen
+                engine.skipOneShot()
+            }
         }
     }
 
@@ -141,6 +210,35 @@ struct IntroView: View {
         }
     }
 
+    /// Sobald Lumi wach ist und sich vorgestellt hat, beginnt das Gespräch von selbst.
+    private func beginTalkingIfReady() {
+        guard isReadyToTalk, coordinator.isLumiAwake, awakeModel == nil else { return }
+        let model = AwakeLumiModel(
+            store: LocalMemoryStore(context: modelContext),
+            video: engine,
+            realtimeMode: RealtimeMode.resolve()
+        )
+        model.onFallAsleep = {
+            coordinator.isLumiAwake = false
+        }
+        awakeModel = model
+        Task {
+            await model.begin()
+        }
+    }
+
+    private func stopAwakeModel() {
+        awakeModel?.stop()
+        awakeModel = nil
+    }
+
+    /// Unsichtbares Eltern-Feld: Gespräch oder Geschichte enden, Lumi schläft, dann kommt die Rechenaufgabe.
+    private func openParentArea() {
+        stopAwakeModel()
+        coordinator.isLumiAwake = false
+        coordinator.open(.parentalGate)
+    }
+
     /// Nur DEBUG/CI: `-LUMIAutoWake` weckt Lumi nach 1 s, `-LUMIWakeStep <phase>` friert eine Phase ein.
     private func runDebugWakeIfRequested() {
         guard !didRunDebugWake else { return }
@@ -160,14 +258,67 @@ struct IntroView: View {
     }
 }
 
-/// Lumis Bühne auf dem Start-Screen: Schlafbild, Video und das Licht der Laterne an derselben Stelle,
+// MARK: - Layout
+
+/// Größe und Lage von Lumis Bühne: beim Schlafen ein ruhiges Bild oben mit Text darunter,
+/// wach füllt Lumi den ganzen Bildschirm (die Videoränder verschmelzen mit dem Hintergrund).
+struct StageLayout: Equatable {
+    /// So viel breiter als der Bildschirm ist das wache Video. Lumi bleibt auch mit ausgebreiteten Flügeln ganz sichtbar.
+    static let fullscreenWidthFactor: CGFloat = 1.18
+    static let sleepingMaxSide: CGFloat = 360
+    static let sleepingTopInset: CGFloat = 8
+    static let captionSpacing: CGFloat = 28
+
+    let stageSide: CGFloat
+    let stageCenterY: CGFloat
+    let captionTop: CGFloat
+
+    init(size: CGSize, isFullscreen: Bool) {
+        let sleepingSide = max(0, min(Self.sleepingMaxSide, size.width - 2 * LumiMetrics.screenPadding))
+        captionTop = Self.sleepingTopInset + sleepingSide + Self.captionSpacing
+        if isFullscreen {
+            stageSide = size.width * Self.fullscreenWidthFactor
+            stageCenterY = size.height * 0.5
+        } else {
+            stageSide = sleepingSide
+            stageCenterY = Self.sleepingTopInset + sleepingSide / 2
+        }
+    }
+}
+
+/// Heller, warmer Hintergrund im Ton des Videos (gemessen im Clip), über den ganzen Bildschirm.
+struct LumiDaylightBackdrop: View {
+    var body: some View {
+        GeometryReader { geometry in
+            let radius = max(geometry.size.width, geometry.size.height) * 0.62
+            RadialGradient(
+                gradient: Gradient(stops: [
+                    .init(color: Color(hex: 0xF6E4CB), location: 0),
+                    .init(color: Color(hex: 0xEDD9C1), location: 0.45),
+                    .init(color: Color(hex: 0xE3CEB7), location: 0.75),
+                    .init(color: Color(hex: 0xD9C3AC), location: 1)
+                ]),
+                center: .center,
+                startRadius: 0,
+                endRadius: radius
+            )
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Bühne
+
+/// Lumis Bühne: Schlafbild, Video und das Licht der Laterne an derselben Stelle,
 /// damit Lumi beim Aufwachen nicht springt.
 struct LumiWakeStage: View {
     let step: WakeStep
     let player: AVPlayer
+    var lantern: LanternState = .quiet
 
     /// Mitte der Laterne im quadratischen Video (gemessen im Clip)
-    private static let videoLanternCenter = UnitPoint(x: 0.5, y: 0.58)
+    static let videoLanternCenter = UnitPoint(x: 0.5, y: 0.58)
 
     /// Mitte der Laterne im Schlafbild, umgerechnet auf die quadratische Bühne
     private static var paintingLanternCenter: UnitPoint {
@@ -182,13 +333,15 @@ struct LumiWakeStage: View {
             LumiStageView(player: player, framed: false)
                 .opacity(step.videoOpacity)
 
+            LanternGlowView(state: lantern, center: Self.videoLanternCenter)
+                .opacity(step == .awake ? 1 : 0)
+
             SleepingLumiPainting(lanternGlow: step.lanternGlow)
                 .opacity(step.paintingOpacity)
 
             bloomLight
         }
         .aspectRatio(1, contentMode: .fit)
-        .background { dawnLight }
     }
 
     /// Licht, das aus der Laterne strömt und Lumi kurz ganz einhüllt.
@@ -217,80 +370,111 @@ struct LumiWakeStage: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
+}
 
-    /// Warmes Laternenlicht hinter Lumi: oben hell, zum Menü hin wieder nachtblau.
-    private var dawnLight: some View {
+/// Was Lumis Laterne gerade zeigt. Ersetzt jede Text-Anzeige wie „Lumi hört zu“.
+enum LanternState: Equatable {
+    /// Kein Gespräch
+    case quiet
+    /// Lumi wartet und hört zu: ganz sanfter Schein
+    case listening
+    /// Das Kind spricht: die Laterne wird ruhig heller
+    case hearingChild
+    /// Lumi spricht: die Laterne atmet warm im Sprechrhythmus
+    case speaking
+
+    var baseOpacity: Double {
+        switch self {
+        case .quiet: 0
+        case .listening: 0.22
+        case .hearingChild: 0.55
+        case .speaking: 0.35
+        }
+    }
+
+    var pulses: Bool {
+        self == .speaking
+    }
+}
+
+/// Warmer Schein über der Laterne im Video.
+struct LanternGlowView: View {
+    let state: LanternState
+    let center: UnitPoint
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Dauer eines Atemzugs der Laterne, während Lumi spricht
+    private static let breathSeconds = 1.1
+
+    var body: some View {
         GeometryReader { geometry in
             let side = geometry.size.width
-            RadialGradient(
-                gradient: Gradient(stops: [
-                    .init(color: Color(hex: 0xF4E4CC), location: 0),
-                    .init(color: Color(hex: 0xE6D2B8), location: 0.45),
-                    .init(color: Color(hex: 0xE2C29A).opacity(0.85), location: 0.56),
-                    .init(color: LumiColor.lumiAmber.opacity(0.22), location: 0.78),
-                    .init(color: LumiColor.lumiAmber.opacity(0), location: 1)
-                ]),
-                center: .center,
-                startRadius: 0,
-                endRadius: side
-            )
-            .frame(width: side * 2, height: side * 2)
-            .position(x: side / 2, y: side / 2)
-            .opacity(step.dawn)
+            let pulses = state.pulses && !reduceMotion
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !pulses)) { context in
+                let phase = context.date.timeIntervalSinceReferenceDate * 2 * .pi / Self.breathSeconds
+                let breath = pulses ? 0.5 + 0.5 * sin(phase) : 0
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            gradient: Gradient(stops: [
+                                .init(color: Color(hex: 0xFFF1C9), location: 0),
+                                .init(color: LumiColor.lumiGold.opacity(0.55), location: 0.4),
+                                .init(color: LumiColor.lumiAmber.opacity(0), location: 1)
+                            ]),
+                            center: .center,
+                            startRadius: 0,
+                            endRadius: side * 0.21
+                        )
+                    )
+                    .frame(width: side * 0.42, height: side * 0.42)
+                    .position(x: center.x * side, y: center.y * side)
+                    .blendMode(.screen)
+                    .opacity(state.baseOpacity + breath * 0.4)
+            }
         }
+        .animation(.easeInOut(duration: 0.5), value: state)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 }
 
-/// Hauptmenü: zwei große Kinder-Knöpfe und ein kleinerer Eltern-Knopf (immer ≥ 60 pt).
-struct MainMenuView: View {
-    let isVisible: Bool
-    let onSelect: (AppCoordinator.Route) -> Void
+// MARK: - Elternzugang
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+/// Unsichtbares Feld oben rechts: 3 Sekunden gedrückt halten öffnet die Rechenaufgabe vor dem Elternbereich.
+/// Während des Drückens erscheint ein kleines Schloss, damit Eltern sehen, dass es funktioniert.
+struct HiddenParentCorner: View {
+    let onUnlock: () -> Void
 
-    init(isVisible: Bool, onSelect: @escaping (AppCoordinator.Route) -> Void) {
-        self.isVisible = isVisible
-        self.onSelect = onSelect
-    }
+    static let holdSeconds: Double = 3
+    static let side: CGFloat = 76
 
-    private struct Entry: Identifiable {
-        let route: AppCoordinator.Route
-        let title: String
-        let size: GlowingGlassButton.Size
-        let hint: String
-        var id: AppCoordinator.Route { route }
-    }
-
-    private let entries: [Entry] = [
-        Entry(route: .nest, title: "Sprechen", size: .primary, hint: "Mit Lumi sprechen"),
-        Entry(route: .offlineStories, title: "Geschichten", size: .primary, hint: "Gute-Nacht-Geschichten anhören"),
-        Entry(route: .parentalGate, title: "Eltern", size: .secondary, hint: "Bereich für Erwachsene")
-    ]
+    @State private var isPressing = false
 
     var body: some View {
-        VStack(spacing: LumiMetrics.buttonSpacing) {
-            ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
-                GlowingGlassButton(
-                    title: entry.title,
-                    systemImage: entry.route.systemImage,
-                    size: entry.size,
-                    accessibilityHint: entry.hint
-                ) {
-                    onSelect(entry.route)
-                }
-                .padding(.horizontal, entry.size == .secondary ? 56 : 0)
-                .opacity(isVisible ? 1 : 0)
-                .offset(y: isVisible || reduceMotion ? 0 : 24)
-                .animation(
-                    reduceMotion ? .easeOut(duration: 0.3) : .spring(response: 0.6, dampingFraction: 0.85).delay(Double(index) * 0.15),
-                    value: isVisible
-                )
-            }
+        ZStack {
+            Color.clear
+            Image(systemName: "lock.fill")
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(LumiColor.lumiAmber.opacity(0.7))
+                .opacity(isPressing ? 1 : 0)
+                .animation(.easeIn(duration: Self.holdSeconds * 0.8), value: isPressing)
         }
-        .allowsHitTesting(isVisible)
-        .accessibilityHidden(!isVisible)
+        .frame(width: Self.side, height: Self.side)
+        .contentShape(Rectangle())
+        .onLongPressGesture(minimumDuration: Self.holdSeconds) {
+            isPressing = false
+            onUnlock()
+        } onPressingChanged: { pressing in
+            isPressing = pressing
+        }
+        .accessibilityElement()
+        .accessibilityLabel("Elternbereich")
+        .accessibilityHint("Für Erwachsene. Drei Sekunden gedrückt halten.")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction {
+            onUnlock()
+        }
     }
 }
 

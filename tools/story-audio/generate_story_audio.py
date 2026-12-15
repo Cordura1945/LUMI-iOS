@@ -31,7 +31,7 @@ MODEL = os.environ.get("LUMI_TTS_MODEL", "gpt-4o-mini-tts")
 # Gleiche Stimme wie Lumis Standardstimme im Live-Gespräch („Hell & kindlich“ → coral).
 VOICE = os.environ.get("LUMI_TTS_VOICE", "coral")
 INSTRUCTIONS = (
-    "Du bist Lumi, eine kleine, warmherzige Eule, und erzählst einem Kind zwischen zwei und sieben Jahren "
+    "Du bist Lumi, eine kleine, niedliche, warmherzige Eule mit heller Stimme, und erzählst einem Kind zwischen zwei und sieben Jahren "
     "eine Gute-Nacht-Geschichte auf Deutsch. Sprich ruhig, langsam, leise und liebevoll, mit hörbaren, "
     "sanften Pausen nach jedem Satz. Lautmalereien wie „Summ, summ“ oder „Tapp, tapp“ klingen leise und "
     "verspielt. Stimmen von Tieren nur ganz zart andeuten, nie laut oder aufgeregt. Zum Ende der Geschichte "
@@ -39,6 +39,10 @@ INSTRUCTIONS = (
 )
 
 SAMPLE_RATE = 24_000          # PCM-Ausgabe der API: 24 kHz, 16 Bit, mono, little-endian
+# Lumis Stimme klingt hoch und niedlich: +7 Halbtöne bei gleichem Tempo (von Hans gewählt).
+# Muss zu `RealtimeAudioPipeline.voicePitchCents` (700 Cent) in der App passen.
+PITCH_SEMITONES = 7
+PITCH_RATIO = 2 ** (PITCH_SEMITONES / 12)
 BYTES_PER_SECOND = SAMPLE_RATE * 2
 LEAD_IN_SECONDS = 0.8
 PARAGRAPH_PAUSE_SECONDS = 1.1
@@ -58,6 +62,7 @@ def fingerprint(story: dict) -> str:
             "title": story["title"],
             "paragraphs": story["paragraphs"],
             "pause": PARAGRAPH_PAUSE_SECONDS,
+            "pitch": PITCH_SEMITONES,
         },
         ensure_ascii=False,
         sort_keys=True,
@@ -104,6 +109,12 @@ def speak(text: str, api_key: str) -> bytes:
     raise RuntimeError("Sprachausgabe fehlgeschlagen")
 
 
+def pitch_filter() -> str:
+    if PITCH_SEMITONES == 0:
+        return "anull"
+    return f"asetrate={SAMPLE_RATE * PITCH_RATIO:.3f},aresample={SAMPLE_RATE},atempo={1 / PITCH_RATIO:.6f}"
+
+
 def encode(pcm: bytes, target: Path) -> None:
     with tempfile.NamedTemporaryFile(suffix=".pcm", delete=False) as raw:
         raw.write(pcm)
@@ -113,8 +124,9 @@ def encode(pcm: bytes, target: Path) -> None:
             [
                 "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
                 "-f", "s16le", "-ar", str(SAMPLE_RATE), "-ac", "1", "-i", raw_path,
-                # ruhige Gute-Nacht-Lautstärke, gleichmäßig über alle drei Geschichten
-                "-af", "loudnorm=I=-21:TP=-3:LRA=9",
+                # Tonhöhe anheben (Tempo bleibt gleich), dann ruhige Gute-Nacht-Lautstärke,
+                # gleichmäßig über alle drei Geschichten
+                "-af", pitch_filter() + ",loudnorm=I=-21:TP=-3:LRA=9",
                 "-ar", str(SAMPLE_RATE), "-ac", "1",
                 "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart",
                 str(target),

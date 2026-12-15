@@ -15,7 +15,6 @@ struct LUMIApp: App {
         DebugLaunchOptions.prepare(container.mainContext)
         modelContainer = container
         let startCoordinator = AppCoordinator(path: DebugLaunchOptions.startPath)
-        startCoordinator.activeChildID = DebugLaunchOptions.startChildID(container.mainContext)
         startCoordinator.isLumiAwake = DebugLaunchOptions.skipsSleepScreen
         _coordinator = State(initialValue: startCoordinator)
     }
@@ -31,7 +30,7 @@ struct LUMIApp: App {
     }
 }
 
-/// Wurzel der Navigation. Die App bleibt dauerhaft in Lumis Nachtwelt.
+/// Wurzel der Navigation: Lumi im Vollbild, darüber nur der Elternbereich.
 struct RootView: View {
     @Environment(AppCoordinator.self) private var coordinator
     @Environment(\.scenePhase) private var scenePhase
@@ -59,14 +58,6 @@ struct RootView: View {
     @ViewBuilder
     private func destination(for route: AppCoordinator.Route) -> some View {
         switch route {
-        case .nest:
-            NestProfileView()
-        case .conversation:
-            ConversationStageView()
-        case .offlineStories:
-            OfflineStoriesView()
-        case .storyPlayer(let storyID):
-            StoryPlayerView(storyID: storyID)
         case .parentalGate:
             ParentalGateView()
         case .parentDashboard:

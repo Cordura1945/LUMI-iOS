@@ -5,10 +5,12 @@ import Foundation
 @MainActor
 final class DemoRealtimeSession: LumiRealtimeSession {
     enum Scene: String {
-        /// Begrüßung mit Antwort-Knöpfen
+        /// Begrüßung, danach hört Lumi zu
         case greeting
-        /// Begrüßung, danach sofort eine Rätselkarte
+        /// Begrüßung, danach ein gesprochenes Rätsel
         case riddle
+        /// Begrüßung, danach startet Lumi eine Nest-Geschichte
+        case story
         /// Begrüßung, danach der Eltern-Hinweis
         case alert
         /// Begrüßung, danach Gute Nacht und Gesprächsende
@@ -34,16 +36,21 @@ final class DemoRealtimeSession: LumiRealtimeSession {
         onUpdate?(.connected)
         run {
             await $0.say(
-                "Hallo, schön, dass du da bist! Ich bin Lumi, die kleine Eule mit der Laterne. Möchtest du heute eine Geschichte hören oder lieber ein lustiges Rätsel raten?",
-                tools: [.setMood(.hello), .setQuickChoices(["Eine Geschichte!", "Ein Rätsel!"])]
+                "Huhu, schön, dass du da bist! Ich bin Lumi, die kleine Eule mit der Laterne. Möchtest du heute eine Geschichte hören oder lieber ein lustiges Rätsel raten?",
+                tools: [.setMood(.hello)]
             )
             switch $0.scene {
             case .greeting:
                 break
             case .riddle:
                 await $0.say(
-                    "Pass gut auf, hier kommt mein Rätsel. Es ist ganz leicht, und du darfst in Ruhe überlegen.",
-                    tools: [.setMood(.thinking), .showRiddle(question: "Ich habe lange Ohren und hoppele über die Wiese. Wer bin ich?", hint: "Ich mag Möhren sehr gern.", choices: ["Hase", "Fisch", "Vogel"])]
+                    "Pass gut auf, hier kommt mein Rätsel: Ich habe lange Ohren und hoppele über die Wiese. Wer bin ich wohl?",
+                    tools: [.setMood(.thinking)]
+                )
+            case .story:
+                await $0.say(
+                    "Oh ja, kuschel dich ein. Ich erzähle dir von Fips, dem kleinen Sternenkäfer.",
+                    tools: [.setMood(.sleepy), .playNestStory(storyID: "fips")]
                 )
             case .alert:
                 await $0.say(
@@ -71,22 +78,22 @@ final class DemoRealtimeSession: LumiRealtimeSession {
             } else if lowered.contains("rätsel") {
                 await session.say(
                     "Juhu, ein Rätsel! Hör gut zu: Ich habe lange Ohren und hoppele über die Wiese. Wer bin ich wohl?",
-                    tools: [.setMood(.thinking), .showRiddle(question: "Ich habe lange Ohren und hoppele über die Wiese. Wer bin ich?", hint: "Ich mag Möhren sehr gern.", choices: ["Hase", "Fisch", "Vogel"])]
+                    tools: [.setMood(.thinking)]
                 )
             } else if lowered.contains("hase") {
                 await session.say(
                     "Ja, genau richtig! Es ist der Hase. Du hast toll geraten, ich bin richtig stolz auf dich. Möchtest du noch ein Rätsel oder lieber eine Geschichte?",
-                    tools: [.setMood(.happy), .setQuickChoices(["Noch ein Rätsel!", "Eine Geschichte!"])]
+                    tools: [.setMood(.happy)]
                 )
             } else if lowered.contains("geschichte") {
                 await session.say(
-                    "Es war einmal ein kleiner Sternenkäfer namens Fips. Jeden Abend flog er über den Wald und zählte die Sterne. Was glaubst du, wen traf Fips heute an der alten Eiche?",
-                    tools: [.setStoryTitle("Fips der kleine Sternenkäfer"), .setMood(.speaking), .setQuickChoices(["Einen Igel", "Eine Maus"])]
+                    "Oh ja, kuschel dich ein. Ich erzähle dir von Fips, dem kleinen Sternenkäfer.",
+                    tools: [.setMood(.sleepy), .playNestStory(storyID: "fips")]
                 )
             } else {
                 await session.say(
                     "Oh, das ist ein schöner Gedanke! Weißt du was? Das nehmen wir gleich mit in unsere Geschichte. Was soll als Nächstes passieren?",
-                    tools: [.setMood(.happy), .setQuickChoices(["Eine Geschichte!", "Ein Rätsel!"])]
+                    tools: [.setMood(.happy)]
                 )
             }
         }

@@ -10,6 +10,8 @@ struct ParentDashboardView: View {
     @Query(sort: \ParentSettings.updatedAt) private var settingsList: [ParentSettings]
 
     @State private var isConfirmingDeleteAll = false
+    /// Kind, das gerade mit Lumi spricht (`nil` = automatisch: letztes Gespräch bzw. erstes Profil)
+    @State private var preferredChildID: UUID?
     @State private var statusMessage: String?
 
     private static let logger = Logger(subsystem: "de.lumi.app", category: "ParentDashboard")
@@ -62,6 +64,7 @@ struct ParentDashboardView: View {
         }
         .task {
             ensureSettings()
+            preferredChildID = ActiveChildResolver(store: store).preferredChildID
         }
         .confirmationDialog("Alle Daten löschen?", isPresented: $isConfirmingDeleteAll, titleVisibility: .visible) {
             Button("Alle Daten löschen", role: .destructive) {
@@ -93,6 +96,10 @@ struct ParentDashboardView: View {
                 .accessibilityHint("Profil bearbeiten")
             }
 
+            if profiles.count > 1 {
+                activeChildPicker
+            }
+
             let isFull = profiles.count >= LocalMemoryStore.maxProfiles
             GlowingGlassButton(
                 title: "Kind hinzufügen",
@@ -111,6 +118,39 @@ struct ParentDashboardView: View {
                     .foregroundStyle(LumiColor.textMutedStar)
             }
         }
+    }
+
+    /// Kinder wählen nichts aus: Hier legen Eltern fest, wer gerade mit Lumi spricht.
+    private var activeChildPicker: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Wer spricht gerade mit Lumi?")
+                .font(LumiFont.nunito(17, weight: .heavy))
+                .foregroundStyle(LumiColor.textWarmWhite)
+
+            Picker("Wer spricht gerade mit Lumi?", selection: preferredChildBinding) {
+                Text("Automatisch (zuletzt gesprochen)").tag(UUID?.none)
+                ForEach(profiles) { profile in
+                    Text(profile.name).tag(UUID?.some(profile.id))
+                }
+            }
+            .pickerStyle(.menu)
+            .tint(LumiColor.lumiGold)
+            .frame(minHeight: LumiMetrics.minTouchTarget)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var preferredChildBinding: Binding<UUID?> {
+        Binding(
+            get: {
+                guard let preferredChildID, profiles.contains(where: { $0.id == preferredChildID }) else { return nil }
+                return preferredChildID
+            },
+            set: { newValue in
+                preferredChildID = newValue
+                ActiveChildResolver(store: store).setPreferredChildID(newValue)
+            }
+        )
     }
 
     private var privacyPanel: some View {
@@ -152,7 +192,8 @@ struct ParentDashboardView: View {
     private func deleteAllData() {
         do {
             try store.deleteAllData()
-            coordinator.activeChildID = nil
+            ActiveChildResolver(store: store).setPreferredChildID(nil)
+            preferredChildID = nil
             statusMessage = "Alle Daten wurden gelöscht."
         } catch {
             Self.logger.error("Löschen fehlgeschlagen: \(error.localizedDescription, privacy: .public)")

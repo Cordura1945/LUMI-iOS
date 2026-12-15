@@ -1,4 +1,3 @@
-import AVFoundation
 import Foundation
 import OSLog
 
@@ -104,21 +103,3 @@ struct StoryCatalog: Sendable {
 
 /// Anker, um das App-Bundle auch aus Tests sicher zu finden.
 final class StoryBundleToken {}
-
-/// Merkt sich die echte Länge der Audiodateien, damit die Liste nicht bei jedem Zeichnen Dateien öffnet.
-@MainActor
-enum StoryDurationCache {
-    private static var durations: [String: TimeInterval] = [:]
-
-    static func duration(of story: NestStory, in bundle: Bundle = Bundle(for: StoryBundleToken.self)) -> TimeInterval {
-        if let cached = durations[story.id] {
-            return cached
-        }
-        var duration = story.estimatedDuration
-        if let url = story.audioURL(in: bundle), let player = try? AVAudioPlayer(contentsOf: url), player.duration > 0 {
-            duration = player.duration
-        }
-        durations[story.id] = duration
-        return duration
-    }
-}

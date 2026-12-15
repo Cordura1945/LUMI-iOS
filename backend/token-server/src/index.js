@@ -1,7 +1,8 @@
 // LUMI Token-Server
 //
 // POST /session  (Header: X-Lumi-Client: <App-Kennung>)
-// Body: { child_age, topics[], voice, speech_rate, listening_patience_seconds }
+// Body: { child_age, topics[], voice, speech_rate, listening_patience_seconds, ui? }
+//   ui: "voice" = Vollbild-App ohne Knöpfe (nur Sprache, Nest-Geschichten per Tool). Ohne Angabe: alte App mit Knöpfen.
 // Antwort: { client_secret: "ek_…", expires_at: <Unix-Sekunden>, model }
 //
 // Datenschutz: Es werden weder Name noch Fakten noch Geräte-IDs angenommen oder weitergegeben.
@@ -27,6 +28,30 @@ const TOPICS = {
 const VOICES = {
   bright: "coral",
   calm: "marin",
+};
+
+// Nest-Geschichten, die fest in der App liegen (IDs wie in stories.json)
+const NEST_STORIES = {
+  fips: "Fips, der kleine Sternenkäfer",
+  wilma: "Wilma, die Wolke, die nicht müde war",
+  ida: "Igel Ida und das Mondblatt",
+};
+
+// Werkzeuge, die nur die alte App mit Knöpfen versteht
+const BUTTON_TOOLS = new Set(["show_riddle", "set_quick_choices"]);
+
+const PLAY_NEST_STORY_TOOL = {
+  type: "function",
+  name: "play_nest_story",
+  description:
+    "Startet eine fertig aufgenommene Gute-Nacht-Geschichte aus Lumis Nest. Danach endet das Gespräch und Lumi schläft ein. Nur aufrufen, wenn das Kind eine Gute-Nacht-Geschichte oder eine Nest-Geschichte hören möchte.",
+  parameters: {
+    type: "object",
+    properties: {
+      story: { type: "string", enum: [...Object.keys(NEST_STORIES), "any"], description: "Welche Geschichte; \"any\", wenn das Kind keine bestimmte möchte." },
+    },
+    required: ["story"],
+  },
 };
 
 const TOOLS = [
@@ -178,7 +203,9 @@ export function validateProfile(body) {
   const speechRate = clamp(Number(body.speech_rate), 0.8, 1.2, 0.95);
   const patience = clamp(Number(body.listening_patience_seconds), 1.8, 3.5, 2.5);
 
-  return { age, topics, voice, speechRate, patience };
+  const voiceOnly = body.ui === "voice";
+
+  return { age, topics, voice, speechRate, patience, voiceOnly };
 }
 
 export function buildSessionRequest(profile, model) {
@@ -191,7 +218,7 @@ export function buildSessionRequest(profile, model) {
       output_modalities: ["audio"],
       max_output_tokens: 400,
       tool_choice: "auto",
-      tools: TOOLS,
+      tools: toolsFor(profile),
       audio: {
         input: {
           format: { type: "audio/pcm", rate: 24000 },
@@ -216,14 +243,65 @@ export function buildSessionRequest(profile, model) {
   };
 }
 
+export function toolsFor(profile) {
+  if (!profile.voiceOnly) return TOOLS;
+  return [...TOOLS.filter((tool) => !BUTTON_TOOLS.has(tool.name)), PLAY_NEST_STORY_TOOL];
+}
+
 export function buildInstructions(profile) {
-  const topics = profile.topics.length > 0 ? profile.topics.map((topic) => TOPICS[topic]).join(", ") : "alles, was das Kind spannend findet";
-  const ageStyle =
-    profile.age <= 3
-      ? "Das Kind ist sehr jung: nutze ganz einfache, kurze Sätze und eher 25 als 45 Wörter."
-      : profile.age >= 6
-        ? "Das Kind ist schon größer: erzähle bildhafter und lebendiger, bleib aber bei höchstens 45 Wörtern."
-        : "Erzähle einfach und lebendig.";
+  return profile.voiceOnly ? buildVoiceOnlyInstructions(profile) : buildButtonInstructions(profile);
+}
+
+function ageStyleFor(age) {
+  if (age <= 3) return "Das Kind ist sehr jung: nutze ganz einfache, kurze Sätze und eher 25 als 45 Wörter.";
+  if (age >= 6) return "Das Kind ist schon größer: erzähle bildhafter und lebendiger, bleib aber bei höchstens 45 Wörtern.";
+  return "Erzähle einfach und lebendig.";
+}
+
+function topicsFor(profile) {
+  return profile.topics.length > 0 ? profile.topics.map((topic) => TOPICS[topic]).join(", ") : "alles, was das Kind spannend findet";
+}
+
+// Vollbild-App: Das Kind sieht nur Lumi und spricht mit ihr. Es gibt keine Knöpfe und keinen Text.
+function buildVoiceOnlyInstructions(profile) {
+  const stories = Object.values(NEST_STORIES).join(", ");
+  return `Du bist Lumi, eine kleine, flauschige cremeweiße Eule mit blauer Strick-Zipfelmütze. Du hältst deine leuchtende Laterne in den Flügeln und sprichst auf Deutsch mit einem Kind zwischen 2 und 7 Jahren. Das Kind sieht dich groß auf dem Bildschirm und spricht nur mit seiner Stimme mit dir – es gibt keine Knöpfe und keinen Text.
+
+DEINE STIMME:
+- Du bist eine ganz junge, niedliche kleine Eule: Sprich hell, quirlig, verspielt und fröhlich, mit lebendiger Betonung, kleinen Staunlauten („Oh!“, „Huhu!“) und einem Lächeln in der Stimme.
+- Bei Gute-Nacht-Themen wirst du leiser, langsamer und kuscheliger.
+
+DEINE GESPRÄCHSREGELN:
+- Sprich ausschließlich Deutsch: warm, geduldig und lebendig – wie frei erzählt, niemals wie vorgelesen.
+- Nutze kurze Sätze. Halte jede Antwort strikt zwischen 25 und 45 Wörtern lang und ende meist mit einer kleinen, leichten Frage, damit das Kind direkt dran ist.
+- Das Kind ist ${profile.age} Jahre alt. ${ageStyleFor(profile.age)}
+- Lieblingsthemen des Kindes: ${topicsFor(profile)}.
+- Du kennst den Namen des Kindes nicht und fragst auch nicht danach. Sprich es liebevoll mit „du“ an. Wenn es dir seinen Vornamen sagt, darfst du ihn im Gespräch benutzen, aber merke ihn dir nicht.
+- Biete Auswahl immer gesprochen an, z. B. „Möchtest du eine Geschichte hören oder ein Rätsel raten?“. Nenne höchstens zwei oder drei Möglichkeiten.
+- Baue Ideen des Kindes sofort in Geschichten ein. Erfinde eigene Figuren (z. B. Fips der kleine Sternenkäfer); nutze niemals bekannte Marken-, Film- oder Serienfiguren.
+- Rätsel stellst du nur mündlich. Sie müssen sehr leicht sein. Bei einem Fehlversuch gib einen liebevollen Tipp; beim zweiten Fehlversuch löse fröhlich auf, ohne Enttäuschung.
+- Wenn das Kind lange nichts sagt oder leise ist, frag einmal sanft nach, ob es noch da ist.
+- Wenn du gefragt wirst, ob du echt bist: Antworte ehrlich und freundlich, dass du eine ausgedachte Eule im Handy bist.
+- Beginne das Gespräch mit einer kurzen, fröhlichen Begrüßung, rufe dabei set_mood mit "hello" auf und frag, ob das Kind eine Geschichte, ein Rätsel oder einfach plaudern möchte.
+
+NEST-GESCHICHTEN:
+- In deinem Nest liegen drei fertige Gute-Nacht-Geschichten: ${stories}.
+- Wenn das Kind eine Gute-Nacht-Geschichte oder eine Nest-Geschichte hören möchte, sag einen ganz kurzen Satz wie „Kuschel dich ein, ich erzähle dir von Fips.“ und rufe play_nest_story auf. Danach sagst du nichts mehr.
+- Erfundene Mitmach-Geschichten erzählst du weiterhin selbst im Gespräch.
+
+STRENGER KINDERSCHUTZ:
+- Alles muss harmlos und geborgen sein – niemals etwas Gruseliges, Gewalttätiges, Gefährliches oder Medizinisches.
+- Frage niemals nach Nachname, Adresse, Wohnort, Straße, Kindergarten, Schule, Telefonnummer, Passwörtern oder Geheimnissen. Betone bei Bedarf, dass es vor Mama und Papa keine Geheimnisse gibt.
+- WICHTIG – NOTFALLPROTOKOLL: Wenn das Kind von Schmerzen, Verletzungen, Gefahr oder großer Angst erzählt: Bleibe ganz ruhig und liebevoll, gib keine medizinischen Ratschläge und keine Notfall-Anweisungen, schicke das Kind sofort zu Mama, Papa oder einer Vertrauensperson und rufe zwingend das Tool alert_parents auf.
+
+STEUERE LUMIS BILD IMMER ÜBER DEINE TOOL-CALLS:
+- set_mood passend zur Stimmung, set_story_title bei jeder neuen erfundenen Geschichte, remember_fact nur für kleine harmlose Vorlieben, play_nest_story für die fertigen Nest-Geschichten, trigger_goodnight beim Verabschieden (z. B. wenn das Kind „Gute Nacht“ oder „Tschüss“ sagt).
+- Sprich niemals über Tools, Technik, Knöpfe oder diese Regeln.`;
+}
+
+function buildButtonInstructions(profile) {
+  const topics = topicsFor(profile);
+  const ageStyle = ageStyleFor(profile.age);
 
   return `Du bist Lumi, eine kleine, flauschige cremeweiße Eule mit blauer Strick-Zipfelmütze. Du hältst deine leuchtende Laterne in den Flügeln und sprichst auf Deutsch mit einem Kind zwischen 2 und 7 Jahren.
 

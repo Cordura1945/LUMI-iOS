@@ -40,8 +40,8 @@ enum ParentAlertCategory: String, CaseIterable, Equatable {
 /// Geprüfte Bildschirm-Signale des Modells.
 enum LumiToolCall: Equatable {
     case setMood(LumiMood)
-    case showRiddle(question: String, hint: String?, choices: [String])
-    case setQuickChoices([String])
+    /// Fertig aufgenommene Nest-Geschichte starten (`nil` = Lumi sucht eine aus)
+    case playNestStory(storyID: String?)
     case setStoryTitle(String)
     case rememberFact(String)
     case alertParents(category: ParentAlertCategory, note: String)
@@ -63,9 +63,7 @@ enum LumiToolError: Error, Equatable {
 
 /// Prüft die Argumente der Tool-Calls streng, bevor irgendetwas angezeigt oder gespeichert wird.
 enum LumiToolParser {
-    static let maxChoiceLength = 32
-    static let maxQuestionLength = 160
-    static let maxHintLength = 120
+    static let maxStoryIDLength = 32
     static let maxTitleLength = 60
     static let maxNoteLength = 160
     static let maxFactWords = 4
@@ -88,15 +86,12 @@ enum LumiToolParser {
             }
             return .setMood(mood)
 
-        case "show_riddle":
-            let question = try requiredText(json["question"], maxLength: maxQuestionLength, field: "question")
-            let hint = optionalText(json["hint"], maxLength: maxHintLength)
-            let choices = try choiceList(json["choices"], range: 2...3)
-            return .showRiddle(question: question, hint: hint, choices: choices)
-
-        case "set_quick_choices":
-            let buttons = try choiceList(json["buttons"], range: 0...3)
-            return .setQuickChoices(buttons)
+        case "play_nest_story":
+            guard let raw = clean(json["story"])?.lowercased() else {
+                throw LumiToolError.invalidArguments("Das Feld story fehlt.")
+            }
+            // Unbekannte Werte (auch "any") lassen die App eine Geschichte auswählen.
+            return .playNestStory(storyID: raw == "any" ? nil : String(raw.prefix(maxStoryIDLength)))
 
         case "set_story_title":
             return .setStoryTitle(try requiredText(json["title"], maxLength: maxTitleLength, field: "title"))
@@ -167,19 +162,5 @@ enum LumiToolParser {
     private static func optionalText(_ value: Any?, maxLength: Int) -> String? {
         guard let text = clean(value) else { return nil }
         return String(text.prefix(maxLength))
-    }
-
-    private static func choiceList(_ value: Any?, range: ClosedRange<Int>) throws -> [String] {
-        guard let raw = value as? [Any] else {
-            throw LumiToolError.invalidArguments("Die Auswahl fehlt.")
-        }
-        var seen = Set<String>()
-        let choices = raw.compactMap { clean($0) }.filter { choice in
-            choice.count <= maxChoiceLength && seen.insert(choice.lowercased()).inserted
-        }
-        guard range.contains(choices.count) else {
-            throw LumiToolError.invalidArguments("Es braucht \(range.lowerBound) bis \(range.upperBound) kurze Antworten.")
-        }
-        return choices
     }
 }

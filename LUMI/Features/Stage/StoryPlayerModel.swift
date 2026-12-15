@@ -19,6 +19,8 @@ final class StoryPlayerModel {
 
     /// Wird beim ersten Abspielen aufgerufen (Eintrag „Zuletzt gehört“).
     @ObservationIgnored var onFirstPlay: ((NestStory) -> Void)?
+    /// Wird aufgerufen, wenn die Geschichte zu Ende ist.
+    @ObservationIgnored var onFinish: (() -> Void)?
 
     @ObservationIgnored private let narrator: StoryNarrator
     @ObservationIgnored private var didReportFirstPlay = false
@@ -108,17 +110,13 @@ final class StoryPlayerModel {
         }
     }
 
-    /// Nur für Vorschauen und CI-Screenshots: zeigt sofort den Gute-Nacht-Zustand.
-    func showFinishedState() {
-        handleFinish()
-    }
-
     // MARK: - Intern
 
     private func handleFinish() {
         stopProgressUpdates()
         progress = 1
         state = .finished
+        onFinish?()
     }
 
     private func startProgressUpdates() {

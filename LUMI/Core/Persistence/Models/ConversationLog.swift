@@ -9,15 +9,18 @@ enum ConversationEndReason: String, CaseIterable, Equatable {
     case silence
     case connectionFailed
     case interrupted
+    /// Das Kind wollte eine Nest-Geschichte hören; die App spielt sie danach ab.
+    case story
 
     var title: String {
         switch self {
-        case .hungUp: "Aufgelegt"
+        case .hungUp: "Beendet"
         case .goodnight: "Gute Nacht"
         case .timeLimit: "Zeit um"
         case .silence: "Lange Stille"
         case .connectionFailed: "Verbindung unterbrochen"
         case .interrupted: "App verlassen"
+        case .story: "Nest-Geschichte"
         }
     }
 }

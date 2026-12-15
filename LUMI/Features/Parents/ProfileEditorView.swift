@@ -252,8 +252,9 @@ struct ProfileEditorView: View {
         let deletedID = existingProfile.id
         do {
             try store.delete(existingProfile)
-            if coordinator.activeChildID == deletedID {
-                coordinator.activeChildID = nil
+            let resolver = ActiveChildResolver(store: store)
+            if resolver.preferredChildID == deletedID {
+                resolver.setPreferredChildID(nil)
             }
             coordinator.goBack()
         } catch {

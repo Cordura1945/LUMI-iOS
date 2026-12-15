@@ -4,7 +4,8 @@ import OSLog
 /// Audio-Strecke des Live-Gesprächs auf Basis von `AVAudioEngine`.
 ///
 /// - Mikrofon → PCM16, 24 kHz, mono (Format des Realtime-Modells)
-/// - PCM16, 24 kHz → Lautsprecher über einen `AVAudioPlayerNode`
+/// - PCM16, 24 kHz → Lautsprecher über einen `AVAudioPlayerNode`, dahinter `AVAudioUnitTimePitch`:
+///   Lumis Stimme klingt dadurch hoch und niedlich (+7 Halbtöne), bei gleichem Tempo und ohne Verzögerung.
 /// - Voice Processing (Echo-Unterdrückung) ist aktiv, damit Lumi sich nicht selbst hört
 ///   und das Kind sie jederzeit unterbrechen kann.
 ///
@@ -23,6 +24,9 @@ final class RealtimeAudioPipeline: @unchecked Sendable {
     }
 
     static let sampleRate: Double = 24_000
+    /// Tonhöhe von Lumis Live-Stimme in Cent (100 Cent = 1 Halbton). Von Hans gewählt: +7 Halbtöne.
+    /// Muss zu `PITCH_SEMITONES` in `tools/story-audio/generate_story_audio.py` passen.
+    static let voicePitchCents: Float = 700
 
     /// Erhält PCM16-Blöcke (24 kHz, mono, Little Endian). Wird auf dem Audio-Thread aufgerufen.
     var onCapturedAudio: (@Sendable (Data) -> Void)?
@@ -33,6 +37,7 @@ final class RealtimeAudioPipeline: @unchecked Sendable {
 
     private let engine = AVAudioEngine()
     private let playerNode = AVAudioPlayerNode()
+    private let voicePitch = AVAudioUnitTimePitch()
     private let playbackFormat: AVAudioFormat
     private let transportFormat: AVAudioFormat
 
@@ -54,7 +59,10 @@ final class RealtimeAudioPipeline: @unchecked Sendable {
         }
         playbackFormat = playback
         transportFormat = transport
+        voicePitch.pitch = Self.voicePitchCents
+        voicePitch.rate = 1
         engine.attach(playerNode)
+        engine.attach(voicePitch)
     }
 
     deinit {
@@ -72,7 +80,8 @@ final class RealtimeAudioPipeline: @unchecked Sendable {
         guard !alreadyRunning else { return }
 
         try engine.inputNode.setVoiceProcessingEnabled(true)
-        engine.connect(playerNode, to: engine.mainMixerNode, format: playbackFormat)
+        engine.connect(playerNode, to: voicePitch, format: playbackFormat)
+        engine.connect(voicePitch, to: engine.mainMixerNode, format: playbackFormat)
         try installMicrophoneTap()
 
         engine.prepare()
@@ -186,6 +195,8 @@ final class RealtimeAudioPipeline: @unchecked Sendable {
 
         guard running else { return playedMilliseconds }
         playerNode.stop()
+        // Reste der Stimme im Tonhöhen-Effekt verwerfen, damit nichts nachklingt.
+        voicePitch.reset()
         playerNode.play()
         return playedMilliseconds
     }

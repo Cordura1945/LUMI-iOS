@@ -27,41 +27,9 @@ enum RealtimeMode: Equatable {
     }
 }
 
-/// Schnellwünsche unter Lumi.
-enum QuickWish: String, CaseIterable, Identifiable {
-    case story
-    case riddle
-    case goodnight
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .story: "Geschichte"
-        case .riddle: "Rätsel"
-        case .goodnight: "Gute Nacht"
-        }
-    }
-
-    var systemImage: String {
-        switch self {
-        case .story: "book.fill"
-        case .riddle: "puzzlepiece.fill"
-        case .goodnight: "moon.zzz.fill"
-        }
-    }
-
-    /// Was Lumi „hört“, wenn das Kind den Knopf drückt.
-    var childMessage: String {
-        switch self {
-        case .story: "Erzähl mir bitte eine Geschichte!"
-        case .riddle: "Ich möchte ein Rätsel raten!"
-        case .goodnight: "Gute Nacht, Lumi!"
-        }
-    }
-}
-
-/// Steuert ein Live-Gespräch: Verbindung, Bildschirm-Signale, Zeitlimits und lokales Protokoll.
+/// Steuert ein Live-Gespräch: Verbindung, Lumis Animation, Zeitlimits und lokales Protokoll.
+/// Das Kind spricht nur; es gibt keine Knöpfe. Wünscht es sich eine Nest-Geschichte, endet das Gespräch
+/// mit `.ended(.story)` und `requestedStory` sagt, welche Geschichte jetzt läuft.
 @MainActor
 @Observable
 final class ConversationModel {
@@ -90,28 +58,33 @@ final class ConversationModel {
         case childSpeaking
     }
 
-    struct Riddle: Equatable {
-        let question: String
-        let hint: String?
-        let choices: [String]
-    }
-
     struct AlertNotice: Equatable {
         let category: ParentAlertCategory
     }
 
-    private(set) var phase: Phase = .preparing
+    private(set) var phase: Phase = .preparing {
+        didSet {
+            if phase != oldValue {
+                onPhaseChange?(phase)
+            }
+        }
+    }
     private(set) var activity: Activity = .listening
+    /// Lumis letzter Satz (nur für VoiceOver, nicht sichtbar)
     private(set) var lumiLine = ""
-    private(set) var riddle: Riddle?
-    private(set) var quickChoices: [String] = []
     private(set) var storyTitle: String?
+    /// Nest-Geschichte, die das Kind sich gewünscht hat. Läuft, sobald das Gespräch endet.
+    private(set) var requestedStory: NestStory?
     private(set) var alertNotice: AlertNotice?
     private(set) var childName = ""
 
     let timer: SessionTimerManager
 
+    /// Meldet jeden Wechsel der Phase (z. B. an die Vollbild-Bühne).
+    @ObservationIgnored var onPhaseChange: ((Phase) -> Void)?
+
     private let store: LocalMemoryStore
+    private let catalog: StoryCatalog
     private let video: LumiVideoEngine
     private let mode: RealtimeMode
     @ObservationIgnored private var session: LumiRealtimeSession?
@@ -121,12 +94,22 @@ final class ConversationModel {
     @ObservationIgnored private var farewellReason: SessionTimerPolicy.FarewellReason?
     @ObservationIgnored private var lastDurationSave: TimeInterval = 0
     @ObservationIgnored private var hasLeft = false
+    @ObservationIgnored private var storyStartTask: Task<Void, Never>?
 
     private static let logger = Logger(subsystem: "de.lumi.app", category: "Conversation")
     private static let durationSaveInterval: TimeInterval = 15
+    /// Spricht Lumi nach `play_nest_story` nicht mehr, startet die Geschichte nach dieser Zeit trotzdem.
+    static let storyStartFallbackSeconds: TimeInterval = 6
 
-    init(store: LocalMemoryStore, video: LumiVideoEngine, mode: RealtimeMode, timer: SessionTimerManager? = nil) {
+    init(
+        store: LocalMemoryStore,
+        video: LumiVideoEngine,
+        mode: RealtimeMode,
+        catalog: StoryCatalog = .bundled,
+        timer: SessionTimerManager? = nil
+    ) {
         self.store = store
+        self.catalog = catalog
         self.video = video
         self.mode = mode
         self.timer = timer ?? SessionTimerManager()
@@ -223,31 +206,14 @@ final class ConversationModel {
         await start(childID: childID)
     }
 
-    // MARK: - Eingaben des Kindes
-
-    func choose(_ text: String) {
-        guard phase == .live || phase == .closing, let session else { return }
-        timer.noteActivity()
-        riddle = nil
-        quickChoices = []
-        activity = .listening
-        session.sendChildText(text)
-    }
-
-    func quickWish(_ wish: QuickWish) {
-        choose(wish.childMessage)
-    }
-
-    func hangUp() {
-        end(.hungUp)
-    }
+    // MARK: - Eingaben
 
     func acknowledgeAlert() {
         alertNotice = nil
         timer.noteActivity()
     }
 
-    /// Screen wird verlassen (Zurück, Navigation).
+    /// Bühne wird verlassen (z. B. Elternbereich geöffnet).
     func leave() {
         hasLeft = true
         end(.hungUp)
@@ -273,6 +239,7 @@ final class ConversationModel {
         case .lumiFinishedSpeaking:
             activity = .listening
             if phase == .closing {
+                storyStartTask?.cancel()
                 end(closingEndReason)
             } else {
                 video.switchLoop(to: .listening)
@@ -298,14 +265,8 @@ final class ConversationModel {
             apply(mood)
             return "ok"
 
-        case .showRiddle(let question, let hint, let choices):
-            riddle = Riddle(question: question, hint: hint, choices: choices)
-            quickChoices = []
-            return "Rätselkarte wird angezeigt."
-
-        case .setQuickChoices(let buttons):
-            quickChoices = buttons
-            return "Knöpfe werden angezeigt."
+        case .playNestStory(let storyID):
+            return requestStory(id: storyID)
 
         case .setStoryTitle(let title):
             storyTitle = title
@@ -316,7 +277,7 @@ final class ConversationModel {
                     Self.logger.error("Geschichtentitel nicht gespeichert: \(error.localizedDescription, privacy: .public)")
                 }
             }
-            return "Titel wird angezeigt."
+            return "Titel ist notiert."
 
         case .rememberFact(let fact):
             guard let child else { return "nicht gespeichert" }
@@ -340,10 +301,36 @@ final class ConversationModel {
             return "Der Hinweis für die Eltern wird angezeigt. Bleib ruhig und liebevoll."
 
         case .triggerGoodnight:
+            guard requestedStory == nil else { return "Die Nest-Geschichte startet gleich." }
             beginClosing()
             video.react(with: .fallAsleep, thenLoop: .idleLoop)
             return "Die Verabschiedung läuft. Sag nur noch leise Gute Nacht."
         }
+    }
+
+    /// `play_nest_story`: Lumi verabschiedet sich mit einem kurzen Satz, danach läuft die Geschichte.
+    private func requestStory(id: String?) -> String {
+        guard phase == .live || phase == .connecting || phase == .closing else { return "ok" }
+        guard let story = id.flatMap(catalog.story(id:)) ?? catalog.stories.randomElement() else {
+            return "Gerade gibt es keine Nest-Geschichte. Erzähl stattdessen selbst eine ganz kurze Gute-Nacht-Geschichte."
+        }
+        requestedStory = story
+        storyTitle = story.title
+        if let log {
+            do {
+                try store.addStoryTitle(story.title, to: log)
+            } catch {
+                Self.logger.error("Geschichtentitel nicht gespeichert: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        beginClosing()
+        storyStartTask?.cancel()
+        storyStartTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.storyStartFallbackSeconds))
+            guard !Task.isCancelled, let self, self.phase == .closing, self.activity != .lumiSpeaking else { return }
+            self.end(.story)
+        }
+        return "Die Nest-Geschichte „\(story.title)“ startet gleich. Sag höchstens noch einen ganz kurzen, kuscheligen Satz und dann nichts mehr."
     }
 
     private var currentLoop: LumiClip {
@@ -383,6 +370,9 @@ final class ConversationModel {
     }
 
     private var closingEndReason: ConversationEndReason {
+        if requestedStory != nil {
+            return .story
+        }
         switch farewellReason {
         case .timeLimit: .timeLimit
         case .silence: .silence
@@ -393,8 +383,6 @@ final class ConversationModel {
     private func beginClosing() {
         guard phase == .live || phase == .connecting else { return }
         phase = .closing
-        riddle = nil
-        quickChoices = []
         timer.beginClosing()
     }
 
@@ -410,8 +398,11 @@ final class ConversationModel {
 
     // MARK: - Ende
 
-    private func end(_ reason: ConversationEndReason) {
+    /// Beendet das Gespräch. `finalPhase` ersetzt `.ended(reason)`, z. B. bei einem Fehler.
+    private func end(_ reason: ConversationEndReason, finalPhase: Phase? = nil) {
         guard phase.isActive else { return }
+        storyStartTask?.cancel()
+        storyStartTask = nil
         timer.stop()
         timer.onAction = nil
         timer.onTick = nil
@@ -426,24 +417,19 @@ final class ConversationModel {
         }
         log = nil
         activity = .listening
-        riddle = nil
-        quickChoices = []
-        phase = .ended(reason)
         video.switchLoop(to: .idleLoop)
+        phase = finalPhase ?? .ended(reason)
     }
 
     private func fail(_ failure: RealtimeFailure) {
-        guard phase.isActive else { return }
-        end(.connectionFailed)
-        phase = .failed(failure.childMessage)
+        end(.connectionFailed, finalPhase: .failed(failure.childMessage))
     }
 
     private func resetScreen() {
         activity = .listening
         lumiLine = ""
-        riddle = nil
-        quickChoices = []
         storyTitle = nil
+        requestedStory = nil
         alertNotice = nil
         farewellReason = nil
     }

@@ -68,7 +68,7 @@ final class StoryCatalogTests: XCTestCase {
 }
 
 @MainActor
-private final class FakeNarrator: StoryNarrator {
+final class FakeNarrator: StoryNarrator {
     let source: StoryNarrationSource
     var progress: Double = 0
     var duration: TimeInterval = 180
@@ -153,6 +153,16 @@ final class StoryPlayerModelTests: XCTestCase {
         XCTAssertEqual(model.state, .finished)
         XCTAssertEqual(model.progress, 1)
         XCTAssertEqual(model.remainingMinutes, 0)
+    }
+
+    func testFinishIsReported() {
+        let narrator = FakeNarrator()
+        let model = StoryPlayerModel(story: story, narrator: narrator)
+        var finished = 0
+        model.onFinish = { finished += 1 }
+        model.play()
+        narrator.finish()
+        XCTAssertEqual(finished, 1)
     }
 
     func testExternalInterruptionPausesModel() {

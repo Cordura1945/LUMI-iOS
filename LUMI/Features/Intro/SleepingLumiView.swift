@@ -1,18 +1,5 @@
 import SwiftUI
 
-/// Die schlafende Eule mit weich auslaufendem Rand (passt auf jeden Nachthimmel).
-struct SleepingLumiImage: View {
-    var maxWidth: CGFloat = 340
-
-    var body: some View {
-        Image("LumiSleeping")
-            .resizable()
-            .scaledToFit()
-            .frame(maxWidth: maxWidth)
-            .accessibilityHidden(true)
-    }
-}
-
 /// Das Schlafbild auf dem Start-Screen: Lumi atmet ruhig, beim Aufwachen beginnt
 /// die Laterne in ihrem Bauch warm zu leuchten.
 struct SleepingLumiPainting: View {

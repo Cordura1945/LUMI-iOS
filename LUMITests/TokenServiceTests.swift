@@ -44,5 +44,6 @@ final class TokenServiceTests: XCTestCase {
         XCTAssertFalse(json.contains("Mia"))
         XCTAssertFalse(json.contains("Igel"))
         XCTAssertTrue(json.contains("\"child_age\":4"))
+        XCTAssertTrue(json.contains("\"ui\":\"voice\""))
     }
 }

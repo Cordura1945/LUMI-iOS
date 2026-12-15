@@ -7,6 +7,11 @@ final class ConversationModelTests: XCTestCase {
     private var container: ModelContainer!
     private var store: LocalMemoryStore!
 
+    static let testCatalog = StoryCatalog(stories: [
+        NestStory(id: "fips", title: "Fips, der kleine Sternenkäfer", teaser: "t", systemImage: "sparkles", paragraphs: ["Eins."]),
+        NestStory(id: "ida", title: "Igel Ida und das Mondblatt", teaser: "t", systemImage: "leaf.fill", paragraphs: ["Zwei."])
+    ])
+
     override func setUp() async throws {
         try await super.setUp()
         container = LumiPersistence.makeInMemoryContainer()
@@ -20,10 +25,10 @@ final class ConversationModelTests: XCTestCase {
     }
 
     private func makeModel(scene: DemoRealtimeSession.Scene = .greeting) -> ConversationModel {
-        ConversationModel(store: store, video: LumiVideoEngine(), mode: .demo(scene))
+        ConversationModel(store: store, video: LumiVideoEngine(), mode: .demo(scene), catalog: Self.testCatalog)
     }
 
-    func testWithoutChildAsksToChooseInNest() async {
+    func testWithoutChildReportsMissingProfile() async {
         let model = makeModel()
         await model.start(childID: nil)
         XCTAssertEqual(model.phase, .noChildSelected)
@@ -42,18 +47,20 @@ final class ConversationModelTests: XCTestCase {
         XCTAssertEqual(model.phase, .dailyLimitReached)
     }
 
-    func testDemoConversationShowsGreetingAndLogsOnHangUp() async throws {
+    func testDemoConversationGreetsAndLogsWhenLeft() async throws {
         let child = try store.addProfile(from: ChildProfileDraft(name: "Mia", age: 4, topics: [.stars], avatar: .hare))
         let model = makeModel()
+        var phases: [ConversationModel.Phase] = []
+        model.onPhaseChange = { phases.append($0) }
         await model.start(childID: child.id)
 
         XCTAssertEqual(model.phase, .live)
         try await Task.sleep(for: .milliseconds(200))
-        XCTAssertEqual(model.quickChoices, ["Eine Geschichte!", "Ein Rätsel!"])
         XCTAssertFalse(model.lumiLine.isEmpty)
 
-        model.hangUp()
+        model.leave()
         XCTAssertEqual(model.phase, .ended(.hungUp))
+        XCTAssertEqual(phases.last, .ended(.hungUp))
         let logs = try store.conversations()
         XCTAssertEqual(logs.count, 1)
         XCTAssertEqual(logs.first?.endReason, .hungUp)
@@ -69,17 +76,29 @@ final class ConversationModelTests: XCTestCase {
         XCTAssertEqual(try store.parentAlerts().first?.category, .pain)
         model.acknowledgeAlert()
         XCTAssertNil(model.alertNotice)
-        model.hangUp()
+        model.leave()
     }
 
-    func testGoodnightWishEndsConversationGently() async throws {
+    func testGoodnightEndsConversationGently() async throws {
         let child = try store.addProfile(from: ChildProfileDraft(name: "Mia", age: 4, topics: [.stars], avatar: .hare))
-        let model = makeModel()
+        let model = makeModel(scene: .goodnight)
         await model.start(childID: child.id)
-        model.quickWish(.goodnight)
         XCTAssertEqual(model.phase, .live)
 
-        try await Task.sleep(for: .seconds(4))
+        try await Task.sleep(for: .seconds(6))
         XCTAssertEqual(model.phase, .ended(.goodnight))
+    }
+
+    func testNestStoryWishEndsConversationWithStory() async throws {
+        let child = try store.addProfile(from: ChildProfileDraft(name: "Ben", age: 5, topics: [.stars], avatar: .tortoise))
+        let model = makeModel(scene: .story)
+        await model.start(childID: child.id)
+
+        try await Task.sleep(for: .seconds(6))
+        XCTAssertEqual(model.phase, .ended(.story))
+        XCTAssertEqual(model.requestedStory?.id, "fips")
+        let log = try XCTUnwrap(store.conversations().first)
+        XCTAssertEqual(log.endReason, .story)
+        XCTAssertEqual(log.storyTitles, ["Fips, der kleine Sternenkäfer"])
     }
 }
