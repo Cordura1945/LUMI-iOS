@@ -1,0 +1,76 @@
+name: Rive prüfen und rendern
+
+# Für alle Agenten (auch ohne eigene Rive CLI): Jeder Push mit Änderungen an tools/rive/
+# auf einem lumi-*-Branch erzeugt scene.rml neu, prüft sie mit der Rive CLI und rendert
+# Standbilder aller Zustände, ein Kontaktblatt und ein Vorschauvideo.
+# Ergebnis: Pre-Release "rive-preview-<branch>" mit rive_vorschau.zip und Kontaktblatt.
+# Kein Login, kein Export: die .riv für die App exportiert Claude nach Prüfung.
+
+on:
+  push:
+    branches: ["lumi-*"]
+    paths: ["tools/rive/**", ".github/workflows/rive-check.yml"]
+  workflow_dispatch:
+    inputs:
+      video:
+        description: "Vorschauvideo rendern (dauert ca. 4 Minuten)"
+        type: boolean
+        default: true
+
+concurrency:
+  group: rive-check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  rive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Werkzeuge installieren
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libegl1 libgl1 libgles2 libgl1-mesa-dri ffmpeg python3-numpy python3-opencv python3-scipy python3-pil
+          curl -fsSL https://releases.rive.app/cli/install.sh | sh
+          echo "$HOME/.rive/bin" >> "$GITHUB_PATH"
+
+      - name: Rive CLI einrichten
+        run: |
+          rive analytics off || true
+          rive switch 1.14.1 || echo "Version 1.14.1 nicht wählbar, nutze $(rive --version)"
+          rive --version
+
+      - name: Szene erzeugen und prüfen
+        run: |
+          set -o pipefail
+          tools/rive/pruefen.sh --nur-check 2>&1 | tee pruefung.log
+          if ! git diff --quiet -- tools/rive/lumi_eule/scene.rml; then
+            echo "::warning::scene.rml passt nicht zum Erzeuger. Bitte build_rml.py ausführen und scene.rml mit committen."
+            git diff --stat -- tools/rive/lumi_eule/scene.rml | tee -a pruefung.log
+          fi
+
+      - name: Zustände rendern
+        run: tools/rive/vorschau/zustaende.sh vorschau/zustaende 2>&1 | grep -v "rive  data:" | tail -n 5
+
+      - name: Vorschauvideo rendern
+        if: github.event_name == 'push' || inputs.video
+        run: tools/rive/vorschau/video.sh vorschau/lumi_vorschau.mp4 2>&1 | tail -n 2
+
+      - name: Ergebnis als Release ablegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="rive-preview-${GITHUB_REF_NAME//\//-}"
+          cp pruefung.log vorschau/
+          cp vorschau/zustaende/_kontaktblatt.jpg kontaktblatt.jpg
+          (cd vorschau && zip -qr ../rive_vorschau.zip .)
+          ASSETS="rive_vorschau.zip kontaktblatt.jpg"
+          [ -f vorschau/lumi_vorschau.mp4 ] && cp vorschau/lumi_vorschau.mp4 . && ASSETS="$ASSETS lumi_vorschau.mp4"
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" $ASSETS --prerelease --target "$GITHUB_SHA" \
+            --title "Rive-Vorschau $GITHUB_REF_NAME" \
+            --notes "Kontaktblatt, Einzelbilder und Video aus Lauf ${{ github.run_number }} (Commit ${GITHUB_SHA::7})."

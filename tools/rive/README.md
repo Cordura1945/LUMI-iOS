@@ -1,18 +1,22 @@
 # Lumi als Rive-Figur
 
 `lumi_eule/` ist ein Rive-CLI-Projekt (RML). Daraus entsteht `LUMI/Resources/Rive/lumi_eule.riv`.
-
-- `lumi_eule/scene.rml` wird von `erzeuger/build_rml.py` erzeugt (Meshes, Gewichte, Animationen, State Machine).
-- `lumi_eule/bilder/` sind die ausgeschnittenen Teile der Eule (transparente PNGs).
-
-Neu erzeugen und prüfen:
+Zuständigkeiten, Branches und Regeln: [`/AGENTS.md`](../../AGENTS.md). Übergaben: [`/HANDOVER.md`](../../HANDOVER.md).
 
 ```bash
-python3 -I tools/rive/erzeuger/build_rml.py tools/rive/lumi_eule tools/rive/erzeuger/positionen.json
-rive tools/rive/lumi_eule --verify
-rive tools/rive/lumi_eule --screenshot=lumi.png --advance=500ms --data=wake=1 --advance=2s
-rive tools/rive/lumi_eule --publish --output-dir=LUMI/Resources/Rive   # braucht `rive login`
+tools/rive/pruefen.sh                      # erzeugen, prüfen, alle Zustände rendern (build/zustaende/)
+tools/rive/vorschau/video.sh /tmp/lumi.mp4 # Vorschauvideo
+rive tools/rive/lumi_eule --publish --output-dir=LUMI/Resources/Rive   # Export, braucht `rive login`
 ```
+
+| Ordner | Inhalt |
+| --- | --- |
+| `lumi_eule/` | `rive.yaml`, `scene.rml` (erzeugt), `bilder/` (Teile als PNG) |
+| `erzeuger/` | `build_rml.py` (Meshes, Gewichte, Animationen, State Machine), `positionen.json`, `meshviz.py` |
+| `originale/` | gemalte Ausgangsbilder, Maske, Referenz |
+| `zerlegung/` | Bild → Teile ([docs/ZERLEGUNG.md](docs/ZERLEGUNG.md)) |
+| `vorschau/` | Zustände, Kontaktblatt, Video ([docs/RENDERN_UND_TESTEN.md](docs/RENDERN_UND_TESTEN.md)) |
+| `docs/` | [RIVE_CLI.md](docs/RIVE_CLI.md), [RIG_UND_ANIMATION.md](docs/RIG_UND_ANIMATION.md), Vergleichsbilder |
 
 View Model `LumiVM` (die App setzt es über `LumiRivePuppet`):
 
