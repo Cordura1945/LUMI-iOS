@@ -374,9 +374,9 @@ final class ConversationModel {
             return .story
         }
         switch farewellReason {
-        case .timeLimit: .timeLimit
-        case .silence: .silence
-        case nil: .goodnight
+        case .timeLimit: return .timeLimit
+        case .silence: return .silence
+        case nil: return .goodnight
         }
     }
 
