@@ -81,13 +81,10 @@ final class LumiVideoEngine {
         puppetDirector.puppet = puppet
     }
 
-    /// Während Lumi sich im Intro vorstellt (der Ton kommt aus dem Video), bewegt die Figur den Schnabel.
+    /// Mit Rive-Figur bleibt der Video-Ton stumm: Lumi spricht nur mit ihrer ElevenLabs-Stimme.
     private func updatePuppetForIntro(from oldPhase: Phase, to newPhase: Phase) {
         if newPhase == .oneShot(.introLanding) {
             puppetDirector.react(.introLanding)
-            puppet?.setSpeaking(true)
-        } else if oldPhase == .oneShot(.introLanding) {
-            puppet?.setSpeaking(false)
         }
     }
 
@@ -244,7 +241,7 @@ final class LumiVideoEngine {
             previous = item
         }
         if let first = oneShotItems.first {
-            player.isMuted = !first.clip.playsOwnAudio
+            player.isMuted = !first.clip.playsOwnAudio || puppet != nil
             phase = .oneShot(first.clip)
         }
 
@@ -335,7 +332,7 @@ final class LumiVideoEngine {
                 startLooper(with: deferredLoopItem)
             }
             let clip = oneShotItems[0].clip
-            player.isMuted = !clip.playsOwnAudio
+            player.isMuted = !clip.playsOwnAudio || puppet != nil
             if phase != .oneShot(clip) {
                 phase = .oneShot(clip)
             }
