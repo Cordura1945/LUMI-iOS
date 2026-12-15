@@ -20,15 +20,19 @@ setzt echte geschlossene Augen und einen echten offenen Schnabel als lokale,
 weich begrenzte Fellpatches ein und baut einen separaten Rive-Kandidaten.
 Augen werden mit Hold-Keyframes gewechselt, nicht über die Pupillen überblendet.
 Drehung nutzt Front, Dreiviertel, beide Profile und Rücken statt scaleX.
-Der Kandidat nutzt bei Flug echte Flügelposen.
+Beim Flug bleibt die HD-Front stehen. Zwei aus der offenen Pose extrahierte Flügel
+schlagen separat über Schulterdrehpunkte (Rotation/Skalierung); die Front verdeckt die
+inneren Schnittkanten. Die gemalten, gefalteten Frontflügel bleiben als Schulterbereich
+sichtbar; auf Doppelkonturen prüfen. Keine vollständigen Bildwechsel beim Flug.
 
 **Noch zu prüfen:** visuelle Vollständigkeit nach der Skalierung (besonders Federspitzen
 und Füße), Landmarken und Patchränder, Standhöhe, Wechsel der Ansichten und Rive-CLI-Schema.
 Die Original-Alphakanäle werden nicht verändert; nur die abgeleiteten Assets werden skaliert. Die Bilder
 sind nicht pixelgleich. Keine fehlende Dreiviertelansicht spiegeln: asymmetrische
-Mütze würde springen. Die aktuelle Drehung ist deshalb diskret; weitere Zwischenposen
-oder ein Mesh-Warp sind der nächste Schritt. Der Mund-Blend kann bei mittleren
-Pegelwerten noch eine Mischform erzeugen; echte Zwischenformen sind offen.
+Mütze würde springen. Die Drehung bleibt diskret, läuft jetzt über 120 Frames mit kleinen kontinuierlichen
+Stauchungen; weitere Zwischenposen oder ein Mesh-Warp sind noch offen.
+Der Schnabel schaltet ohne Überblendung zwischen zwei Zuständen: auf bei Pegel >35,
+zu bei <=25 oder isSpeaking=false; echte Zwischenformen bleiben offen.
 Separates Laternenlicht, feines Knochenrigging und vollständige Mimik fehlen in
 diesem HD-Prototyp (V1 bleibt unverändert).
 

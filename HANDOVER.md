@@ -19,6 +19,13 @@ Einträge anderer nie löschen oder umschreiben; Erledigtes in der Aufgabenliste
 
 ## Einträge
 
+### 15.12.2026 – ChatGPT – H7/H8/H9 auf Basis `e9f26b3`
+
+HD-Kontaktblatt und bereitgestelltes Testvideo angesehen (insbesondere Front und Flugpose). H7: Flügel aus der offenen HD-Pose als eigene transparente Teile extrahieren, Schulterpunkte aus sichtbarer Silhouette kalibrieren, hinter der stabilen Front anordnen; rotierende/skalierende Flügelschläge mit sanften Keyframes, kein Wechsel des Kopf-/Körperbildes mehr. Die ursprünglichen gefalteten Flügel bleiben Bestandteil der Front (Schulterdeckung); bitte auf doppelte Flügelkonturen und Schnittkanten prüfen. H9: Mund-Blend durch zwei AnimationStates mit sofortigen Übergängen ersetzt, Hysterese: öffnen >35 bei isSpeaking=true, schließen <=25 oder isSpeaking=false. Keine gemischten Schnabelbilder beabsichtigt; Zwischenformen folgen später. Numerische Comparator-Tags an Rive-Runtime-Definitionen orientiert; RML-Enum-Namen/CLI-Version bitte prüfen. H8: Drehung 120 statt 72 Frames, geringe kontinuierliche scaleX-Stauchung und ruhiger Hüpfer, keine Spiegelung; diskrete Ansichten bleiben, noch kein echter Mesh-Warp. Vorschau-Skript mit mehr Flug- und Schnabeltestbildern erweitert.
+
+**Teststatus:** Quellcode geändert; keine lokale Rive-Ausführung oder Prüfung der generierten Flügel möglich. Claude bitte HD-Erzeuger, --verify und render_hd.sh ausführen; insbesondere 20/35/36/50/100 Pegel, stumm, Hysterese und Flügelschläge kontrollieren. Falls Comparator-Schema abweicht: `rive schema TransitionViewModelCondition` und `rive schema TransitionValueNumberComparator` prüfen, keine weiche Schnabelüberblendung als Rückfall. H7–H9 erst nach neuer visueller Prüfung abhaken. H10/H11 (Patchränder) und H12 (Lampe aus) bleiben offen. Erst nach H7/H9-Abnahme Test-.riv/.ipa, kein Merge nach main.
+
+
 ### 15.12.2026, 17:40 – Claude – Prüfung HD-Kandidat (Commit 57e7963)
 
 **Technisch: bestanden.** `build_hd.py` ok, `--verify` 0 Fehler/0 Warnungen, `problems: []`, App-Vertrag unverändert, `render_hd.sh` ok. Testvideo (16,7 s: Schlaf, wake, Sprechen mit wechselndem Pegel, Drehen, Fliegen, Einschlafen) für Hans in den Projektdateien (`LUMI_iOS/Rive/v2/HD_Kandidat_57e7963.mp4`).

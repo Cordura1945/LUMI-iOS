@@ -2,6 +2,7 @@
 """Separater, reproduzierbarer HD-Kandidat aus unveränderten Originalen."""
 from pathlib import Path
 import math
+import copy
 import xml.etree.ElementTree as ET
 import cv2
 import numpy as np
@@ -135,6 +136,41 @@ def face_patch(name,index,front_matrix,front_scale,front_alpha):
 def write_png(name,rgba):
     Image.fromarray(rgba,"RGBA").save(OUT/"bilder"/f"{name}.png",optimize=True)
 
+def wing_parts(front_rgba,spread_rgba):
+    """Echte Flügelfedern aus der offenen Pose, hinter der unveränderten Front.
+    Schulterpunkte anhand der gerenderten HD-Ansichten kalibriert.
+    Nur die inneren Schnittkanten werden gefiedert, nicht die Außenkontur.
+    """
+    _,_,_,(fx0,fy0,fx1,fy1)=geometry(front_rgba[...,3])
+    _,_,_,(sx0,sy0,sx1,sy1)=geometry(spread_rgba[...,3])
+    fw,fh=fx1-fx0,fy1-fy0
+    sw,sh=sx1-sx0,sy1-sy0
+    yy,xx=np.ogrid[:SIZE[1],:SIZE[0]]
+    def smooth(t):
+        t=np.clip(t,0,1)
+        return t*t*(3-2*t)
+    pivots={}
+    for side,source_x,target_x,sign in (
+            ("wing_l",.29,.27,-1),("wing_r",.74,.81,1)):
+        sx,sy=sx0+source_x*sw,sy0+.52*sh
+        px,py=fx0+target_x*fw,fy0+.54*fh
+        # Der Körper deckt die innere Federwurzel ab. Die Mütze ist
+        # durch die obere Maske ausgeschlossen, auch beim linken Flügel.
+        outer=smooth((sign*(xx-sx)+.065*sw)/(.075*sw))
+        vertical=smooth((yy-(sy0+.445*sh))/(.04*sh))
+        vertical*=smooth(((sy0+.85*sh)-yy)/(.06*sh))
+        part=spread_rgba.copy()
+        part[...,3]=np.uint8(part[...,3]*outer*vertical)
+        # Etwas kürzere Flügel lassen Platz für den Rotationsbogen.
+        k=.94
+        A=np.array([[k,0,px-k*sx],[0,k,py-k*sy]],np.float64)
+        part=warp_rgba(part,A)
+        if np.count_nonzero(part[...,3]>128)<1000:
+            raise ValueError(f"{side}: keine brauchbare Flügelgrafik")
+        write_png(side,part)
+        pivots[side]=(float(px),float(py))
+    return pivots
+
 def prepare():
     (OUT/"bilder").mkdir(parents=True,exist_ok=True)
     target_height=common_height()
@@ -144,9 +180,13 @@ def prepare():
         if name=="front":
             front_matrix,front_scale=M,s
             front_alpha=rgba[...,3].copy()
+            front_rgba=rgba.copy()
+        if name=="wings":
+            spread_rgba=rgba.copy()
     for i,name in enumerate(("eye_l","eye_r")):
         write_png(name,face_patch("closed",i,front_matrix,front_scale,front_alpha))
     write_png("mouth",face_patch("mouth",2,front_matrix,front_scale,front_alpha))
+    return wing_parts(front_rgba,spread_rgba)
 
 def compose(*names):
     im=Image.new("RGBA",SIZE)
@@ -161,7 +201,7 @@ def contact():
            ("Augen zu + Schnabel auf",("front","eye_l","eye_r","mouth")),
            ("Dreiviertel",("quarter",)),("Profil rechts",("right",)),
            ("Ruecken",("back",)),("Ruecken schraeg",("back_quarter",)),
-           ("Profil links",("left",)),("Fluegel offen",("wings",))]
+           ("Profil links",("left",)),("Fluegel offen",("wing_l","wing_r","front"))]
     sheet=Image.new("RGB",(1200,1065),(242,238,230))
     draw=ImageDraw.Draw(sheet)
     for i,(label,names) in enumerate(poses):
@@ -173,7 +213,7 @@ def contact():
         draw.text(((i%4)*300+8,(i//4)*355+5),label,fill=(30,30,30))
     sheet.save(OUT/"kontaktblatt.jpg",quality=95)
 
-def build_scene():
+def build_scene(pivots):
     # State Machine und ViewModel aus der vorhandenen Szene übernehmen.
     doc=ET.parse(RIVE/"lumi_eule"/"scene.rml")
     top=doc.getroot()
@@ -193,7 +233,7 @@ def build_scene():
     art.remove(old_stage)
     for a in list(top.findall("ImageAsset")):
         top.remove(a)
-    names=("front","eye_l","eye_r","mouth","quarter","right","back","back_quarter","left","wings")
+    names=("front","eye_l","eye_r","mouth","quarter","right","back","back_quarter","left","wing_l","wing_r")
     assets={name:uid() for name in names}
     for name in names:
         top.insert(list(top).index(art)+1,ET.Element("ImageAsset",{
@@ -210,7 +250,15 @@ def build_scene():
         sprites[name]=e.get("id")
     for name in ("mouth","eye_l","eye_r","front"):
         sprite(front,name,int(name=="front"))
-    views=("quarter","right","back","back_quarter","left","wings")
+    # RML zeichnet die ersten Geschwister vorne. Flügel hinter die Front.
+    joints={}
+    for side,(px,py) in pivots.items():
+        joint=ET.SubElement(front,"Node",{"name":"HD_Schulter_"+side,
+            "id":uid(),"x":str(px-495),"y":str(py-940),"opacity":"0"})
+        joints[side]=joint.get("id")
+        ET.SubElement(joint,"Image",{"x":str(470.5-px),"y":str(520-py),
+            "assetId":assets[side],"id":uid(),"name":"HD_"+side})
+    views=("quarter","right","back","back_quarter","left")
     for name in views:
         sprite(root,name,0)
     def prop(anim,obj,property,keys,hold=False):
@@ -220,6 +268,13 @@ def build_scene():
         for fr,val in keys:
             ET.SubElement(kp,"KeyFrameDouble",{"frame":str(fr),"value":str(val),
                           "interpolationType":"hold" if hold else "linear"})
+    def ease_prop(anim,obj,property,keys):
+        prop(anim,obj,property,keys)
+        ko=next(e for e in anim.findall("KeyedObject") if e.get("objectId")==obj)
+        kp=next(e for e in ko.findall("KeyedProperty") if e.get("property")==property)
+        for key in list(kp)[:-1]:
+            key.set("interpolationType","cubic")
+            ET.SubElement(key,"CubicEaseInterpolator",{"x1":"0.42","y1":"0","x2":"0.58","y2":"1"})
     def old_track(anim,name,property):
         for ko in anim.findall("KeyedObject"):
             if ko.get("objectId")==old_ids.get(name):
@@ -243,18 +298,38 @@ def build_scene():
         for ko in list(anim.findall("KeyedObject")):
             anim.remove(ko)
         if name in behaviors:
-            prop(anim,root_id,"y",y or [(0,940)])
+            if name=="drehen":
+                anim.set("duration","120")
+                y=[(0,940),(15,926),(105,926),(120,940)]
+            ease_prop(anim,root_id,"y",y or [(0,940)])
+            # Nur geringe Perspektivstauchung, kein Spiegeln/Nullskalieren.
+            if name=="drehen":
+                ease_prop(anim,root_id,"scaleX",[(0,1),(14,.93),(21,1),
+                    (31,.94),(39,1),(48,.93),(55,1),(67,.94),(75,1),
+                    (83,.93),(91,1),(101,.94),(109,1),(120,1)])
+            else:
+                prop(anim,root_id,"scaleX",[(0,1)])
             prop(anim,front.get("id"),"scaleY",breathing or [(0,1)])
             prop(anim,sprites["eye_l"],"opacity",eye_l,True)
             prop(anim,sprites["eye_r"],"opacity",eye_r,True)
             schedule=[(0,"front")]
             if name=="drehen":
-                schedule=[(0,"front"),(8,"quarter"),(17,"right"),(27,"back"),
-                          (38,"back_quarter"),(48,"left"),(59,"front"),(72,"front")]
-            elif name=="fliegen":
-                schedule=[(0,"front"),(10,"wings"),(33,"front"),(47,"wings"),
-                          (70,"front"),(84,"wings"),(108,"front"),(120,"wings"),
-                          (142,"front")]
+                schedule=[(0,"front"),(16,"quarter"),(34,"right"),(51,"back"),
+                          (70,"back_quarter"),(86,"left"),(104,"front"),(120,"front")]
+            # Beim Fliegen bleibt die Front durchgängig sichtbar, kein Bildwechsel.
+            for side,joint in joints.items():
+                sign=-1 if side=="wing_l" else 1
+                if name=="fliegen":
+                    angles=[(0,1.18),(12,1.18),(25,.10),(40,.95),(55,.05),
+                            (70,.92),(85,.08),(100,.95),(115,.12),(138,1.18),(150,1.18)]
+                    ease_prop(anim,joint,"rotation",[(fr,sign*v) for fr,v in angles])
+                    ease_prop(anim,joint,"scaleX",[(0,.62),(12,.62),(25,1),(40,.85),
+                        (55,1),(70,.85),(85,1),(100,.85),(115,1),(138,.62),(150,.62)])
+                    ease_prop(anim,joint,"opacity",[(0,0),(12,1),(138,1),(150,0)])
+                else:
+                    prop(anim,joint,"opacity",[(0,0)])
+                    prop(anim,joint,"rotation",[(0,sign*1.18)])
+                    prop(anim,joint,"scaleX",[(0,.62)])
             prop(anim,front.get("id"),"opacity",[(fr,int(v=="front")) for fr,v in schedule],True)
             for view in views:
                 prop(anim,sprites[view],"opacity",[(fr,int(v==view)) for fr,v in schedule],True)
@@ -268,11 +343,38 @@ def build_scene():
         if layer.get("name")=="Verhalten":
             for tr in layer.iter("StateTransition"):
                 tr.set("duration","0")
+    # Schnabel: zwei eindeutige Zustände statt Blend. Hysterese verhindert
+    # Flattern an der Schwelle, Transition ohne Überblendung.
+    mouth_layer=next(l for l in art.iter("StateMachineLayer") if l.get("name")=="Mund")
+    shut=mouth_layer.find("AnimationState")
+    blend=mouth_layer.find("BlendState1DViewModel")
+    open_id=blend.get("id")
+    bind_path=blend.find("BindablePropertyNumber/DataBindContext").get("sourcePathIds")
+    close_cond=copy.deepcopy(blend.find("BlendStateTransition/TransitionViewModelCondition"))
+    open_tr=shut.find("StateTransition")
+    open_tr.set("duration","0")
+    def level_cond(op,threshold):
+        condition=ET.Element("TransitionViewModelCondition",{"opValue":op})
+        cmp=ET.SubElement(condition,"TransitionPropertyViewModelComparator")
+        binding=ET.SubElement(cmp,"BindablePropertyNumber")
+        ET.SubElement(binding,"DataBindContext",{"sourcePathIds":bind_path,"propertyKey":"636"})
+        ET.SubElement(condition,"TransitionValueNumberComparator",{"value":str(threshold)})
+        return condition
+    open_tr.append(level_cond("greaterThan",35))
+    open_anim=next(a for a in art.findall("LinearAnimation") if a.get("name")=="sprechen_auf")
+    opened=ET.Element("AnimationState",{"x":"320","y":"0","id":open_id,
+        "animationId":open_anim.get("id")})
+    stop=ET.SubElement(opened,"StateTransition",{"stateToId":shut.get("id"),"duration":"0","enableEarlyExit":"true"})
+    stop.append(close_cond)
+    quiet=ET.SubElement(opened,"StateTransition",{"stateToId":shut.get("id"),"duration":"0","enableEarlyExit":"true"})
+    quiet.append(level_cond("lessThanOrEqual",25))
+    mouth_layer.remove(blend)
+    mouth_layer.append(opened)
     doc.write(OUT/"scene.rml",encoding="utf-8",xml_declaration=False)
     (OUT/"rive.yaml").write_text("name: lumi_eule_hd\n",encoding="utf-8")
 
 if __name__=="__main__":
-    prepare()
+    pivots=prepare()
     contact()
-    build_scene()
+    build_scene(pivots)
     print("HD-Kandidat erstellt:",OUT)
