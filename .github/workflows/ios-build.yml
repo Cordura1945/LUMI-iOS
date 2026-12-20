@@ -191,17 +191,25 @@ jobs:
           # 1) Rundflug: Baumhaus → Wolkenland → Baumhaus → Flüsterwald → Märchendorf → Geheimes Baumhaus → Baumhaus.
           #    Während der Aufnahme keine Screenshots (beides zugleich kann hängen); Bilder kommen aus dem Video.
           echo "Rundflug startet $(date +%T)"
-          bis 170 xcrun simctl io "$UDID" recordVideo --codec=h264 --force screenshots/rundflug.mp4 &
+          # Direkt starten (nicht über eine Shell-Funktion), damit SIGINT bei simctl ankommt und das Video abgeschlossen wird
+          xcrun simctl io "$UDID" recordVideo --codec=h264 --force screenshots/rundflug.mp4 &
           REC=$!
           sleep 3
           starte -LUMIDaytime 1 -LUMIWeather clear -LUMIRealtimeDemo greeting -LUMITour 5
           sleep 120
           kill -INT $REC 2>/dev/null || true
-          for i in $(seq 1 20); do kill -0 $REC 2>/dev/null || break; sleep 1; done
+          for i in $(seq 1 30); do kill -0 $REC 2>/dev/null || break; sleep 1; done
           kill -9 $REC 2>/dev/null || true
+          sleep 2
           bild 30_rundflug_ende
           laeuft Rundflug
           ls -la screenshots/rundflug.mp4 || true
+
+          # 1b) Einzelbilder eines Flugs durchs Baumhausfenster ins Wolkenland (falls das Video nicht lesbar ist)
+          starte -LUMIDaytime 1 -LUMIWeather clear -LUMIRealtimeDemo greeting -LUMITour 4
+          sleep 5
+          for i in 01 02 03 04 05 06 07 08 09 10 11 12 13 14; do bild 33_flug_$i; sleep 0.4; done
+          laeuft Flug
 
           # 2) Ruhig im Baumhaus ohne Gespräch: Gewohnheiten, Schmetterling
           echo "Baumhaus startet $(date +%T)"

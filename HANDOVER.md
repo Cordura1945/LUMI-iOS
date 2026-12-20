@@ -21,6 +21,14 @@ Einträge anderer nie löschen oder umschreiben; Erledigtes in der Aufgabenliste
 
 ## Einträge
 
+### 20.12.2026, 18:25 – Claude – Dauerlauf grün, Menü während Geschichten aus
+
+- CI-Dauerlauf (0.12.2): Rundflug durch alle Welten, 90 s Baumhaus, 60 s Geschichte – App lief jeweils weiter, keine Absturzberichte. Märchendorf-Kacheln flach unten, Lumi sichtbar.
+- Während einer Nest-Geschichte (und beim Einschlafen) blendet die Bühne Reden/Spielen/Lernen und die Weltspiele aus.
+- CI: Videoaufnahme wird direkt gestartet (SIGINT kommt an, Datei wird abgeschlossen); zusätzlich Einzelbilder eines Fensterflugs (`33_flug_*`).
+- Build 20.
+
+
 ### 20.12.2026, 16:45 – Claude – 0.12.2: Märchendorf-Auswahl flacher, CI robuster
 
 - Simulator-Screenshots der Welten geprüft: Lumi steht in allen vier Welten auf dem Boden, Knöpfe sichtbar. Im Märchendorf verdeckte die 3×3-Auswahl Lumis Körper; jetzt flach am unteren Rand (5 + 4 Kacheln, je mind. 60 pt).
