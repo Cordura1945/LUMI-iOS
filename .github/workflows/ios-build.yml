@@ -169,13 +169,18 @@ jobs:
 
       - name: Dauerlauf mit Rundflug durch alle Welten (Absturzsuche)
         if: ${{ !cancelled() && steps.tests.outcome == 'success' }}
+        timeout-minutes: 15
         run: |
           UDID=${{ steps.sim.outputs.udid }}
           mkdir -p screenshots
           rm -f ~/Library/Logs/DiagnosticReports/LUMI* 2>/dev/null || true
           RESULT=0
+          # Jeder Simulator-Befehl hat eine Höchstdauer, damit nichts hängen bleibt.
+          bis() { local s=$1; shift; perl -e 'alarm shift; exec @ARGV' "$s" "$@"; }
+          starte() { bis 30 xcrun simctl terminate "$UDID" de.lumi.app || true; sleep 1; bis 60 xcrun simctl launch "$UDID" de.lumi.app -LUMIInMemoryStore -LUMISeedDemoProfiles -LUMISkipIntro "$@" || echo "::warning::Start fehlgeschlagen"; }
+          bild() { bis 30 xcrun simctl io "$UDID" screenshot "screenshots/$1.png" || echo "::warning::Screenshot $1 fehlgeschlagen"; }
           laeuft() {
-            if xcrun simctl spawn "$UDID" launchctl list | grep -q "UIKitApplication:de.lumi.app"; then
+            if bis 30 xcrun simctl spawn "$UDID" launchctl list | grep -q "UIKitApplication:de.lumi.app"; then
               echo "Dauerlauf $1: App läuft noch"
             else
               echo "::error::Dauerlauf $1: App läuft nicht mehr (abgestürzt?)"
@@ -183,37 +188,33 @@ jobs:
             fi
           }
 
-          # 1) Rundflug: Baumhaus → Wolkenland → Baumhaus → Flüsterwald → Märchendorf → Geheimes Baumhaus → Baumhaus, mit Video
-          xcrun simctl terminate "$UDID" de.lumi.app || true
-          sleep 1
-          xcrun simctl io "$UDID" recordVideo --codec=h264 --force screenshots/rundflug.mp4 &
+          # 1) Rundflug: Baumhaus → Wolkenland → Baumhaus → Flüsterwald → Märchendorf → Geheimes Baumhaus → Baumhaus.
+          #    Während der Aufnahme keine Screenshots (beides zugleich kann hängen); Bilder kommen aus dem Video.
+          echo "Rundflug startet $(date +%T)"
+          bis 170 xcrun simctl io "$UDID" recordVideo --codec=h264 --force screenshots/rundflug.mp4 &
           REC=$!
-          sleep 2
-          xcrun simctl launch "$UDID" de.lumi.app -LUMIInMemoryStore -LUMISeedDemoProfiles -LUMISkipIntro -LUMIDaytime 1 -LUMIWeather clear -LUMIRealtimeDemo greeting -LUMITour 6
-          for i in 01 02 03 04 05 06 07 08 09 10 11 12; do
-            sleep 10
-            xcrun simctl io "$UDID" screenshot "screenshots/30_rundflug_$i.png" || true
-          done
-          kill -INT $REC || true
-          # Aufnahme abschließen lassen, aber nie hängen bleiben
-          ( sleep 20; kill -9 $REC 2>/dev/null ) &
-          wait $REC || true
+          sleep 3
+          starte -LUMIDaytime 1 -LUMIWeather clear -LUMIRealtimeDemo greeting -LUMITour 5
+          sleep 120
+          kill -INT $REC 2>/dev/null || true
+          for i in $(seq 1 20); do kill -0 $REC 2>/dev/null || break; sleep 1; done
+          kill -9 $REC 2>/dev/null || true
+          bild 30_rundflug_ende
           laeuft Rundflug
+          ls -la screenshots/rundflug.mp4 || true
 
-          # 2) Ruhig im Baumhaus ohne Gespräch: Gewohnheiten, Schmetterling, Berührungen frei
-          xcrun simctl terminate "$UDID" de.lumi.app || true
-          sleep 1
-          xcrun simctl launch "$UDID" de.lumi.app -LUMIInMemoryStore -LUMISeedDemoProfiles -LUMISkipIntro -LUMIDaytime 1 -LUMIWeather clear
+          # 2) Ruhig im Baumhaus ohne Gespräch: Gewohnheiten, Schmetterling
+          echo "Baumhaus startet $(date +%T)"
+          starte -LUMIDaytime 1 -LUMIWeather clear
           sleep 90
-          xcrun simctl io "$UDID" screenshot screenshots/31_baumhaus_nach_90s.png || true
+          bild 31_baumhaus_nach_90s
           laeuft Baumhaus
 
-          # 3) Gespräch (Demo) mit Regen bei Nacht
-          xcrun simctl terminate "$UDID" de.lumi.app || true
-          sleep 1
-          xcrun simctl launch "$UDID" de.lumi.app -LUMIInMemoryStore -LUMISeedDemoProfiles -LUMISkipIntro -LUMIDaytime 0 -LUMIWeather rain -LUMIRealtimeDemo story
+          # 3) Geschichte (Demo) bei Nacht mit Regen
+          echo "Geschichte startet $(date +%T)"
+          starte -LUMIDaytime 0 -LUMIWeather rain -LUMIRealtimeDemo story
           sleep 60
-          xcrun simctl io "$UDID" screenshot screenshots/32_geschichte_nach_60s.png || true
+          bild 32_geschichte_nach_60s
           laeuft Geschichte
 
           # Absturzberichte ins Log und in die Vorschau
@@ -226,6 +227,7 @@ jobs:
             echo "::endgroup::"
             cp "$f" "screenshots/absturz_$(basename "$f").txt"
           done
+          echo "Dauerlauf fertig $(date +%T)"
           exit $RESULT
 
       - name: Screenshots als Vorschau-Release ablegen (nur manueller Start)
