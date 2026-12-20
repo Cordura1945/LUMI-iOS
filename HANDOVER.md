@@ -21,6 +21,14 @@ Einträge anderer nie löschen oder umschreiben; Erledigtes in der Aufgabenliste
 
 ## Einträge
 
+### 20.12.2026, 11:25 – Claude – Ergebnis 0.9.0 (11): Build, Tests, .ipa
+
+- Repo von Hans kurz öffentlich geschaltet (Actions-Abrechnung gesperrt). iOS Build per Dispatch (Lauf 50611687364): Kompilieren grün, Unit-Tests grün, Screenshots im Release `ci-screens-lumi-animation-v2-claude-3d`. Erster Lauf scheiterte nur an einem Test-Tippfehler (Zeilenumbruch im JSON-Beispiel), behoben.
+- Simulator: 3D-Lumi läuft. Schlafmodus nachts mit „Lumi wecken“, Aufwachen mit Winken, Baumhaus tagsüber (Lampe aus) und nachts (Lampe an), Gute Nacht schläft wieder ein, Eltern-Hinweis liegt korrekt über der Szene.
+- .ipa: Release `ipa-0.9.0-11-run9` (31 MB), enthält `Lumi.html`. An Hans übergeben.
+- **Offen:** Merge nach `lumi-animation-v2` (aktualisiert dabei den echten ElevenLabs-Agenten) wartet auf Hans' Freigabe. Bis dahin kennt der Agent die neuen Werkzeuge noch nicht; die App versteht alte und neue.
+
+
 ### 20.12.2026 – Claude – Lumi V8 (3D) im Baumhaus, Branch `lumi-animation-v2-claude-3d`
 
 Auftrag von Hans: aktuelles Lumi-Modell durch Lumi V8 (3D-Projekt) ersetzen, alle Bewegungen nutzbar, mit der KI zusammen. Umfang laut Hans: „Lumi V8 + Baumhaus“ (Baumhaus Tag als Startbildschirm, Nacht als Schlafmodus). Spielwelten und Ideen aus dem Konzept (`tools/kulissen/Konzept.txt`) sind noch **nicht** gebaut.
