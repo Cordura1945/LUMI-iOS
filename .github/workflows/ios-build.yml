@@ -99,6 +99,15 @@ jobs:
         run: |
           UDID=${{ steps.sim.outputs.udid }}
           mkdir -p screenshots
+          # Der Simulator stürzt in CI manchmal selbst ab (Shutdown); dann neu starten und App neu installieren.
+          bereit() {
+            if ! xcrun simctl list devices | grep "$UDID" | grep -q Booted; then
+              echo "::warning::Simulator war aus, starte neu"
+              xcrun simctl boot "$UDID" || true
+              xcrun simctl bootstatus "$UDID" -b || true
+              xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/LUMI.app || true
+            fi
+          }
           # Ein Screenshot darf scheitern (der Simulator-Dienst bricht in CI manchmal kurz ab), der Rest läuft weiter.
           snap() {
             xcrun simctl io "$UDID" screenshot "$1" || { sleep 3; xcrun simctl io "$UDID" screenshot "$1"; } || echo "::warning::Screenshot $1 fehlgeschlagen"
@@ -106,11 +115,11 @@ jobs:
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/LUMI.app
-          xcrun simctl launch "$UDID" de.lumi.app
+          bereit; xcrun simctl launch "$UDID" de.lumi.app || echo "::warning::Start fehlgeschlagen"
           sleep 5;  snap screenshots/00_lumi_schlaeft.png
           xcrun simctl terminate "$UDID" de.lumi.app || true
           sleep 1
-          xcrun simctl launch "$UDID" de.lumi.app -LUMIInMemoryStore -LUMISeedDemoProfiles -LUMISkipSleepScreen -LUMIRealtimeDemo greeting
+          bereit; xcrun simctl launch "$UDID" de.lumi.app -LUMIInMemoryStore -LUMISeedDemoProfiles -LUMISkipSleepScreen -LUMIRealtimeDemo greeting || echo "::warning::Start fehlgeschlagen"
           sleep 4;  snap screenshots/01_intro_vollbild.png
           sleep 18; snap screenshots/02_gespraech_nach_intro.png
 
@@ -118,13 +127,13 @@ jobs:
           for STEP in glowing blooming revealing; do
             xcrun simctl terminate "$UDID" de.lumi.app || true
             sleep 1
-            xcrun simctl launch "$UDID" de.lumi.app -LUMIWakeStep "$STEP"
+            bereit; xcrun simctl launch "$UDID" de.lumi.app -LUMIWakeStep "$STEP" || echo "::warning::Start fehlgeschlagen"
             sleep 5; snap "screenshots/00_aufwachen_phase_$STEP.png"
           done
           # … und einmal der echte Ablauf (Lumi wird 1 s nach dem Start geweckt)
           xcrun simctl terminate "$UDID" de.lumi.app || true
           sleep 1
-          xcrun simctl launch "$UDID" de.lumi.app -LUMIInMemoryStore -LUMISeedDemoProfiles -LUMIAutoWake -LUMIRealtimeDemo greeting
+          bereit; xcrun simctl launch "$UDID" de.lumi.app -LUMIInMemoryStore -LUMISeedDemoProfiles -LUMIAutoWake -LUMIRealtimeDemo greeting || echo "::warning::Start fehlgeschlagen"
           sleep 2.2; snap screenshots/00_aufwachen_1.png
           sleep 1.3; snap screenshots/00_aufwachen_2.png
           sleep 1.0; snap screenshots/00_aufwachen_3.png
@@ -135,9 +144,10 @@ jobs:
           # Modul 2: Screens direkt mit Beispieldaten im flüchtigen Speicher starten (nur DEBUG)
           shot() {
             NAME="$1"; shift
+            bereit
             xcrun simctl terminate "$UDID" de.lumi.app || true
             sleep 1
-            xcrun simctl launch "$UDID" de.lumi.app -LUMIInMemoryStore "$@"
+            bereit; xcrun simctl launch "$UDID" de.lumi.app -LUMIInMemoryStore "$@" || echo "::warning::Start fehlgeschlagen"
             sleep 6
             snap "screenshots/$NAME.png"
           }
@@ -177,7 +187,15 @@ jobs:
           RESULT=0
           # Jeder Simulator-Befehl hat eine Höchstdauer, damit nichts hängen bleibt.
           bis() { local s=$1; shift; perl -e 'alarm shift; exec @ARGV' "$s" "$@"; }
-          starte() { bis 30 xcrun simctl terminate "$UDID" de.lumi.app || true; sleep 1; bis 60 xcrun simctl launch "$UDID" de.lumi.app -LUMIInMemoryStore -LUMISeedDemoProfiles -LUMISkipIntro "$@" || echo "::warning::Start fehlgeschlagen"; }
+          bereit() {
+            if ! xcrun simctl list devices | grep "$UDID" | grep -q Booted; then
+              echo "::warning::Simulator war aus, starte neu"
+              bis 120 xcrun simctl boot "$UDID" || true
+              bis 180 xcrun simctl bootstatus "$UDID" -b || true
+              bis 120 xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/LUMI.app || true
+            fi
+          }
+          starte() { bereit; bis 30 xcrun simctl terminate "$UDID" de.lumi.app || true; sleep 1; bis 60 xcrun simctl launch "$UDID" de.lumi.app -LUMIInMemoryStore -LUMISeedDemoProfiles -LUMISkipIntro "$@" || echo "::warning::Start fehlgeschlagen"; }
           bild() { bis 30 xcrun simctl io "$UDID" screenshot "screenshots/$1.png" || echo "::warning::Screenshot $1 fehlgeschlagen"; }
           laeuft() {
             if bis 30 xcrun simctl spawn "$UDID" launchctl list | grep -q "UIKitApplication:de.lumi.app"; then
