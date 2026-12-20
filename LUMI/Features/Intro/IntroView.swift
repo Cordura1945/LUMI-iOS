@@ -86,7 +86,7 @@ struct IntroView: View {
                         }
                     }
 
-                    if step == .awake, !isTraveling {
+                    if step == .awake, !isTraveling, showsWorldControls {
                         worldControls
                             .transition(.opacity)
                     }
@@ -268,6 +268,12 @@ struct IntroView: View {
             .padding(.leading, 16)
             .padding(.top, 8)
         }
+    }
+
+    /// Startmenü und Spiele nur, solange weder eine Geschichte läuft noch Lumi einschläft oder Eltern gebraucht werden.
+    private var showsWorldControls: Bool {
+        guard let mode = awakeModel?.mode else { return true }
+        return mode == .waiting || mode == .talking
     }
 
     /// Mit 3D-Figur beginnt das Gespräch erst auf „Reden“ oder beim Betreten einer Welt.
