@@ -22,7 +22,7 @@ final class Lumi3DFigure: LumiPuppetControlling {
 
     /// Funktionen von `window.Lumi`, die die App aufruft.
     enum Function: String {
-        case run, hear, feel, setEmotion, blend, look, setVoice, lamp, night, shadow, interactive, speed
+        case run, hear, feel, setEmotion, blend, look, lookOutside, setVoice, lamp, night, shadow, interactive, speed
     }
 
     private static let logger = Logger(subsystem: "de.lumi.app", category: "Lumi3DFigure")
@@ -33,6 +33,10 @@ final class Lumi3DFigure: LumiPuppetControlling {
     private(set) var isShown = false
     /// WebGL fehlt oder das Modell ließ sich nicht darstellen.
     private(set) var hasFailed = false
+    /// Helligkeit der Bauchlampe (0…1), für den Lichtschein auf Boden und Wänden
+    private(set) var lanternLevel: Double = 0
+    /// Ein Gespräch läuft: Dann bleiben Lumis eigene Gewohnheiten klein (kein Ausflug ans Fenster).
+    @ObservationIgnored var isInConversation = false
 
     /// Wird aufgerufen, wenn die 3D-Figur nicht dargestellt werden kann.
     @ObservationIgnored var onFailure: (@MainActor () -> Void)?
@@ -54,6 +58,11 @@ final class Lumi3DFigure: LumiPuppetControlling {
     @ObservationIgnored private(set) var isPerforming = false
     @ObservationIgnored private(set) var lighting: LumiLighting
     @ObservationIgnored private var allowsTouches = false
+    /// Zeitpunkt der letzten Bewegung, Stimme oder Berührung (für Lumis eigene Gewohnheiten)
+    @ObservationIgnored private var lastActivity = Date.now
+    @ObservationIgnored private var nextHabitDelay: TimeInterval = 16
+    @ObservationIgnored private var habitTask: Task<Void, Never>?
+    @ObservationIgnored private var yawnTask: Task<Void, Never>?
 
     init(bundle: Bundle = .main, startsAsleep: Bool = true) {
         let url = bundle.url(forResource: Self.resourceName, withExtension: Self.resourceExtension)
@@ -97,9 +106,11 @@ final class Lumi3DFigure: LumiPuppetControlling {
             // Aufwachen und das Kind mit einem Winken begrüßen
             isAsleep = false
             run([.wake, .wave])
+            startHabits()
         case .sleep:
             isAsleep = true
             isSpeaking = false
+            stopHabits()
             run([.sleep])
         case .cheer:
             run([.hop])
@@ -221,7 +232,105 @@ final class Lumi3DFigure: LumiPuppetControlling {
 
     func setLanternLevel(_ level: Double) {
         guard level.isFinite else { return }
-        call(.lamp, [min(max(level, 0), 1)])
+        lanternLevel = min(max(level, 0), 1)
+        call(.lamp, [lanternLevel])
+    }
+
+    /// Lumi folgt einem Punkt auf dem Bildschirm mit den Augen (z. B. dem Schmetterling).
+    func watch(_ point: CGPoint?, screen: CGSize) {
+        guard let point, !isAsleep, screen.width > 0 else { return }
+        let frame = Lumi3DStageLayout.frame(in: screen, groundY: TreeHouse.groundY(in: screen))
+        look(x: (point.x - frame.midX) / (frame.width / 2), y: (frame.midY - point.y) / (frame.height / 2))
+    }
+
+    // MARK: - Eigene Gewohnheiten
+
+    /// Was Lumi von selbst tut, wenn eine Weile nichts passiert.
+    enum Habit: CaseIterable {
+        case lookAround, preen, stretch, hop, yawn, window
+    }
+
+    /// Wählt eine Gewohnheit nach Tageszeit und Lage. Abends gähnt sie öfter, im Gespräch bleibt es klein.
+    static func habit(hour: Int, inConversation: Bool, roll: Double) -> Habit {
+        let evening = hour >= 18 || hour < 7
+        var options: [(Habit, Double)] = [(.lookAround, 4), (.preen, 2), (.stretch, 1.5), (.hop, 1)]
+        options.append((.yawn, evening ? 3 : 0.4))
+        if !inConversation {
+            options.append((.window, 1.5))
+        }
+        let total = options.reduce(0) { $0 + $1.1 }
+        var pick = min(max(roll, 0), 0.999_999) * total
+        for (habit, weight) in options {
+            if pick < weight { return habit }
+            pick -= weight
+        }
+        return .lookAround
+    }
+
+    private func startHabits() {
+        lastActivity = .now
+        guard habitTask == nil else { return }
+        habitTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self else { return }
+                self.habitTick()
+            }
+        }
+    }
+
+    private func stopHabits() {
+        habitTask?.cancel()
+        habitTask = nil
+        yawnTask?.cancel()
+        yawnTask = nil
+    }
+
+    private func habitTick(now: Date = .now) {
+        guard isReady, isShown, !isAsleep, !isSpeaking, !isPerforming else { return }
+        guard now.timeIntervalSince(lastActivity) >= nextHabitDelay else { return }
+        let hour = Calendar.current.component(.hour, from: now)
+        perform(Self.habit(hour: hour, inConversation: isInConversation, roll: Double.random(in: 0..<1)))
+        lastActivity = now
+        nextHabitDelay = isInConversation ? .random(in: 12...22) : .random(in: 9...18)
+    }
+
+    private func perform(_ habit: Habit) {
+        switch habit {
+        case .lookAround:
+            look(x: .random(in: -0.85...0.85), y: .random(in: -0.15...0.6))
+        case .preen:
+            // Kopf zum Flügel drehen und kurz die Federn schütteln
+            look(x: Bool.random() ? 0.75 : -0.75, y: -0.55)
+            run([.flap])
+        case .stretch:
+            run([.flap])
+        case .hop:
+            run([.hop])
+        case .yawn:
+            yawn()
+        case .window:
+            call(.lookOutside, [])
+        }
+    }
+
+    /// Gähnen: Kopf hoch, Schnabel weit auf und langsam wieder zu, dann blinzeln.
+    private func yawn() {
+        yawnTask?.cancel()
+        look(x: 0, y: 1)
+        _ = blend([.traurig: 0.2])
+        yawnTask = Task { [weak self] in
+            for step in 0...18 {
+                let open = sin(Double(step) / 18 * .pi)
+                self?.call(.setVoice, [open])
+                try? await Task.sleep(for: .milliseconds(90))
+                if Task.isCancelled { return }
+            }
+            guard let self else { return }
+            _ = self.express(.ruhig, strength: 1)
+            self.runAmbient(.blink)
+            self.look(x: 0, y: 0.35)
+        }
     }
 
     // MARK: - Ereignisse aus Lumi.html
@@ -236,6 +345,7 @@ final class Lumi3DFigure: LumiPuppetControlling {
             isPerforming = !Self.ambientActions.contains(active)
         case "touch":
             guard let raw = event["zone"] as? String, let zone = LumiTouchZone(rawValue: raw) else { return }
+            lastActivity = .now
             if zone != .air {
                 touchFeedback.impactOccurred(intensity: zone == .belly ? 1 : 0.6)
             }
@@ -315,8 +425,9 @@ final class Lumi3DFigure: LumiPuppetControlling {
     }
 
     private func applyLighting() {
+        lanternLevel = lighting.lantern ? 1 : 0
         call(.night, [lighting.night])
-        call(.lamp, [lighting.lantern ? 1 : 0])
+        call(.lamp, [lanternLevel])
     }
 
     /// Bewegungen, die eine laufende Bewegung nie unterbrechen.
@@ -335,6 +446,9 @@ final class Lumi3DFigure: LumiPuppetControlling {
 
     private func call(_ function: Function, _ arguments: [Any], then completion: (@MainActor (Any?) -> Void)? = nil) {
         guard isAvailable, !hasFailed else { return }
+        if function != .setVoice || (arguments.first as? Double ?? 0) > 0.05 {
+            lastActivity = .now
+        }
         guard isReady, let webView = webViewStorage else {
             if function != .setVoice {
                 pending.append((function, arguments))
