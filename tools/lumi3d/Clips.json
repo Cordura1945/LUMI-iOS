@@ -1,0 +1,135 @@
+{
+  "fps": 30,
+  "ranges": [
+    {
+      "name": "Ruhe",
+      "start": 0,
+      "end": 126
+    },
+    {
+      "name": "Blinzeln",
+      "start": 127,
+      "end": 158
+    },
+    {
+      "name": "Zuhören",
+      "start": 159,
+      "end": 261
+    },
+    {
+      "name": "Sprechen",
+      "start": 262,
+      "end": 372
+    },
+    {
+      "name": "Nicken",
+      "start": 373,
+      "end": 434
+    },
+    {
+      "name": "Kopfschütteln",
+      "start": 435,
+      "end": 502
+    },
+    {
+      "name": "Winken",
+      "start": 503,
+      "end": 594
+    },
+    {
+      "name": "Kuscheln",
+      "start": 595,
+      "end": 686
+    },
+    {
+      "name": "Traurig",
+      "start": 687,
+      "end": 843
+    },
+    {
+      "name": "Trösten",
+      "start": 844,
+      "end": 1022
+    },
+    {
+      "name": "Fröhlich",
+      "start": 1023,
+      "end": 1133
+    },
+    {
+      "name": "Staunen",
+      "start": 1134,
+      "end": 1260
+    },
+    {
+      "name": "Wütend",
+      "start": 1261,
+      "end": 1387
+    },
+    {
+      "name": "Ängstlich",
+      "start": 1388,
+      "end": 1514
+    },
+    {
+      "name": "Liebevoll",
+      "start": 1515,
+      "end": 1656
+    },
+    {
+      "name": "Hüpfen",
+      "start": 1657,
+      "end": 1698
+    },
+    {
+      "name": "Hüpfen links",
+      "start": 1699,
+      "end": 1736
+    },
+    {
+      "name": "Hüpfen rechts",
+      "start": 1737,
+      "end": 1774
+    },
+    {
+      "name": "Drehung mit vier Hüpfern",
+      "start": 1775,
+      "end": 1866
+    },
+    {
+      "name": "Flattern",
+      "start": 1867,
+      "end": 1950
+    },
+    {
+      "name": "Abheben",
+      "start": 1951,
+      "end": 2015
+    },
+    {
+      "name": "Schweben",
+      "start": 2016,
+      "end": 2130
+    },
+    {
+      "name": "Landen",
+      "start": 2131,
+      "end": 2204
+    },
+    {
+      "name": "Drehen und fliegen",
+      "start": 2205,
+      "end": 2570
+    },
+    {
+      "name": "Einschlafen",
+      "start": 2571,
+      "end": 2635
+    },
+    {
+      "name": "Aufwachen",
+      "start": 2636,
+      "end": 2683
+    }
+  ]
+}

@@ -11,7 +11,7 @@ Einträge anderer nie löschen oder umschreiben; Erledigtes in der Aufgabenliste
 | 1 | Grafikqualität: Teile sind aus einem gemalten Bild geschnitten. Hans' Befund am iPhone (0.7.0): „Lumi ist schlecht gemacht“. Konkret: Lach-Augen wirken wie aufgeklebte Scheiben, Mützenkante ausgefranst, eingesetzte Augen wirken fremd. Lösung offen: Teile neu in Ebenen malen oder einzelne Teile ersetzen. | ChatGPT | offen |
 | 2 | Augen: Blinzeln, Blickrichtung, Lach-/Halblider überarbeiten (Ebene „Stimmung“ + `wach`). | ChatGPT | offen |
 | 3 | Drehen wirkt künstlich (nur `scaleX` der Wurzel, flacher Moment). Bessere Drehung, z. B. mit Rückenansicht oder Hüpfdrehung. | ChatGPT | offen |
-| 4 | Schnabel folgt einer künstlichen Silbenkurve (`SpeechEnvelope` in `LumiRivePuppet.swift`), nicht dem echten Ton. Prüfen, ob das ElevenLabs-SDK den Ausgabepegel liefert, sonst Pegel aus der Audioausgabe messen und als `speechLevel` (0–100) setzen. | Claude | offen |
+| 4 | (3D ab 0.9.0: erledigt, echter Pegel – Claude) Schnabel folgt einer künstlichen Silbenkurve (`SpeechEnvelope` in `LumiRivePuppet.swift`), nicht dem echten Ton. Prüfen, ob das ElevenLabs-SDK den Ausgabepegel liefert, sonst Pegel aus der Audioausgabe messen und als `speechLevel` (0–100) setzen. | Claude | offen |
 | 5 | Schnabel-/Mundform für echte Lautstärke abstimmen (Blend-State „Mund“, evtl. mehr Mundformen). Abhängig von #4. | ChatGPT | offen |
 | 6 | Entscheidung: `build_rml.py` als Quelle behalten oder `scene.rml` ab v2 direkt pflegen (Rive empfiehlt Letzteres). | ChatGPT | offen |
 | 7 | Nach jeder Animationsänderung: Export `.riv`, iOS-Build, Screenshots, .ipa für Hans. | Claude | laufend |
@@ -20,6 +20,20 @@ Einträge anderer nie löschen oder umschreiben; Erledigtes in der Aufgabenliste
 | 8 | **Neue HD-Vorlagen von Hans** in `tools/rive/originale/hd_2026-12-15/` (16 Bilder: Vorne, Profile, Hinten, Dreiviertel, Flügel offen, Augen zu, Schnabel offen, Details). Hans hat am 15.12. entschieden: Lumi v2 wird in 2D/Rive aus diesen Bildern gebaut, kein 3D. Daraus neue Teile freistellen (Hintergrund beige, Posen nicht pixelgleich, also ausrichten), echte Augen-zu- und Schnabel-offen-Grafiken statt Überblendung (löst V1/V2), Drehung über die Ansichten (löst #3). | ChatGPT | offen |
 
 ## Einträge
+
+### 20.12.2026 – Claude – Lumi V8 (3D) im Baumhaus, Branch `lumi-animation-v2-claude-3d`
+
+Auftrag von Hans: aktuelles Lumi-Modell durch Lumi V8 (3D-Projekt) ersetzen, alle Bewegungen nutzbar, mit der KI zusammen. Umfang laut Hans: „Lumi V8 + Baumhaus“ (Baumhaus Tag als Startbildschirm, Nacht als Schlafmodus). Spielwelten und Ideen aus dem Konzept (`tools/kulissen/Konzept.txt`) sind noch **nicht** gebaut.
+
+- **Figur:** `LUMI/Resources/Lumi3D/Lumi.html` (V8, offline, durchsichtig) in einer WKWebView (`Lumi3DFigure`). Aufrufe nur als Daten über `callAsyncJavaScript(arguments:)`. Rückfall: Kann WebGL nicht starten (kein `ready` nach 12 s, `error`), übernimmt die Rive-Figur, sonst das Video. Rive-Dateien bleiben unverändert im Projekt.
+- **Baumhaus:** Kulissen `BaumhausNacht`/`BaumhausTag` (Assets, aus `tools/kulissen/originale/`). Lumi steht mit den Füßen auf 64 % der Bildhöhe (Teppich), Größe 80 % der Breite (`Lumi3DStageLayout`, Formel aus `lumi.js`). Schlafmodus: Nacht, Bauchlampe aus, Hinweis „Lumi wecken“. Aufwachen: Lampe an, Lumi winkt; tagsüber (7–19 Uhr) wird das Baumhaus hell und die Lampe geht aus, nachts bleibt sie an. Ohne Vorstellungsvideo (Lumi begrüßt im Gespräch). Wach sind Lumis eigene Gesten an (drehen, Kopf streicheln, Lampe antippen).
+- **KI:** `lumi_bewegung` kennt jetzt 25 Bewegungen plus `folge` mit freiem Befehl (`Lumi.hear`), neues Werkzeug `lumi_gefuehl` (froh, traurig, staunen, wuetend, aengstlich, lieb, ruhig; Stärke). `lumi_gesicht` versteht die App weiter, der Agent bekommt es nicht mehr. Prompt angepasst (u. a. „Mach’s mir nach“).
+- **Schnabel (Aufgabe #4):** echter Pegel aus dem ElevenLabs-SDK (`addAgentAudioObserver`, `LumiVoiceLevelMonitor`), 30-mal pro Sekunde an `Lumi.setVoice`.
+- Quellen von V8 in `tools/lumi3d/` (ohne `Lumi.blend` und `.glb`, die liegen bei Hans im ZIP). Version 0.9.0 (11). CI: zwei neue Screenshots (`14_baumhaus_tag`, `15_baumhaus_nacht_wach`, Startoption `-LUMIDaytime`).
+- Lokal geprüft: alle 32 Schritte und alle Aufrufe der App nimmt `Lumi.html` an (Headless-Chromium), Probe-Render im Baumhaus. Agent-Werkzeuge und App-Enums stimmen überein.
+
+**Offen:** iOS-Build/Tests und .ipa (folgt im nächsten Eintrag). Agent-Update läuft automatisch, sobald der Stand auf `lumi-animation-v2` landet. Danach: Spielen/Lernen und die vier Spielwelten (Entscheidung von Hans offen).
+
 
 ### 15.12.2026, 22:15 – Claude – Lumi bewegt sich auf Zuruf, .ipa 0.8.1 (10)
 

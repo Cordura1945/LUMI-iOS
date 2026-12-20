@@ -176,6 +176,10 @@ final class ConversationModel {
         newSession.toolHandler = { [weak self] call in
             self?.perform(call) ?? "ok"
         }
+        // Lumis Schnabel folgt ihrer echten Stimme
+        newSession.onVoiceLevel = { [weak self] level in
+            self?.video.puppetDirector.voice(level)
+        }
         session = newSession
 
         do {
@@ -268,8 +272,20 @@ final class ConversationModel {
 
         case .move(let move):
             if !video.puppetDirector.perform(move) {
-                // Ohne Rive-Figur zeigt das Video wenigstens Freude.
+                // Ohne Figur zeigt das Video wenigstens Freude.
                 video.react(with: .happy, thenLoop: currentLoop)
+            }
+            return "ok"
+
+        case .command(let command):
+            if !video.puppetDirector.perform(command: command) {
+                video.react(with: .happy, thenLoop: currentLoop)
+            }
+            return "ok"
+
+        case .feel(let emotion, let strength):
+            if !video.puppetDirector.feel(emotion, strength: strength) {
+                apply(Self.videoMood(for: emotion.puppetMood))
             }
             return "ok"
 

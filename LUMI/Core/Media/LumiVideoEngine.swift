@@ -31,9 +31,14 @@ final class LumiVideoEngine {
         }
     }
 
-    /// Lumis Rive-Figur, falls `lumi_eule.riv` im Bundle liegt. Dann zeigt die Bühne sie statt des Videos;
-    /// die Videos laufen nur noch unsichtbar weiter (Takt und Ton von Lumis Vorstellung).
-    @ObservationIgnored private(set) var puppet: LumiRivePuppet?
+    /// Lumis Figur: die 3D-Lumi (`Lumi.html`) oder, als Rückfall, die Rive-Figur (`lumi_eule.riv`).
+    /// Ist eine Figur da, zeigt die Bühne sie statt des Videos; die Videos laufen nur noch unsichtbar
+    /// und stumm weiter (Takt des Aufwachens).
+    @ObservationIgnored private(set) var puppet: (any LumiPuppetControlling)?
+    /// Die 3D-Figur, falls sie gerade Lumi zeigt.
+    var figure3D: Lumi3DFigure? { puppet as? Lumi3DFigure }
+    /// Die Rive-Figur, falls sie gerade Lumi zeigt.
+    var rivePuppet: LumiRivePuppet? { puppet as? LumiRivePuppet }
     /// Übersetzt die Clip-Befehle in Signale für die Figur.
     @ObservationIgnored let puppetDirector = LumiPuppetDirector()
 
@@ -81,6 +86,29 @@ final class LumiVideoEngine {
         puppetDirector.puppet = puppet
     }
 
+    /// Verbindet die 3D-Figur. Kann sie auf dem Gerät nicht dargestellt werden, übernimmt die Rive-Figur
+    /// (oder das Video, wenn auch die fehlt).
+    func attach(figure: Lumi3DFigure, fallback: @escaping @MainActor () -> LumiRivePuppet = { LumiRivePuppet() }) {
+        guard figure.isAvailable else {
+            attach(puppet: fallback())
+            return
+        }
+        puppet = figure
+        puppetDirector.puppet = figure
+        figure.onFailure = { [weak self, weak figure] in
+            guard let self, let figure, self.puppet === figure else { return }
+            self.puppet = nil
+            self.puppetDirector.puppet = nil
+            self.attach(puppet: fallback())
+        }
+    }
+
+    /// Mit 3D-Figur entfällt das stumme Vorstellungsvideo: Lumi winkt beim Aufwachen und begrüßt
+    /// das Kind danach selbst im Gespräch.
+    private var skipsIntroVideo: Bool {
+        figure3D != nil
+    }
+
     /// Mit Rive-Figur bleibt der Video-Ton stumm: Lumi spricht nur mit ihrer ElevenLabs-Stimme.
     private func updatePuppetForIntro(from oldPhase: Phase, to newPhase: Phase) {
         if newPhase == .oneShot(.introLanding) {
@@ -99,7 +127,7 @@ final class LumiVideoEngine {
     /// Start-Ritual: Lumi öffnet die Augen (`wake_up`). Beim ersten Aufwachen nach App-Start
     /// folgt direkt ihre Vorstellung, später (z. B. nach einer Geschichte) nur die ruhige Schleife.
     func wakeUp() {
-        if phase == .idle {
+        if phase == .idle, !skipsIntroVideo {
             playSequence([.wakeUp, .introLanding], thenLoop: .idleLoop)
         } else {
             play(.wakeUp, thenLoop: .idleLoop)

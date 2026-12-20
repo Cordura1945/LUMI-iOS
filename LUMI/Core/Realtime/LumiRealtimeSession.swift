@@ -34,6 +34,8 @@ protocol LumiRealtimeSession: AnyObject {
     var onUpdate: ((RealtimeUpdate) -> Void)? { get set }
     /// Führt ein geprüftes Bildschirm-Signal aus und liefert die Rückmeldung an das Modell.
     var toolHandler: ((LumiToolCall) -> String)? { get set }
+    /// Lautstärke von Lumis Stimme (0…1), etwa 30-mal pro Sekunde, solange die Verbindung steht. Main-Thread.
+    var onVoiceLevel: ((Double) -> Void)? { get set }
 
     func start() async throws
     /// Text im Namen des Kindes (z. B. für Tests und die Offline-Demo; das Kind selbst spricht nur).

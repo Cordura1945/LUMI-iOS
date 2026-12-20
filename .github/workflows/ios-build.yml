@@ -135,6 +135,10 @@ jobs:
             sleep 6
             xcrun simctl io "$UDID" screenshot "screenshots/$NAME.png"
           }
+          # Lumi V8 (3D) im Baumhaus, wach bei Tag und bei Nacht
+          shot 14_baumhaus_tag -LUMISeedDemoProfiles -LUMISkipIntro -LUMIDaytime 1 -LUMIRealtimeDemo greeting
+          shot 15_baumhaus_nacht_wach -LUMISeedDemoProfiles -LUMISkipIntro -LUMIDaytime 0 -LUMIRealtimeDemo greeting
+
           shot 05_eltern_rechenaufgabe -LUMIStartScreen gate
           shot 06_elternbereich -LUMISeedDemoProfiles -LUMIStartScreen parents
           shot 07_kind_hinzufuegen -LUMIStartScreen editor

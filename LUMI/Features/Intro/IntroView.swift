@@ -18,6 +18,8 @@ struct IntroView: View {
     @State private var wakeTask: Task<Void, Never>?
     @State private var didRunDebugWake = false
     @State private var awakeModel: AwakeLumiModel?
+    /// Tageszeit beim Aufwachen: Tagsüber wird das Baumhaus hell und die Bauchlampe geht aus.
+    @State private var wokeInDaylight = TreeHouse.isDaytimeNow
 
     /// Lumi ist wach und hat sich fertig vorgestellt: Jetzt darf das Gespräch beginnen.
     private var isReadyToTalk: Bool {
@@ -29,28 +31,48 @@ struct IntroView: View {
             let layout = StageLayout(size: geometry.size, isFullscreen: step >= .blooming)
 
             ZStack(alignment: .top) {
-                NightSkyBackground(starVisibility: step.starVisibility)
-                    .ignoresSafeArea()
+                if let figure = activeFigure3D {
+                    // Lumi V8 (3D) im Baumhaus: nachts Schlafmodus, nach dem Aufwachen je nach Tageszeit
+                    TreeHouseBackdrop(night: TreeHouse.nightAmount(for: step, daytime: wokeInDaylight))
 
-                LumiDaylightBackdrop()
-                    .ignoresSafeArea()
-                    .opacity(step.dawn)
+                    Lumi3DStage(figure: figure)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(stageAccessibilityLabel)
+                        .accessibilityHint(step == .sleeping ? "Doppelt tippen, um Lumi zu wecken." : "")
+                        .accessibilityAddTraits(step == .sleeping ? .isButton : .isImage)
+                        .accessibilityAction {
+                            handleTap()
+                        }
 
-                LumiWakeStage(step: step, player: engine.player, lantern: lanternState, puppet: engine.puppet)
-                    .frame(width: layout.stageSide, height: layout.stageSide)
-                    .position(x: geometry.size.width / 2, y: layout.stageCenterY)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(stageAccessibilityLabel)
-                    .accessibilityHint(step == .sleeping ? "Doppelt tippen, um Lumi zu wecken." : "")
-                    .accessibilityAddTraits(step == .sleeping ? .isButton : .isImage)
-                    .accessibilityAction {
+                    TreeHouseSleepCaption {
                         handleTap()
                     }
-
-                SleepCaption()
-                    .padding(.top, layout.captionTop)
-                    .padding(.horizontal, LumiMetrics.screenPadding)
                     .opacity(step.sleepTextOpacity)
+                    .allowsHitTesting(step == .sleeping)
+                } else {
+                    NightSkyBackground(starVisibility: step.starVisibility)
+                        .ignoresSafeArea()
+
+                    LumiDaylightBackdrop()
+                        .ignoresSafeArea()
+                        .opacity(step.dawn)
+
+                    LumiWakeStage(step: step, player: engine.player, lantern: lanternState, puppet: engine.rivePuppet)
+                        .frame(width: layout.stageSide, height: layout.stageSide)
+                        .position(x: geometry.size.width / 2, y: layout.stageCenterY)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(stageAccessibilityLabel)
+                        .accessibilityHint(step == .sleeping ? "Doppelt tippen, um Lumi zu wecken." : "")
+                        .accessibilityAddTraits(step == .sleeping ? .isButton : .isImage)
+                        .accessibilityAction {
+                            handleTap()
+                        }
+
+                    SleepCaption()
+                        .padding(.top, layout.captionTop)
+                        .padding(.horizontal, LumiMetrics.screenPadding)
+                        .opacity(step.sleepTextOpacity)
+                }
 
                 if let awakeModel {
                     AwakeLumiOverlays(model: awakeModel) {
@@ -69,7 +91,15 @@ struct IntroView: View {
             handleTap()
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.4), value: awakeModel?.mode)
+        .onChange(of: treeHouseLighting) { _, lighting in
+            engine.puppetDirector.light(lighting)
+        }
+        .onChange(of: step) { _, newStep in
+            activeFigure3D?.setAllowsTouches(newStep == .awake)
+        }
         .onAppear {
+            engine.puppetDirector.light(treeHouseLighting)
+            activeFigure3D?.setAllowsTouches(step == .awake)
             if coordinator.isLumiAwake {
                 // Direktstart ohne Schlaf-Screen (nur DEBUG/CI)
                 if step != .awake {
@@ -111,6 +141,18 @@ struct IntroView: View {
             wakeTask = nil
             stopAwakeModel()
         }
+    }
+
+    // MARK: - 3D-Lumi im Baumhaus
+
+    /// Die 3D-Figur, solange sie dargestellt werden kann (sonst zeigt die Bühne Rive oder Video).
+    private var activeFigure3D: Lumi3DFigure? {
+        guard let figure = engine.figure3D, !figure.hasFailed else { return nil }
+        return figure
+    }
+
+    private var treeHouseLighting: LumiLighting {
+        TreeHouse.lighting(for: step, daytime: wokeInDaylight)
     }
 
     // MARK: - Lumis Laterne & VoiceOver
@@ -186,6 +228,7 @@ struct IntroView: View {
     /// wenn das Licht sich gelegt hat (siehe `WakeTimeline.eyesClosedHoldInClip`).
     private func wake() {
         guard step == .sleeping else { return }
+        wokeInDaylight = TreeHouse.isDaytimeNow
         coordinator.isLumiAwake = true
         engine.wakeUp()
 

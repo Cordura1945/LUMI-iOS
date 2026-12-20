@@ -18,9 +18,9 @@ struct LUMIApp: App {
         startCoordinator.isLumiAwake = DebugLaunchOptions.skipsSleepScreen
         _coordinator = State(initialValue: startCoordinator)
 
-        // Lumi als Rive-Figur, sobald `lumi_eule.riv` im Bundle liegt (sonst bleibt das Video).
+        // Lumi als 3D-Figur (`Lumi.html`, Lumi V8). Rückfall: Rive-Figur, sonst Video.
         let engine = LumiVideoEngine()
-        engine.attach(puppet: LumiRivePuppet())
+        engine.attach(figure: Lumi3DFigure(startsAsleep: !DebugLaunchOptions.skipsSleepScreen))
         _videoEngine = State(initialValue: engine)
     }
 

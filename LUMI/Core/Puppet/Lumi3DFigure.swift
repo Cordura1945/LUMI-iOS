@@ -1,0 +1,408 @@
+import Observation
+import OSLog
+import SwiftUI
+import WebKit
+
+/// Lumi als 3D-Figur (Lumi V8): `Lumi.html` im App-Bundle enthält Modell, Bewegungssteuerung und Three.js.
+/// Sie läuft in einer durchsichtigen `WKWebView`, offline, ohne Netzwerk und ohne Mikrofon.
+///
+/// Gesteuert wird über `window.Lumi` (siehe `tools/lumi3d/Einbindung.md`). Alle Werte gehen als Daten über
+/// `callAsyncJavaScript(arguments:)` hinein, nie als zusammengesetzter Quelltext.
+/// Ereignisse (`ready`, `action`, `idle`, `error`, `lost`) kommen über den Nachrichtenkanal `lumi` zurück.
+@MainActor
+@Observable
+final class Lumi3DFigure: LumiPuppetControlling {
+    static let resourceName = "Lumi"
+    static let resourceExtension = "html"
+    /// Ohne `ready` nach so vielen Sekunden gilt die 3D-Figur als nicht darstellbar (Rückfall auf Rive/Video).
+    static let readyTimeoutSeconds: TimeInterval = 12
+    /// Beim Start schläft Lumi schneller ein und wird erst danach eingeblendet.
+    static let fallAsleepSpeed = 1.6
+    static let fallAsleepRevealSeconds: TimeInterval = 1.5
+
+    /// Funktionen von `window.Lumi`, die die App aufruft.
+    enum Function: String {
+        case run, hear, feel, setEmotion, setVoice, lamp, night, shadow, interactive, speed
+    }
+
+    private static let logger = Logger(subsystem: "de.lumi.app", category: "Lumi3DFigure")
+
+    /// `Lumi.html` liegt im Bundle.
+    let isAvailable: Bool
+    /// Erst sichtbar, wenn Lumi bereit ist (und beim Start fertig eingeschlafen).
+    private(set) var isShown = false
+    /// WebGL fehlt oder das Modell ließ sich nicht darstellen.
+    private(set) var hasFailed = false
+
+    /// Wird aufgerufen, wenn die 3D-Figur nicht dargestellt werden kann.
+    @ObservationIgnored var onFailure: (@MainActor () -> Void)?
+
+    private let fileURL: URL?
+    @ObservationIgnored private var webViewStorage: WKWebView?
+    @ObservationIgnored private var bridge: Lumi3DBridge?
+    @ObservationIgnored private var isReady = false
+    @ObservationIgnored private var pending: [(Function, [Any])] = []
+    @ObservationIgnored private var readyTimeout: Task<Void, Never>?
+    @ObservationIgnored private var revealTask: Task<Void, Never>?
+    @ObservationIgnored private var startsAsleep: Bool
+    @ObservationIgnored private(set) var isAsleep: Bool
+    @ObservationIgnored private(set) var isSpeaking = false
+    @ObservationIgnored private(set) var lighting: LumiLighting
+    @ObservationIgnored private var allowsTouches = false
+
+    init(bundle: Bundle = .main, startsAsleep: Bool = true) {
+        let url = bundle.url(forResource: Self.resourceName, withExtension: Self.resourceExtension)
+        fileURL = url
+        isAvailable = url != nil
+        self.startsAsleep = startsAsleep
+        isAsleep = startsAsleep
+        lighting = startsAsleep ? .asleep : .awakeAtNight
+        if !isAvailable {
+            Self.logger.info("Lumi.html fehlt im Bundle – Lumi bleibt bei Rive oder Video.")
+        }
+    }
+
+    /// Die Ansicht der Figur. Wird beim ersten Zugriff angelegt und lädt `Lumi.html`.
+    var webView: WKWebView {
+        if let webViewStorage { return webViewStorage }
+        let view = makeWebView()
+        webViewStorage = view
+        return view
+    }
+
+    /// Eigene Gesten der Figur (drehen, Kopf streicheln, Lampe antippen). Im Schlaf aus, damit der Tipp die App weckt.
+    func setAllowsTouches(_ allowed: Bool) {
+        guard allowed != allowsTouches else { return }
+        allowsTouches = allowed
+        webViewStorage?.isUserInteractionEnabled = allowed
+        call(.interactive, [allowed])
+    }
+
+    // MARK: - LumiPuppetControlling
+
+    func fire(_ trigger: LumiPuppetTrigger) {
+        switch trigger {
+        case .wake:
+            // Aufwachen und das Kind mit einem Winken begrüßen
+            isAsleep = false
+            run([.wake, .wave])
+        case .sleep:
+            isAsleep = true
+            isSpeaking = false
+            run([.sleep])
+        case .cheer:
+            run([.hop])
+        case .fly:
+            run([.fly, .up, .center, .land])
+        case .spin:
+            run([.spin])
+        }
+    }
+
+    func setListening(_ isListening: Bool) {
+        guard isListening, !isAsleep, !isSpeaking else { return }
+        run([.listen])
+    }
+
+    func setSpeaking(_ isSpeaking: Bool) {
+        guard isSpeaking != self.isSpeaking else { return }
+        self.isSpeaking = isSpeaking
+        if isSpeaking, !isAsleep {
+            // Plaudern bewegt Kopf und Körper; den Schnabel steuert der echte Stimmpegel.
+            run([.speak])
+        } else if !isSpeaking {
+            call(.setVoice, [0])
+        }
+    }
+
+    func setMood(_ mood: LumiPuppetMood) {
+        guard !isAsleep else { return }
+        switch mood {
+        case .ruhig, .wach:
+            call(.setEmotion, ["neutral", 1])
+        case .froh:
+            call(.feel, ["joy", 0.6])
+        case .lachen:
+            call(.feel, ["joy", 1])
+        case .traurig:
+            call(.feel, ["sad", 0.7])
+        case .neugierig:
+            call(.feel, ["wonder", 0.5])
+        case .ueberrascht:
+            call(.feel, ["wonder", 1])
+        case .nachdenklich:
+            run([.listen])
+        case .schuechtern:
+            call(.feel, ["love", 0.5])
+        case .muede:
+            run([.blink])
+        }
+    }
+
+    func play(_ steps: [LumiStep]) -> Bool {
+        guard isAvailable, !hasFailed, !steps.isEmpty else { return false }
+        if let last = steps.last(where: { $0 == .sleep || $0 == .wake }) {
+            isAsleep = last == .sleep
+        }
+        run(steps)
+        return true
+    }
+
+    func follow(command: String) -> Bool {
+        guard isAvailable, !hasFailed else { return false }
+        if isAsleep {
+            isAsleep = false
+            run([.wake])
+        }
+        call(.hear, [command])
+        return true
+    }
+
+    func express(_ emotion: LumiEmotion, strength: Double) -> Bool {
+        guard isAvailable, !hasFailed else { return false }
+        let level = min(max(strength, 0), 1)
+        if emotion == .ruhig {
+            call(.setEmotion, ["neutral", 1])
+        } else {
+            call(.feel, [emotion.scriptName, level])
+            call(.setEmotion, [emotion.scriptName, level])
+        }
+        return true
+    }
+
+    func setVoiceLevel(_ level: Double) {
+        // Pegel nur live weitergeben, nie aufstauen
+        guard isReady, !hasFailed, !isAsleep, level.isFinite else { return }
+        call(.setVoice, [min(max(level, 0), 1)])
+    }
+
+    func setLighting(_ lighting: LumiLighting) {
+        guard lighting != self.lighting else { return }
+        self.lighting = lighting
+        applyLighting()
+    }
+
+    // MARK: - Ereignisse aus Lumi.html
+
+    fileprivate func receive(_ body: Any) {
+        guard let event = body as? [String: Any], let type = event["type"] as? String else { return }
+        switch type {
+        case "ready":
+            becomeReady()
+        case "idle":
+            // Spricht Lumi noch, plaudert sie weiter.
+            if isSpeaking, !isAsleep {
+                run([.speak])
+            }
+        case "error":
+            fail("Lumi.html meldet einen Fehler: \(event["message"] as? String ?? "ohne Angabe")")
+        case "lost":
+            // WebGL-Kontext verloren (z. B. Speicherdruck). Lumi.html meldet sich nach der Wiederherstellung mit `ready`.
+            isReady = false
+        default:
+            break
+        }
+    }
+
+    fileprivate func webContentProcessDidTerminate() {
+        Self.logger.notice("WebGL-Prozess beendet – Lumi wird neu geladen.")
+        isReady = false
+        startsAsleep = isAsleep
+        loadPage()
+    }
+
+    fileprivate func fail(_ reason: String) {
+        guard !hasFailed else { return }
+        Self.logger.error("\(reason, privacy: .public)")
+        hasFailed = true
+        isShown = false
+        readyTimeout?.cancel()
+        pending.removeAll()
+        onFailure?()
+    }
+
+    // MARK: - Intern
+
+    private func becomeReady() {
+        readyTimeout?.cancel()
+        readyTimeout = nil
+        isReady = true
+        call(.shadow, [true])
+        call(.interactive, [allowsTouches])
+        applyLighting()
+        if startsAsleep, isAsleep {
+            // Beim App-Start schnell einschlafen und erst dann zeigen
+            startsAsleep = false
+            call(.speed, [Self.fallAsleepSpeed])
+            run([.sleep])
+            revealTask?.cancel()
+            revealTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(Self.fallAsleepRevealSeconds))
+                guard !Task.isCancelled, let self else { return }
+                self.call(.speed, [1])
+                self.isShown = true
+            }
+        } else {
+            startsAsleep = false
+            if isAsleep {
+                run([.sleep])
+            }
+            isShown = true
+        }
+        let queued = pending
+        pending.removeAll()
+        for (function, arguments) in queued {
+            call(function, arguments)
+        }
+    }
+
+    private func applyLighting() {
+        call(.night, [lighting.night])
+        call(.lamp, [lighting.lantern ? 1 : 0])
+    }
+
+    private func run(_ steps: [LumiStep]) {
+        call(.run, [steps.map(\.rawValue)])
+    }
+
+    private func call(_ function: Function, _ arguments: [Any]) {
+        guard isAvailable, !hasFailed else { return }
+        guard isReady, let webView = webViewStorage else {
+            if function != .setVoice {
+                pending.append((function, arguments))
+            }
+            return
+        }
+        let script = "const L = window.Lumi; if (!L || typeof L[name] !== 'function') { return false; } return L[name](...args);"
+        webView.callAsyncJavaScript(script, arguments: ["name": function.rawValue, "args": arguments], in: nil, in: .page) { result in
+            if case .failure(let error) = result {
+                Self.logger.notice("Lumi.\(function.rawValue, privacy: .public) fehlgeschlagen: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
+    private func makeWebView() -> WKWebView {
+        let bridge = Lumi3DBridge(figure: self)
+        self.bridge = bridge
+
+        let configuration = WKWebViewConfiguration()
+        configuration.userContentController.add(bridge, name: "lumi")
+        // Kein Lupen-/Kopiermenü und keine Textauswahl beim langen Drücken auf Lumi
+        let noCallout = WKUserScript(
+            source: "document.documentElement.style.webkitTouchCallout='none';document.documentElement.style.webkitUserSelect='none';",
+            injectionTime: .atDocumentEnd,
+            forMainFrameOnly: true
+        )
+        configuration.userContentController.addUserScript(noCallout)
+        configuration.allowsInlineMediaPlayback = true
+        configuration.suppressesIncrementalRendering = true
+
+        let view = WKWebView(frame: .zero, configuration: configuration)
+        view.isOpaque = false
+        view.backgroundColor = .clear
+        view.scrollView.backgroundColor = .clear
+        view.scrollView.isScrollEnabled = false
+        view.scrollView.bounces = false
+        view.scrollView.contentInsetAdjustmentBehavior = .never
+        view.scrollView.pinchGestureRecognizer?.isEnabled = false
+        view.isUserInteractionEnabled = allowsTouches
+        view.navigationDelegate = bridge
+        view.accessibilityElementsHidden = true
+        #if DEBUG
+        view.isInspectable = true
+        #endif
+        webViewStorage = view
+        loadPage()
+        return view
+    }
+
+    private func loadPage() {
+        guard let fileURL, let webView = webViewStorage else { return }
+        webView.loadFileURL(fileURL, allowingReadAccessTo: fileURL.deletingLastPathComponent())
+        readyTimeout?.cancel()
+        readyTimeout = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.readyTimeoutSeconds))
+            guard !Task.isCancelled, let self, !self.isReady else { return }
+            self.fail("Lumi.html wurde nicht rechtzeitig bereit.")
+        }
+    }
+}
+
+/// Nachrichtenkanal und Navigationsaufsicht der WebView. Hält die Figur nur schwach.
+private final class Lumi3DBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
+    weak var figure: Lumi3DFigure?
+
+    init(figure: Lumi3DFigure) {
+        self.figure = figure
+    }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        let body = message.body
+        MainActor.assumeIsolated {
+            figure?.receive(body)
+        }
+    }
+
+    /// Nur die eigene Datei im Bundle laden, keine Links ins Netz.
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
+        navigationAction.request.url?.isFileURL == true ? .allow : .cancel
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        MainActor.assumeIsolated {
+            figure?.webContentProcessDidTerminate()
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        MainActor.assumeIsolated {
+            figure?.fail("Lumi.html konnte nicht geladen werden: \(error.localizedDescription)")
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        MainActor.assumeIsolated {
+            figure?.fail("Lumi.html konnte nicht geladen werden: \(error.localizedDescription)")
+        }
+    }
+}
+
+/// Zeigt die 3D-Figur. Der Hintergrund bleibt durchsichtig, damit das Baumhaus dahinter sichtbar ist.
+struct Lumi3DView: UIViewRepresentable {
+    let figure: Lumi3DFigure
+
+    func makeUIView(context: Context) -> WKWebView {
+        figure.webView
+    }
+
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
+}
+
+/// Lage der WebView, damit Lumis Füße auf einer bestimmten Bildschirmhöhe stehen.
+///
+/// `Lumi.html` V8 skaliert die Figur mit `base = min(h / 526, w / 456)` und stellt sie auf
+/// `ground = min(0,934 · h, 0,49 · h + 209 · base)` (Pixel von oben). Daraus ergibt sich Rahmen und Höhe.
+enum Lumi3DStageLayout {
+    static let unitsWide: CGFloat = 456
+    static let unitsHigh: CGFloat = 526
+    static let feetUnits: CGFloat = 209
+    static let groundShare: CGFloat = 0.49
+    static let groundLimit: CGFloat = 0.934
+
+    /// Bodenlinie der Figur innerhalb einer WebView dieser Größe.
+    static func ground(in size: CGSize) -> CGFloat {
+        let base = min(size.height / unitsHigh, size.width / unitsWide)
+        return min(groundLimit * size.height, groundShare * size.height + feetUnits * base)
+    }
+
+    /// Rahmen der WebView im Bildschirm: Lumi steht mittig auf `groundY` und ist `width` breit skaliert.
+    /// Die WebView reicht möglichst bis zum oberen Rand, damit Lumi nach oben fliegen kann.
+    static func frame(in screen: CGSize, groundY: CGFloat, widthFraction: CGFloat = 0.8, maxWidth: CGFloat = 520) -> CGRect {
+        let width = max(1, min(screen.width * widthFraction, maxWidth))
+        let feet = feetUnits * width / unitsWide
+        let minimumHeight = unitsHigh * width / unitsWide
+        let height = min(max((groundY - feet) / groundShare, minimumHeight), max(screen.height, minimumHeight))
+        let top = groundY - ground(in: CGSize(width: width, height: height))
+        return CGRect(x: (screen.width - width) / 2, y: top, width: width, height: height)
+    }
+}

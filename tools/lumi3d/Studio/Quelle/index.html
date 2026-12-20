@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lumi · Eulenstudio · V8</title>
+<meta name="theme-color" content="#f5e6cf">
+<link rel="stylesheet" href="style.css?v=8">
+</head>
+<body>
+<main>
+<section id="scene" aria-label="3D-Bühne">
+<div id="dusk"></div><div id="sky"></div><div id="floor"></div><div id="footshadow"></div>
+<div id="dust" aria-hidden="true"></div><div id="halo"></div><canvas id="owl" aria-label="Eule drehen durch Ziehen. Antippen lenkt ihren Blick."></canvas>
+<div id="spark" aria-hidden="true"></div>
+<div id="star" hidden aria-hidden="true"><div></div></div>
+<div id="livebar" hidden><span>Zieh den Stern über den Himmel</span><button id="leave"><i data-icon="down"></i><span>Landen</span></button></div><header><h1><svg viewBox="0 0 42 46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path fill="#294549" d="M6 35C4 10 24 6 36 4c1 10-1 16-6 21l-7 1 4 2Q21 35 6 35Z"/><path d="M7 34Q14 23 30 10" stroke="#f8e6cc"/><path d="m6 35-4 7"/><path fill="#b77925" stroke="none" d="m34 30 2 5 5 2-5 1-2 6-2-6-5-1 5-2Z"/></svg>Lumi</h1>
+<div class="tools">
+<button id="moon" aria-label="Mondlicht" aria-pressed="false" title="Zwischen Tag und Nacht wechseln" data-icon="moon"></button>
+<button id="lamp" aria-label="Laterne" aria-pressed="true" title="Laterne an oder aus" data-icon="lamp"></button>
+<button id="zoom" aria-label="Nahansicht" aria-pressed="false" title="Nahansicht" data-icon="zoom"></button>
+<button id="reset" title="Alles zurücksetzen" aria-label="Alles zurücksetzen" data-icon="reset"></button>
+</div></header>
+<div id="loading" role="status">Die Eule wacht auf …</div>
+<footer><span id="hint"><i data-icon="orbit"></i><span id="dragHint">Zum Drehen ziehen</span></span><button id="now" hidden><i data-icon="stop"></i><span id="status"></span> · Stopp</button></footer>
+</section>
+<aside>
+<div class="intro"><small>EULENSTUDIO</small><h2>Deine Regie</h2></div>
+<nav aria-label="Werkzeuge"><button id="moves" aria-pressed="true"><i data-icon="move"></i>Bewegen</button><button id="moodtab" aria-pressed="false"><i data-icon="nod"></i>Gefühle</button><button id="routes" aria-pressed="false"><i data-icon="route"></i>Flugweg</button><button id="fine" aria-pressed="false"><i data-icon="settings"></i><span class="long">Feinsteuerung</span><span class="short">Details</span></button></nav>
+<section id="play">
+<div class="programs">
+ <button id="demo" title="Drehen, hoch, links, rechts und landen"><i data-icon="play"></i><span><b>Probeflug</b><em>Deine Flugfolge</em></span></button>
+ <button id="premiere" title="Vom Sternenflug bis zum Einschlafen"><i data-icon="stars"></i><span><b>Sternenflug</b><em>Im Mondlicht</em></span></button>
+</div>
+<button id="follow" aria-pressed="false"><i data-icon="lead"></i><b>Freiflug</b><span>Mit dem Finger steuern</span></button>
+<div class="board"><div class="pad">
+<button data-go="up" aria-label="Nach oben" data-icon="up"></button>
+<button data-go="left" aria-label="Nach links" data-icon="left"></button>
+<button id="air"><i data-icon="feather"></i><span>Abheben</span></button>
+<button data-go="right" aria-label="Nach rechts" data-icon="right"></button>
+<button data-go="down" aria-label="Nach unten" data-icon="down"></button>
+</div>
+<div class="acts">
+<button data-go="spin"><i data-icon="orbit"></i>Drehen</button>
+<button data-go="wave"><i data-icon="wave"></i>Winken</button>
+<button data-go="nod"><i data-icon="nod"></i>Nicken</button>
+<button data-go="listen"><i data-icon="ear"></i>Zuhören</button>
+<button data-go="speak"><i data-icon="chat"></i>Plaudern</button>
+<button id="nap"><i data-icon="moon"></i><span>Schlafen</span></button>
+</div></div>
+<div class="hops" role="group" aria-labelledby="hoplabel">
+ <b id="hoplabel"><i data-icon="hop"></i>Hüpfen</b>
+ <button data-go="hopLeft" aria-label="Nach links hüpfen">Links</button>
+ <button data-go="hop" aria-label="Auf der Stelle hüpfen">Am Platz</button>
+ <button data-go="hopRight" aria-label="Nach rechts hüpfen">Rechts</button>
+</div>
+<form><label for="command">Befehle oder Worte für die Eule</label><div class="input"><input id="command" autocomplete="off" placeholder="z. B. hüpf nach links und winke" maxlength="250"><button aria-label="Eingabe ausführen" data-icon="play"></button></div></form>
+<div id="feedback" aria-live="polite"></div>
+<div class="say" aria-label="Beispielsätze"><button>Ich bin traurig</button><button>Geschafft!</button><button>Wow!</button></div>
+<details><summary>Alle Textbefehle</summary><p>Abheben, hoch, runter, links, rechts, Mitte, landen, drehen, hüpfen, hüpf nach links, hüpf nach rechts, hüpf zur Mitte, flattern, winken, nicken, Kopf schütteln, blinzeln, zuhören, plaudern, schlafen, aufwachen, Licht an, Licht aus, Mondlicht, Tageslicht, traurig, fröhlich, wütend, ängstlich, liebevoll, neutral, kuscheln, trösten, staunen, Stopp.</p><p>Probiere „Hüpf zweimal nach links, dreh dich und hüpf zur Mitte“. Wenn du über die Eule streichst, dreht sie sich am Boden in kleinen Sprüngen. Unter „Feinsteuerung“ kannst du sie zum Betrachten stufenlos drehen.</p><p>„Sei traurig“ zeigt Traurigkeit. Bei „Ich bin traurig“ reagiert die Eule erst mitfühlend und dann liebevoll. Mit „Sprich traurig“ oder „Sprich fröhlich“ bewegt die Eule den Schnabel passend zum Gefühl. Die Vorschau bleibt lautlos. Im Bereich „Gefühle“ kannst du einen Ausdruck länger halten.</p><p>Bis zu 24 Schritte. Die Eule sucht im Text nach Befehlen. Findet sie keinen, reagiert sie auf einige Wörter wie „Hallo“, „traurig“ oder „Danke“ und auf Fragen. Wenn die Eule ruhig dasteht, kannst du zum Kuscheln ihren Kopf antippen. Ein Tipp auf die Laterne schaltet sie an oder aus. Die Gesten sind lautlos. Das Mikrofon bleibt aus.</p></details>
+</section>
+<section id="feelings" hidden>
+<div id="faces" role="group" aria-label="Gefühl vorspielen">
+ <button data-mood="sad">Traurig</button>
+ <button data-mood="joy">Fröhlich</button>
+ <button data-mood="wonder">Erstaunt</button>
+ <button data-mood="mad">Wütend</button>
+ <button data-mood="fear">Ängstlich</button>
+ <button data-mood="love">Liebevoll</button>
+</div>
+<div class="adjust"><label for="strength">Stärke</label><input id="strength" type="range" min="0" max="100" step="1" value="100"><output for="strength" id="amount">100%</output></div>
+<div class="switch"><label for="hold">Gefühl beibehalten</label><input id="hold" type="checkbox"></div>
+<button id="neutral"><i data-icon="reset"></i>Wieder neutral</button>
+<p id="moodtext" aria-live="polite">Tippe auf ein Gefühl. Mit „Gefühl beibehalten“ bleibt der Ausdruck auch beim Sprechen und Fliegen erhalten.</p>
+</section>
+<section id="plot" hidden>
+<p id="drawhelp">Zeichne eine Linie oder wähle eine Flugbahn.</p>
+<svg id="map" viewBox="0 0 360 172" role="img" aria-labelledby="drawhelp">
+ <defs>
+ <pattern id="dots" width="17" height="17" patternUnits="userSpaceOnUse"><circle cx="9" cy="9" r="1.15" fill="#cdcfbc"/></pattern>
+ </defs>
+ <rect width="360" height="172" fill="url(#dots)" />
+ <path id="trail" fill="none" stroke="#326765" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" />
+ <circle id="finish" r="5" stroke="#346462" stroke-width="2" fill="#fffdf3"/>
+ <g id="cursor"><circle r="13" fill="#f3bd51" fill-opacity=".29"/><circle r="6.8" fill="#ffc55e" stroke="#895320" stroke-width="1.7"/></g>
+</svg>
+<div class="shapes" aria-label="Flugbahnen">
+ <button data-curve="eight" aria-pressed="true"><i data-icon="eight"></i>Acht</button>
+ <button data-curve="wave" aria-pressed="false"><i data-icon="sine"></i>Welle</button>
+ <button data-curve="circle" aria-pressed="false"><i data-icon="ring"></i>Kreis</button>
+</div>
+<div class="pathactions">
+ <button id="launch"><i data-icon="play"></i>Losfliegen</button>
+ <button id="land"><i data-icon="down"></i>Landen</button>
+</div>
+</section>
+<section id="tune" hidden>
+<div class="switch"><label for="idle">Eigenbewegungen</label><input id="idle" type="checkbox" checked></div>
+<div class="switch"><label for="fixed">Kamera fixieren</label><input id="fixed" type="checkbox"></div>
+<div class="switch"><label for="compact">Weniger Details für mehr Tempo</label><input id="compact" type="checkbox"></div>
+<div id="sliders"></div><button id="release">Manuelle Pose lösen</button>
+</section>
+</aside>
+</main>
+<script src="three.min.js"></script><script src="owl.js?v=8"></script><script src="motion.js?v=8"></script><script src="studio.js?v=8"></script>
+</body></html>

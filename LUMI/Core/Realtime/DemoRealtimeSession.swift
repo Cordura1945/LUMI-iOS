@@ -19,6 +19,8 @@ final class DemoRealtimeSession: LumiRealtimeSession {
 
     var onUpdate: ((RealtimeUpdate) -> Void)?
     var toolHandler: ((LumiToolCall) -> String)?
+    /// Die Demo hat keinen Ton; Lumis Schnabel plaudert dann von selbst.
+    var onVoiceLevel: ((Double) -> Void)?
 
     private let scene: Scene
     private let speakingSecondsPerWord: Double
