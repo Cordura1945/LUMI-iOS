@@ -21,6 +21,17 @@ Einträge anderer nie löschen oder umschreiben; Erledigtes in der Aufgabenliste
 
 ## Einträge
 
+### 20.12.2026, 14:10 – Claude – 0.10.0: Gefühle, Verhalten, berührbare Lumi
+
+Hans' Ideen (Persönlichkeit, emotionale Intelligenz, lebendiges Baumhaus, berührbar, Verhaltenssystem, Spielwelten) sollen alle kommen; Reihenfolge laut Hans: Gefühle + Verhalten, berührbar, Baumhaus + Eigenleben, Spielwelten. Dieser Stand deckt die ersten beiden ab.
+
+- **Lumi V8 erweitert (kleine Änderung in ChatGPTs Bereich, hier vermerkt):** `motion.js` (Quelle und Studio) bekommt `setBlend` – mehrere Gefühle zugleich, weich überblendet über die vorhandenen Gewichte. `lumi.js`: `Lumi.blend({...})`, `Lumi.look(x, y)`, `Lumi.lookOutside()`, Berührungszonen (Mütze, Kopf, Bauch, Körper, Boden, Himmel) mit Ereignis `touch`. Kopf antippen/streicheln → genießt (cuddle), Bauch → lacht, Mütze → schaut staunend hoch, Boden → hüpft dorthin, Fenster/Himmel → fliegt hin, dreht sich um, schaut hinaus, landet. Finger neben Lumi ziehen → Augen und Kopf folgen. Bauchlampe antippen schaltet sie nicht mehr (Licht steuern App und KI). Neu gebündelt mit `Export/buendeln.cjs`.
+- **App:** `lumi_verhalten` (liebgehabt, mitgefuehl, beruhigen, kichern, mitmuede, stolz, staunen, nachdenken, freudensprung, aufmerksam) als Abläufe aus Blick, Gefühlsmischung, Lampe, Zimmerlicht und Bewegung (`LumiBehavior`). `lumi_gefuehl` mit `zweites_gefuehl`/`mischung`. Zimmer dimmt (Schleier über der Kulisse). Berührungen: Haptik, stiller Hinweis an die KI (`updateContext`), beim Kitzeln/Fenster darf Lumi kurz laut reagieren (höchstens alle 25 s, nur wenn sie nicht spricht).
+- Agent-Prompt: Gefühlstabelle aus Hans' Vorschlag, Mischgefühle, Berührungen.
+- **Noch offen aus Hans' Liste:** Mütze rutscht und wird gerichtet, gähnen/Augen reiben, erschrecken, auf einem Bein stehen, Gefieder putzen, Buch aus dem Regal holen (neue Bewegungen in `motion.js`); lebendiges Baumhaus (Regen, Blätter, Sterne, Schmetterling, Licht auf dem Boden, Schnee); eigene Gewohnheiten ohne Gespräch; die vier Spielwelten.
+- Version 0.10.0 (13).
+
+
 ### 20.12.2026, 13:40 – Claude – 0.9.1: Fixes nach Hans' Bildschirmvideo
 
 - Agent aktualisiert (PR #1 gemergt, Workflow „ElevenLabs-Agent aktualisieren“ grün): kennt jetzt alle Bewegungen, `folge` + `befehl` und `lumi_gefuehl`.

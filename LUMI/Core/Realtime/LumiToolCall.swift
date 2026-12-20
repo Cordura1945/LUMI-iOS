@@ -82,6 +82,10 @@ enum LumiToolCall: Equatable {
     case command(String)
     /// Gefühl zeigen und beim Sprechen halten (3D-Figur), Stärke 0,2 … 1
     case feel(LumiEmotion, strength: Double)
+    /// Zwei Gefühle zugleich, fließend gemischt (3D-Figur)
+    case mix([LumiEmotion: Double])
+    /// Ganzer Verhaltensablauf, z. B. Mitgefühl auf „Ich bin traurig“ (3D-Figur)
+    case behave(LumiBehavior)
     /// Gesichtsausdruck (älteres Werkzeug `lumi_gesicht`, bleibt für ältere Agenten-Stände)
     case face(LumiPuppetMood)
     /// Fertig aufgenommene Nest-Geschichte starten (`nil` = Lumi sucht eine aus)
@@ -150,7 +154,23 @@ enum LumiToolParser {
             guard let raw = json["gefuehl"] as? String, let emotion = LumiEmotion(rawValue: raw) else {
                 throw LumiToolError.invalidArguments("Unbekanntes Gefühl.")
             }
-            return .feel(emotion, strength: strength(json["staerke"]))
+            let level = strength(json["staerke"])
+            if let rawSecond = json["zweites_gefuehl"] as? String, !rawSecond.isEmpty {
+                guard let second = LumiEmotion(rawValue: rawSecond) else {
+                    throw LumiToolError.invalidArguments("Unbekanntes zweites Gefühl.")
+                }
+                if second != emotion, second != .ruhig, emotion != .ruhig {
+                    let share = share(json["mischung"])
+                    return .mix([emotion: (1 - share) * level, second: share * level])
+                }
+            }
+            return .feel(emotion, strength: level)
+
+        case "lumi_verhalten":
+            guard let raw = json["verhalten"] as? String, let behavior = LumiBehavior(rawValue: raw) else {
+                throw LumiToolError.invalidArguments("Unbekanntes Verhalten.")
+            }
+            return .behave(behavior)
 
         case "lumi_gesicht":
             guard let raw = json["gesicht"] as? String, let face = LumiPuppetMood(rawValue: raw) else {
@@ -198,6 +218,20 @@ enum LumiToolParser {
     }
 
     // MARK: - Hilfsfunktionen
+
+    /// Anteil des zweiten Gefühls (0,1 … 0,9); fehlt er, je zur Hälfte.
+    private static func share(_ value: Any?) -> Double {
+        guard let number = number(value) else { return 0.5 }
+        return min(max(number, 0.1), 0.9)
+    }
+
+    private static func number(_ value: Any?) -> Double? {
+        switch value {
+        case let value as NSNumber: value.doubleValue.isFinite ? value.doubleValue : nil
+        case let value as String: Double(value.replacingOccurrences(of: ",", with: "."))
+        default: nil
+        }
+    }
 
     /// Stärke eines Gefühls: Zahl oder Zahl als Text, auf 0,2 … 1 begrenzt; fehlt sie, gilt 0,8.
     private static func strength(_ value: Any?) -> Double {

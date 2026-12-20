@@ -41,6 +41,8 @@ final class LumiVideoEngine {
     var rivePuppet: LumiRivePuppet? { puppet as? LumiRivePuppet }
     /// Übersetzt die Clip-Befehle in Signale für die Figur.
     @ObservationIgnored let puppetDirector = LumiPuppetDirector()
+    /// Wie stark das Zimmer gerade abgedunkelt ist (0 … 0,45), z. B. wenn das Kind müde ist.
+    private(set) var roomDimming: Double = 0
 
     /// `true`, sobald das Intro vorbei oder übersprungen ist (oder kein Video vorhanden ist).
     var hasFinishedOneShot: Bool {
@@ -75,6 +77,9 @@ final class LumiVideoEngine {
         player.automaticallyWaitsToMinimizeStalling = false
         observeCurrentItem()
         observeAppLifecycle()
+        puppetDirector.onRoomDimming = { [weak self] level in
+            self?.roomDimming = level
+        }
     }
 
     // MARK: - Rive-Figur
@@ -95,6 +100,9 @@ final class LumiVideoEngine {
         }
         puppet = figure
         puppetDirector.puppet = figure
+        figure.onTouch = { [weak self] zone in
+            self?.puppetDirector.touched(zone)
+        }
         figure.onFailure = { [weak self, weak figure] in
             guard let self, let figure, self.puppet === figure else { return }
             self.puppet = nil

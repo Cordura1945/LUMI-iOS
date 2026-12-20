@@ -30,7 +30,7 @@ function start(){
  let shadow=options.get('shadow')!=='0',interactive=options.get('touch')!=='0';
  const actions=new Set(Object.keys(labels).filter(k=>!['turn','route','pursue','approach'].includes(k)));
  const status=()=>({version:8,ready:!lost&&!shaderError,active:c.active,busy:c.busy,
-  emotion:c.emotion,intensity:c.intensity,airborne:c.airborne,asleep:c.asleep,lamp:c.lamp,paused,compact});
+  emotion:c.emotion,blend:c.blend,intensity:c.intensity,airborne:c.airborne,asleep:c.asleep,lamp:c.lamp,paused,compact});
  function plan(items){
   if(typeof items==='string')items=[items];
   if(!Array.isArray(items)||!items.length||items.length>64||!items.every(k=>actions.has(k)))return false;
@@ -86,15 +86,59 @@ function start(){
   }
   if(!paused&&!lost&&!raf)raf=requestAnimationFrame(frame)
  }
+ // Berührungen: Position relativ zur Bildmitte (y nach oben) und welcher Teil von Lumi getroffen ist
+ function local(e){const r=canvas.getBoundingClientRect();return [e.clientX-r.left-w/2,h/2-e.clientY+r.top]}
+ function zoneAt(x,y){
+  const head=owl.neck.localToWorld(new T.Vector3(0,62,20)),lamp=owl.lampPos.value,front=Math.cos(pivot.rotation.y)>.68;
+  const ground=h/2-Math.min(h*.934,h*.49+Math.min(h/526,w/456)*209),body=pivot.position;
+  if(((x-head.x+20*scale)/(150*scale))**2+((y-head.y-92*scale)/(62*scale))**2<=1)return 'hat';
+  if(((x-head.x)/(110*scale))**2+((y-head.y)/(90*scale))**2<=1)return 'head';
+  if(front&&Math.hypot(x-lamp.x,y-lamp.y)<62*scale)return 'belly';
+  if(((x-body.x)/(200*scale))**2+((y-body.y-41*scale)/(240*scale))**2<=1)return 'body';
+  if(y<ground+18*scale)return 'floor';
+  if(y>head.y+150*scale)return 'sky';
+  return 'air'
+ }
+ function touched(zone,extra={}){emit('touch',{zone,...extra,...status()})}
+ // Diese Zustände darf eine Berührung unterbrechen (Gefühle, Plaudern, Lauschen)
+ const gentle=new Set(['','joy','wonder','love','sad','neutral','speak','listen','blink','cuddle','nod']);
+ let outside=null;
+ // Zum Fenster fliegen, hinausschauen, zurückkommen
+ function lookOutside(){
+  if(outside||c.asleep)return;
+  const steps=[[()=>c.run(['fly','up']),()=>!c.busy],[()=>c.turnBy(Math.PI),1300],[null,3200],[()=>c.turnBy(-Math.PI),1300],[()=>c.run(['center','land']),()=>!c.busy]];
+  let i=0,since=performance.now();
+  const tick=()=>{
+   if(c.asleep||i>=steps.length){outside=null;return}
+   const [act,done]=steps[i];
+   if(act&&!steps[i].started){act();steps[i].started=true;since=performance.now()}
+   const ready=typeof done==='number'?performance.now()-since>=done:(performance.now()-since>250&&done());
+   if(ready)i++;
+   outside=setTimeout(tick,100)
+  };
+  tick()
+ }
  function move(e){
   if(!drag||drag.id!==e.pointerId||!w)return;
-  if(!drag.moved&&Math.abs(e.clientX-drag.x)<5)return;
-  const d=(e.clientX-drag.last)*5/w;drag.last=e.clientX;drag.moved=true;
-  if(d)c.turnBy(d)
+  if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5)return;
+  drag.moved=true;
+  const [x,y]=local(e);
+  if(drag.zone==='head'||drag.zone==='hat'){
+   // Streicheln über den Kopf
+   if(!drag.petted&&!c.busy&&!c.airborne){drag.petted=true;c.pet(x<drag.lx?-1:1);touched('head',{stroke:true})}
+   drag.lx=x;return
+  }
+  if(drag.zone==='body'||drag.zone==='belly'){
+   const d=(e.clientX-drag.last)*5/w;drag.last=e.clientX;
+   if(d)c.turnBy(d);return
+  }
+  // Finger neben Lumi: Augen und Kopf folgen ihm
+  c.point(x/w*2.7,y/h*2.5);drag.last=e.clientX
  }
  canvas.onpointerdown=e=>{
   if(paused||!interactive||drag||e.button>0)return;
-  drag={id:e.pointerId,x:e.clientX,y:e.clientY,last:e.clientX,moved:false};canvas.setPointerCapture(e.pointerId)
+  const [x,y]=local(e);
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,last:e.clientX,lx:x,moved:false,zone:scale?zoneAt(x,y):'air'};canvas.setPointerCapture(e.pointerId)
  };
  canvas.onpointermove=move;
  canvas.onpointerup=e=>{
@@ -102,13 +146,13 @@ function start(){
   move(e);const tap=!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6;drag=null;
   if(!tap||!scale||!interactive)return;
   if(c.asleep){c.run('wake');return}
-  const rect=canvas.getBoundingClientRect(),x=e.clientX-rect.left-w/2,y=h/2-e.clientY+rect.top;
-  const head=owl.neck.localToWorld(new T.Vector3(0,62,20)),lamp=owl.lampPos.value;
-  if(!c.busy&&!c.airborne){
-   if(Math.cos(pivot.rotation.y)>.68&&Math.hypot(x-lamp.x,y-lamp.y)<55*scale){c.lamp=c.lamp?0:1;emit('lamp',status());return}
-   if(((x-head.x)/(110*scale))**2+((y-head.y)/(90*scale))**2<=1){c.pet(x<head.x?-1:1);return}
-  }
-  c.point(x/w*2.7,y/h*2.5)
+  const [x,y]=local(e),zone=zoneAt(x,y),calm=!c.airborne&&(!c.busy||gentle.has(c.active));
+  if(zone==='head'&&calm){c.pet(x<pivot.position.x?-1:1);touched('head');return}
+  if(zone==='hat'&&calm){c.point(0,1.25);c.feel('wonder',false,.8);touched('hat');return}
+  if(zone==='belly'&&calm){c.feel('joy',false,1);touched('belly');return}
+  if(zone==='floor'&&calm){const dx=x-pivot.position.x;c.hopSide(Math.abs(dx)<45*scale?0:Math.sign(dx));touched('floor');return}
+  if(zone==='sky'&&calm){lookOutside();touched('sky');return}
+  c.point(x/w*2.7,y/h*2.5);touched(zone)
  };
  canvas.onpointercancel=canvas.onlostpointercapture=()=>{drag=null};
  canvas.onkeydown=e=>{
@@ -120,6 +164,8 @@ function start(){
   version:8,status,run:plan,hear:text=>plan(interpretation(text)),
   feel:(name,level=1)=>c.feel(name,false,level),
   setEmotion:(name,level=1)=>c.setEmotion(name,level),
+  blend:map=>c.setBlend(map),
+  look:(x,y)=>{if(!Number.isFinite(x)||!Number.isFinite(y))return false;c.point(Math.max(-1,Math.min(1,x))*1.35,Math.max(-1,Math.min(1,y))*1.25);return true},
   setVoice:level=>{if(!Number.isFinite(level))return false;c.setVoice(level);return true},
   lamp:level=>{if(!Number.isFinite(level))return false;c.lamp=Math.max(0,Math.min(1,level));return true},
   night:on=>{c.night=Boolean(on);return true},
@@ -132,7 +178,8 @@ function start(){
   pause:()=>{halt();drag=null;paused=true;return true},
   resume:()=>{paused=false;runLoop();return true},
   reset:()=>{c.reset();scale=0;drag=null;return true},
-  stop:()=>{c.stop();return true}
+  stop:()=>{clearTimeout(outside);outside=null;c.stop();return true},
+  lookOutside:()=>{lookOutside();return true}
  };
  window.Lumi=Object.freeze(api);
  window.federlicht=window.Lumi;

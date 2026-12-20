@@ -180,6 +180,10 @@ final class ConversationModel {
         newSession.onVoiceLevel = { [weak self] level in
             self?.video.puppetDirector.voice(level)
         }
+        // Berührungen erfährt die KI als Hinweis; beim Kitzeln oder Fenster darf Lumi kurz reagieren
+        video.puppetDirector.onTouch = { [weak self] zone in
+            self?.childTouched(zone)
+        }
         session = newSession
 
         do {
@@ -286,6 +290,19 @@ final class ConversationModel {
         case .feel(let emotion, let strength):
             if !video.puppetDirector.feel(emotion, strength: strength) {
                 apply(Self.videoMood(for: emotion.puppetMood))
+            }
+            return "ok"
+
+        case .mix(let mix):
+            if !video.puppetDirector.feel(mix: mix),
+               let strongest = mix.max(by: { $0.value < $1.value })?.key {
+                apply(Self.videoMood(for: strongest.puppetMood))
+            }
+            return "ok"
+
+        case .behave(let behavior):
+            if !video.puppetDirector.behave(behavior) {
+                apply(Self.videoMood(for: behavior.fallbackMood))
             }
             return "ok"
 
@@ -437,6 +454,23 @@ final class ConversationModel {
         }
     }
 
+    // MARK: - Berührungen
+
+    /// Höchstens so oft reagiert Lumi laut auf eine Berührung.
+    static let spokenTouchInterval: TimeInterval = 25
+    private var lastSpokenTouch: Date?
+
+    private func childTouched(_ zone: LumiTouchZone, now: Date = .now) {
+        guard phase.isActive, let note = zone.contextNote else { return }
+        let quietEnough = lastSpokenTouch.map { now.timeIntervalSince($0) >= Self.spokenTouchInterval } ?? true
+        if zone.invitesSpokenReaction, activity == .listening, quietEnough {
+            lastSpokenTouch = now
+            session?.sendSystemNote("\(note) Reagiere ganz kurz darauf, höchstens ein fröhlicher halber Satz.")
+        } else {
+            session?.sendContext(note)
+        }
+    }
+
     // MARK: - Ende
 
     /// Beendet das Gespräch. `finalPhase` ersetzt `.ended(reason)`, z. B. bei einem Fehler.
@@ -447,6 +481,7 @@ final class ConversationModel {
         timer.stop()
         timer.onAction = nil
         timer.onTick = nil
+        video.puppetDirector.onTouch = nil
         session?.stop()
         session = nil
         if let log {

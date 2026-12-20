@@ -23,6 +23,7 @@ final class ElevenLabsLumiSession: LumiRealtimeSession {
         "set_mood",
         "lumi_bewegung",
         "lumi_gefuehl",
+        "lumi_verhalten",
         "lumi_gesicht",
         "set_story_title",
         "remember_fact",
@@ -133,6 +134,13 @@ final class ElevenLabsLumiSession: LumiRealtimeSession {
         guard isConnected, !isStopped else { return }
         Task { [client] in
             try? await client.sendMessage("[\(text)]")
+        }
+    }
+
+    func sendContext(_ text: String) {
+        guard isConnected, !isStopped else { return }
+        Task { [client] in
+            try? await client.updateContext(text)
         }
     }
 

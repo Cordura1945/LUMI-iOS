@@ -22,7 +22,7 @@ final class Lumi3DFigure: LumiPuppetControlling {
 
     /// Funktionen von `window.Lumi`, die die App aufruft.
     enum Function: String {
-        case run, hear, feel, setEmotion, setVoice, lamp, night, shadow, interactive, speed
+        case run, hear, feel, setEmotion, blend, look, setVoice, lamp, night, shadow, interactive, speed
     }
 
     private static let logger = Logger(subsystem: "de.lumi.app", category: "Lumi3DFigure")
@@ -36,6 +36,9 @@ final class Lumi3DFigure: LumiPuppetControlling {
 
     /// Wird aufgerufen, wenn die 3D-Figur nicht dargestellt werden kann.
     @ObservationIgnored var onFailure: (@MainActor () -> Void)?
+    /// Das Kind hat Lumi berührt (Kopf, Bauch, Mütze, Boden, Fenster …).
+    @ObservationIgnored var onTouch: (@MainActor (LumiTouchZone) -> Void)?
+    @ObservationIgnored private let touchFeedback = UIImpactFeedbackGenerator(style: .soft)
 
     private let fileURL: URL?
     @ObservationIgnored private var webViewStorage: WKWebView?
@@ -193,9 +196,32 @@ final class Lumi3DFigure: LumiPuppetControlling {
     }
 
     func setLighting(_ lighting: LumiLighting) {
-        guard lighting != self.lighting else { return }
         self.lighting = lighting
         applyLighting()
+    }
+
+    func blend(_ mix: [LumiEmotion: Double]) -> Bool {
+        guard isAvailable, !hasFailed else { return false }
+        var map: [String: Double] = [:]
+        for (emotion, value) in mix where emotion != .ruhig && value > 0 {
+            map[emotion.scriptName] = min(max(value, 0), 1)
+        }
+        if map.isEmpty {
+            call(.setEmotion, ["neutral", 1])
+        } else {
+            call(.blend, [map])
+        }
+        return true
+    }
+
+    func look(x: Double, y: Double) {
+        guard x.isFinite, y.isFinite else { return }
+        call(.look, [min(max(x, -1), 1), min(max(y, -1), 1)])
+    }
+
+    func setLanternLevel(_ level: Double) {
+        guard level.isFinite else { return }
+        call(.lamp, [min(max(level, 0), 1)])
     }
 
     // MARK: - Ereignisse aus Lumi.html
@@ -208,6 +234,12 @@ final class Lumi3DFigure: LumiPuppetControlling {
         case "action":
             let active = event["active"] as? String ?? ""
             isPerforming = !Self.ambientActions.contains(active)
+        case "touch":
+            guard let raw = event["zone"] as? String, let zone = LumiTouchZone(rawValue: raw) else { return }
+            if zone != .air {
+                touchFeedback.impactOccurred(intensity: zone == .belly ? 1 : 0.6)
+            }
+            onTouch?(zone)
         case "idle":
             // Zwischen zwei Schritten einer Folge ist Lumi noch beschäftigt.
             guard event["busy"] as? Bool != true else { return }
