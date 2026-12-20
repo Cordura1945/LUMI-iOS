@@ -11,16 +11,40 @@ enum LumiMood: String, CaseIterable, Equatable {
     case sleepy
 }
 
-/// Große Bewegung der Figur auf Zuruf (`lumi_bewegung`).
+/// Bewegung der Figur auf Zuruf (`lumi_bewegung`). Die Schritte der 3D-Figur stehen in `LumiMove.steps`.
 enum LumiMove: String, CaseIterable, Equatable {
     /// Pirouette auf der Stelle
     case drehen
     /// Kurz hochfliegen und landen
     case fliegen
+    /// Drehen, im Raum herumfliegen, landen
+    case rundflug
     /// Freudenhüpfer
     case huepfen
+    case links_huepfen
+    case rechts_huepfen
+    case zur_mitte_huepfen
     /// Mit den Flügeln schlagen
     case fluegel_schlagen
+    case winken
+    case nicken
+    case kopf_schuetteln
+    case blinzeln
+    /// Kopf schief halten und lauschen
+    case zuhoeren
+    case kuscheln
+    case troesten
+    case abheben
+    case landen
+    case nach_oben
+    case nach_unten
+    case nach_links
+    case nach_rechts
+    case zur_mitte
+    /// Kurz einnicken und wieder aufwachen (zum Spaß, nicht zum Schlafengehen)
+    case nickerchen
+    case licht_an
+    case licht_aus
 }
 
 /// Grund für einen Eltern-Hinweis (`alert_parents`).
@@ -52,9 +76,13 @@ enum ParentAlertCategory: String, CaseIterable, Equatable {
 /// Geprüfte Bildschirm-Signale des Modells.
 enum LumiToolCall: Equatable {
     case setMood(LumiMood)
-    /// Große Bewegung der Rive-Figur (drehen, fliegen, hüpfen, Flügel schlagen)
+    /// Bewegung der Figur (drehen, fliegen, hüpfen, winken …)
     case move(LumiMove)
-    /// Gesichtsausdruck der Rive-Figur
+    /// Freier deutscher Bewegungsbefehl, z. B. „hüpf zweimal nach links und dreh dich“ (3D-Figur)
+    case command(String)
+    /// Gefühl zeigen und beim Sprechen halten (3D-Figur), Stärke 0,2 … 1
+    case feel(LumiEmotion, strength: Double)
+    /// Gesichtsausdruck (älteres Werkzeug `lumi_gesicht`, bleibt für ältere Agenten-Stände)
     case face(LumiPuppetMood)
     /// Fertig aufgenommene Nest-Geschichte starten (`nil` = Lumi sucht eine aus)
     case playNestStory(storyID: String?)
@@ -84,6 +112,9 @@ enum LumiToolParser {
     static let maxNoteLength = 160
     static let maxFactWords = 4
     static let maxFactLength = 40
+    static let maxCommandLength = 160
+    static let defaultStrength = 0.8
+    static let strengthRange = 0.2...1.0
 
     /// Begriffe, die auf sensible Daten hindeuten. Solche Fakten werden nie gespeichert.
     static let blockedFactTerms = [
@@ -103,10 +134,23 @@ enum LumiToolParser {
             return .setMood(mood)
 
         case "lumi_bewegung":
+            // Mehrere Schritte als Satz („folge“ + befehl) haben Vorrang vor einer einzelnen Bewegung.
+            if let command = clean(json["befehl"]) {
+                guard command.count <= maxCommandLength else {
+                    throw LumiToolError.invalidArguments("Der Befehl ist zu lang.")
+                }
+                return .command(command)
+            }
             guard let raw = json["bewegung"] as? String, let move = LumiMove(rawValue: raw) else {
                 throw LumiToolError.invalidArguments("Unbekannte Bewegung.")
             }
             return .move(move)
+
+        case "lumi_gefuehl":
+            guard let raw = json["gefuehl"] as? String, let emotion = LumiEmotion(rawValue: raw) else {
+                throw LumiToolError.invalidArguments("Unbekanntes Gefühl.")
+            }
+            return .feel(emotion, strength: strength(json["staerke"]))
 
         case "lumi_gesicht":
             guard let raw = json["gesicht"] as? String, let face = LumiPuppetMood(rawValue: raw) else {
@@ -154,6 +198,18 @@ enum LumiToolParser {
     }
 
     // MARK: - Hilfsfunktionen
+
+    /// Stärke eines Gefühls: Zahl oder Zahl als Text, auf 0,2 … 1 begrenzt; fehlt sie, gilt 0,8.
+    private static func strength(_ value: Any?) -> Double {
+        let number: Double?
+        switch value {
+        case let value as NSNumber: number = value.doubleValue
+        case let value as String: number = Double(value.replacingOccurrences(of: ",", with: "."))
+        default: number = nil
+        }
+        guard let number, number.isFinite else { return defaultStrength }
+        return min(max(number, strengthRange.lowerBound), strengthRange.upperBound)
+    }
 
     private static func decodeArguments(_ arguments: String) throws -> [String: Any] {
         let trimmed = arguments.trimmingCharacters(in: .whitespacesAndNewlines)

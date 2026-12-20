@@ -27,6 +27,28 @@ private final class RecordingPuppet: LumiPuppetControlling {
     }
 }
 
+/// Figur mit den Fähigkeiten der 3D-Lumi (Bewegungsfolgen, Befehle, Gefühle, Stimme, Licht).
+@MainActor
+private final class RecordingFigure: LumiPuppetControlling {
+    var triggers: [LumiPuppetTrigger] = []
+    var moods: [LumiPuppetMood] = []
+    var played: [[LumiStep]] = []
+    var commands: [String] = []
+    var feelings: [LumiEmotion] = []
+    var voiceLevels: [Double] = []
+    var lighting: [LumiLighting] = []
+
+    func fire(_ trigger: LumiPuppetTrigger) { triggers.append(trigger) }
+    func setListening(_ isListening: Bool) {}
+    func setSpeaking(_ isSpeaking: Bool) {}
+    func setMood(_ mood: LumiPuppetMood) { moods.append(mood) }
+    func play(_ steps: [LumiStep]) -> Bool { played.append(steps); return true }
+    func follow(command: String) -> Bool { commands.append(command); return true }
+    func express(_ emotion: LumiEmotion, strength: Double) -> Bool { feelings.append(emotion); return true }
+    func setVoiceLevel(_ level: Double) { voiceLevels.append(level) }
+    func setLighting(_ lighting: LumiLighting) { self.lighting.append(lighting) }
+}
+
 @MainActor
 final class LumiPuppetDirectorTests: XCTestCase {
     private var puppet: RecordingPuppet!
@@ -129,6 +151,64 @@ final class LumiPuppetDirectorTests: XCTestCase {
         XCTAssertTrue(values.allSatisfy { (0...100).contains($0) })
         XCTAssertGreaterThan(values.max() ?? 0, 40, "Der Schnabel muss sich sichtbar öffnen")
         XCTAssertTrue(values.contains(0), "Zwischen den Silben schließt sich der Schnabel")
+    }
+
+    // MARK: - 3D-Figur
+
+    func testFigurePlaysEveryMoveAsSteps() {
+        let figure = RecordingFigure()
+        let director = LumiPuppetDirector(puppet: figure)
+        XCTAssertTrue(director.perform(.rundflug))
+        XCTAssertTrue(director.perform(.winken))
+        XCTAssertEqual(figure.played, [[.spin, .up, .left, .right, .center, .land], [.wave]])
+        XCTAssertTrue(figure.triggers.isEmpty, "Die 3D-Figur braucht keine Rive-Signale")
+    }
+
+    func testFigureFollowsCommandsAndFeelings() {
+        let figure = RecordingFigure()
+        let director = LumiPuppetDirector(puppet: figure)
+        XCTAssertTrue(director.perform(command: "hüpf zweimal nach links"))
+        XCTAssertTrue(director.feel(.staunen, strength: 0.9))
+        director.voice(0.4)
+        director.light(.day)
+        XCTAssertEqual(figure.commands, ["hüpf zweimal nach links"])
+        XCTAssertEqual(figure.feelings, [.staunen])
+        XCTAssertEqual(director.currentEmotion, .staunen)
+        XCTAssertEqual(figure.voiceLevels, [0.4])
+        XCTAssertEqual(figure.lighting, [.day])
+    }
+
+    func testFigureComfortsWithItsOwnMove() {
+        let figure = RecordingFigure()
+        LumiPuppetDirector(puppet: figure).react(.comfort)
+        XCTAssertEqual(figure.played, [[.comfort]])
+        XCTAssertTrue(figure.moods.isEmpty)
+    }
+
+    func testRivePuppetFallsBackToTriggersAndFaces() {
+        XCTAssertTrue(director.perform(.winken))
+        XCTAssertFalse(director.perform(.nicken), "Nicken kann die Rive-Figur nicht, dann zeigt die App das Video")
+        XCTAssertTrue(director.perform(command: "dreh dich"))
+        XCTAssertTrue(director.feel(.traurig, strength: 0.6))
+        XCTAssertEqual(puppet.triggers, [.cheer, .cheer])
+        XCTAssertEqual(puppet.lastMood, .traurig)
+    }
+
+    func testEngineWithoutLumiHtmlFallsBack() {
+        let engine = LumiVideoEngine()
+        engine.attach(figure: Lumi3DFigure(bundle: Bundle(for: Self.self))) {
+            LumiRivePuppet(bundle: Bundle(for: Self.self))
+        }
+        XCTAssertNil(engine.puppet, "Ohne Lumi.html und ohne .riv bleibt die Bühne beim Video")
+        XCTAssertNil(engine.figure3D)
+    }
+
+    func testAppBundleContainsLumi3D() {
+        let appBundle = Bundle(for: LumiVideoEngine.self)
+        XCTAssertTrue(Lumi3DFigure(bundle: appBundle).isAvailable, "Lumi.html muss im App-Bundle liegen")
+        let engine = LumiVideoEngine()
+        engine.attach(figure: Lumi3DFigure(bundle: appBundle))
+        XCTAssertNotNil(engine.figure3D)
     }
 
     func testEngineWithoutRiveFileKeepsVideo() {

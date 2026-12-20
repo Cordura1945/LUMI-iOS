@@ -12,6 +12,7 @@ import SwiftData
 /// - `-LUMISkipIntro`: wach ohne Schlaf-Screen und ohne Lumis Vorstellung, das Gespräch beginnt sofort
 /// - `-LUMIAutoWake`: Lumi wird 1 s nach dem Start automatisch geweckt (Screenshots der Aufwach-Sequenz)
 /// - `-LUMIWakeStep sleeping|glowing|blooming|revealing|awake`: eine Phase der Aufwach-Sequenz einfrieren
+/// - `-LUMIDaytime 1|0`: Baumhaus nach dem Aufwachen bei Tag (1) oder Nacht (0), unabhängig von der Uhrzeit
 enum DebugLaunchOptions {
     private static let logger = Logger(subsystem: "de.lumi.app", category: "DebugLaunch")
 
@@ -55,6 +56,15 @@ enum DebugLaunchOptions {
 
     static var autoWake: Bool {
         arguments.contains("-LUMIAutoWake")
+    }
+
+    /// Tag oder Nacht im Baumhaus für Screenshots (`nil`: nach der Uhrzeit).
+    static var forcedDaytime: Bool? {
+        guard
+            let flagIndex = arguments.firstIndex(of: "-LUMIDaytime"),
+            arguments.indices.contains(flagIndex + 1)
+        else { return nil }
+        return arguments[flagIndex + 1] == "1"
     }
 
     /// Eingefrorene Phase der Aufwach-Sequenz für Screenshots.

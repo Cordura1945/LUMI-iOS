@@ -13,11 +13,16 @@ import OSLog
 final class ElevenLabsLumiSession: LumiRealtimeSession {
     var onUpdate: ((RealtimeUpdate) -> Void)?
     var toolHandler: ((LumiToolCall) -> String)?
+    var onVoiceLevel: ((Double) -> Void)?
+
+    /// So oft geht Lumis Stimmpegel an die Figur (Schnabel).
+    static let voiceLevelHz: Double = 30
 
     /// Werkzeuge, die der Agent in der App aufrufen darf (siehe tools/elevenlabs/setup_agent.py).
     static let clientToolNames = [
         "set_mood",
         "lumi_bewegung",
+        "lumi_gefuehl",
         "lumi_gesicht",
         "set_story_title",
         "remember_fact",
@@ -37,6 +42,8 @@ final class ElevenLabsLumiSession: LumiRealtimeSession {
     private let voice: LumiVoice
     private let client: ConversationClient
     private var subscriptions = Set<AnyCancellable>()
+    private let voiceMonitor = LumiVoiceLevelMonitor()
+    private var voiceTask: Task<Void, Never>?
 
     private var isStopped = false
     private var isConnected = false
@@ -63,6 +70,7 @@ final class ElevenLabsLumiSession: LumiRealtimeSession {
         guard !isStopped else { return }
 
         client.callbacks = makeCallbacks()
+        client.addAgentAudioObserver(voiceMonitor)
         observeAgentState()
 
         let config = ConversationConfig(
@@ -91,6 +99,26 @@ final class ElevenLabsLumiSession: LumiRealtimeSession {
         }
         isConnected = true
         onUpdate?(.connected)
+        startVoiceLevels()
+    }
+
+    /// Gibt den Pegel von Lumis Stimme regelmäßig weiter, auch Nullen in Pausen (dann schließt sich der Schnabel).
+    private func startVoiceLevels() {
+        voiceTask?.cancel()
+        voiceTask = Task { @MainActor [weak self] in
+            let interval = Duration.milliseconds(Int(1000 / Self.voiceLevelHz))
+            var wasQuiet = true
+            while !Task.isCancelled {
+                try? await Task.sleep(for: interval)
+                guard let self, self.isConnected, !self.isStopped else { return }
+                let level = self.voiceMonitor.sample()
+                let quiet = level < 0.01
+                if !(quiet && wasQuiet) {
+                    self.onVoiceLevel?(level)
+                }
+                wasQuiet = quiet
+            }
+        }
     }
 
     func sendChildText(_ text: String) {
@@ -119,6 +147,10 @@ final class ElevenLabsLumiSession: LumiRealtimeSession {
         guard !isStopped else { return }
         isStopped = true
         isConnected = false
+        voiceTask?.cancel()
+        voiceTask = nil
+        voiceMonitor.reset()
+        client.removeAgentAudioObserver(voiceMonitor)
         subscriptions.removeAll()
         client.callbacks = ConversationCallbacks()
         Task { [client] in
@@ -231,6 +263,7 @@ final class ElevenLabsLumiSession: LumiRealtimeSession {
     }
 
     private func shutDownAfterFailedStart() async {
+        client.removeAgentAudioObserver(voiceMonitor)
         subscriptions.removeAll()
         await client.endConversation()
         AudioSessionManager.endConversation()

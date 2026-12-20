@@ -11,13 +11,15 @@ Jede Sitzung endet mit: Eintrag in `HANDOVER.md` → Commit → Push (nie Force-
 
 Deutsche iOS-App für Kinder von 2 bis 7 Jahren. Lumi ist eine cremeweiße, flauschige Eule mit
 blauer Strick-Zipfelmütze und leuchtender Papierlaterne. Kinder sprechen mit ihr im Vollbild
-(Live-Gespräch über ElevenLabs), hören Nest-Geschichten offline. Lumi wird als
-**Rive-Figur** (State Machine) gezeigt, mit Video als Rückfall.
+(Live-Gespräch über ElevenLabs), hören Nest-Geschichten offline. Lumi wird ab 0.9.0 als
+**3D-Figur (Lumi V8, `Lumi.html` in einer WKWebView)** im Baumhaus gezeigt; Rive-Figur und Video bleiben Rückfall.
 
 ## 2. Zuständigkeiten
 
 | Bereich | Zuständig | Dateien |
 | --- | --- | --- |
+| 3D-Lumi V8: Modell und Bewegungen (`owl.js`, `motion.js`), neu gebündelt mit `Export/buendeln.cjs` | **ChatGPT** | `tools/lumi3d/` |
+| Einbau der 3D-Lumi, `LUMI/Resources/Lumi3D/Lumi.html`, Kulissen | **Claude** | `LUMI/Core/Puppet/Lumi3DFigure.swift`, `LUMI/Features/Intro/TreeHouseStage.swift`, `tools/kulissen/` |
 | Charakterdesign, Grafiken der Teile, Mimik | **ChatGPT** | `tools/rive/lumi_eule/bilder/`, `tools/rive/originale/`, `tools/rive/zerlegung/` |
 | Rigging, Meshes, Bewegungsabläufe, Animationsquellcode | **ChatGPT** | `tools/rive/erzeuger/`, `tools/rive/lumi_eule/scene.rml` |
 | Rive CLI ausführen, Rendern, technische Prüfung | **Claude** (und CI für alle) | `tools/rive/pruefen.sh`, `tools/rive/vorschau/`, `.github/workflows/rive-check.yml` |

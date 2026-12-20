@@ -15,11 +15,40 @@ final class LumiToolParserTests: XCTestCase {
         XCTAssertThrowsError(try LumiToolParser.parse(name: "lumi_gesicht", arguments: #"{"gesicht":"wütend"}"#))
     }
 
+    func testEveryMoveIsUnderstoodAndHasSteps() throws {
+        for move in LumiMove.allCases {
+            XCTAssertEqual(try LumiToolParser.parse(name: "lumi_bewegung", arguments: #"{"bewegung":"\#(move.rawValue)"}"#), .move(move))
+            XCTAssertFalse(move.steps.isEmpty, move.rawValue)
+        }
+        XCTAssertEqual(LumiMove.rundflug.steps, [.spin, .up, .left, .right, .center, .land])
+        XCTAssertEqual(LumiMove.nickerchen.steps.last, .wake, "Ein Nickerchen endet immer wach")
+    }
+
+    func testFreeMovementCommand() throws {
+        XCTAssertEqual(
+            try LumiToolParser.parse(name: "lumi_bewegung", arguments: #"{"bewegung":"folge","befehl":"Hüpf zweimal nach links\nund dreh dich"}"#),
+            .command("Hüpf zweimal nach links und dreh dich")
+        )
+        let tooLong = String(repeating: "hüpf ", count: 40)
+        XCTAssertThrowsError(try LumiToolParser.parse(name: "lumi_bewegung", arguments: #"{"bewegung":"folge","befehl":"\#(tooLong)"}"#))
+        XCTAssertThrowsError(try LumiToolParser.parse(name: "lumi_bewegung", arguments: #"{"bewegung":"folge"}"#))
+    }
+
+    func testFeelingTool() throws {
+        XCTAssertEqual(try LumiToolParser.parse(name: "lumi_gefuehl", arguments: #"{"gefuehl":"froh"}"#), .feel(.froh, strength: 0.8))
+        XCTAssertEqual(try LumiToolParser.parse(name: "lumi_gefuehl", arguments: #"{"gefuehl":"staunen","staerke":2}"#), .feel(.staunen, strength: 1))
+        XCTAssertEqual(try LumiToolParser.parse(name: "lumi_gefuehl", arguments: #"{"gefuehl":"traurig","staerke":"0,5"}"#), .feel(.traurig, strength: 0.5))
+        XCTAssertEqual(try LumiToolParser.parse(name: "lumi_gefuehl", arguments: #"{"gefuehl":"lieb","staerke":0}"#), .feel(.lieb, strength: 0.2))
+        XCTAssertThrowsError(try LumiToolParser.parse(name: "lumi_gefuehl", arguments: #"{"gefuehl":"gelangweilt"}"#))
+        XCTAssertEqual(Set(LumiEmotion.allCases.map(\.scriptName)), ["joy", "sad", "wonder", "mad", "fear", "love", "neutral"])
+    }
+
     @MainActor
     func testAgentToolNamesAreAllUnderstood() {
         let samples = [
             "set_mood": #"{"mood":"happy"}"#,
             "lumi_bewegung": #"{"bewegung":"fliegen"}"#,
+            "lumi_gefuehl": #"{"gefuehl":"froh","staerke":0.7}"#,
             "lumi_gesicht": #"{"gesicht":"lachen"}"#,
             "set_story_title": #"{"title":"Fips"}"#,
             "remember_fact": #"{"fact":"Mag Igel"}"#,

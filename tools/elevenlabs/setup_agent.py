@@ -48,29 +48,50 @@ TOOLS = [
     },
     {
         "name": "lumi_bewegung",
-        "description": "Lässt Lumi sich sichtbar bewegen: drehen (Pirouette), fliegen (kurz hochfliegen), huepfen (Freudenhüpfer), fluegel_schlagen. Aufrufen, wenn das Kind darum bittet, und ab und zu von selbst, wenn es passt.",
+        "description": (
+            "Lässt Lumi sich sichtbar bewegen (3D-Figur). Eine einzelne Bewegung mit bewegung. "
+            "Für mehrere Schritte hintereinander bewegung=folge und befehl als kurzer deutscher Satz, "
+            "z. B. \"hüpf zweimal nach links, dreh dich und flieg nach oben\". "
+            "Aufrufen, wenn das Kind darum bittet, und ab und zu von selbst, wenn es passt."
+        ),
         "expects_response": False,
         "properties": {
             "bewegung": {
                 "type": "string",
-                "description": "Welche Bewegung",
-                "enum": ["drehen", "fliegen", "huepfen", "fluegel_schlagen"],
-            }
+                "description": "Welche Bewegung (folge = mehrere Schritte aus befehl)",
+                "enum": [
+                    "folge", "drehen", "fliegen", "rundflug", "huepfen", "links_huepfen", "rechts_huepfen",
+                    "zur_mitte_huepfen", "fluegel_schlagen", "winken", "nicken", "kopf_schuetteln", "blinzeln",
+                    "zuhoeren", "kuscheln", "troesten", "abheben", "landen", "nach_oben", "nach_unten",
+                    "nach_links", "nach_rechts", "zur_mitte", "nickerchen", "licht_an", "licht_aus",
+                ],
+            },
+            "befehl": {
+                "type": "string",
+                "description": "Nur bei bewegung=folge: Schritte als kurzer deutscher Satz, höchstens 160 Zeichen",
+            },
         },
         "required": ["bewegung"],
     },
     {
-        "name": "lumi_gesicht",
-        "description": "Zeigt Lumis Gesichtsausdruck passend zu dem, was sie gerade sagt oder fühlt.",
+        "name": "lumi_gefuehl",
+        "description": (
+            "Zeigt Lumis Gefühl mit Gesicht und Körper und hält es, während sie spricht. "
+            "ruhig beendet das Gefühl. Stärke 0.2 (leicht) bis 1 (deutlich)."
+        ),
         "expects_response": False,
         "properties": {
-            "gesicht": {
+            "gefuehl": {
                 "type": "string",
-                "description": "Gesichtsausdruck",
-                "enum": ["ruhig", "froh", "lachen", "traurig", "muede", "wach", "neugierig", "ueberrascht", "nachdenklich", "schuechtern"],
-            }
+                "description": "Gefühl",
+                "enum": ["froh", "traurig", "staunen", "wuetend", "aengstlich", "lieb", "ruhig"],
+            },
+            "staerke": {
+                "type": "number",
+                "description": "Stärke von 0.2 bis 1, meist 0.5 bis 0.8",
+            },
         },
-        "required": ["gesicht"],
+        "required": ["gefuehl"],
     },
     {
         "name": "set_story_title",
