@@ -47,6 +47,8 @@ final class Lumi3DFigure: LumiPuppetControlling {
     @ObservationIgnored private var startsAsleep: Bool
     @ObservationIgnored private(set) var isAsleep: Bool
     @ObservationIgnored private(set) var isSpeaking = false
+    /// Eine Bewegung läuft (Flug, Hüpfer, Winken …). Plaudern und Lauschen unterbrechen sie nicht.
+    @ObservationIgnored private(set) var isPerforming = false
     @ObservationIgnored private(set) var lighting: LumiLighting
     @ObservationIgnored private var allowsTouches = false
 
@@ -60,6 +62,12 @@ final class Lumi3DFigure: LumiPuppetControlling {
         if !isAvailable {
             Self.logger.info("Lumi.html fehlt im Bundle – Lumi bleibt bei Rive oder Video.")
         }
+    }
+
+    /// Legt die WebView schon beim App-Start an, damit Lumi geladen ist, bevor der Bildschirm erscheint.
+    func prepare() {
+        guard isAvailable, !hasFailed else { return }
+        _ = webView
     }
 
     /// Die Ansicht der Figur. Wird beim ersten Zugriff angelegt und lädt `Lumi.html`.
@@ -100,16 +108,17 @@ final class Lumi3DFigure: LumiPuppetControlling {
     }
 
     func setListening(_ isListening: Bool) {
-        guard isListening, !isAsleep, !isSpeaking else { return }
-        run([.listen])
+        guard isListening, !isAsleep, !isSpeaking, !isPerforming else { return }
+        runAmbient(.listen)
     }
 
     func setSpeaking(_ isSpeaking: Bool) {
         guard isSpeaking != self.isSpeaking else { return }
         self.isSpeaking = isSpeaking
-        if isSpeaking, !isAsleep {
+        if isSpeaking, !isAsleep, !isPerforming {
             // Plaudern bewegt Kopf und Körper; den Schnabel steuert der echte Stimmpegel.
-            run([.speak])
+            // Läuft gerade eine Bewegung (z. B. ein Flug), plaudert Lumi erst nach der Landung.
+            runAmbient(.speak)
         } else if !isSpeaking {
             call(.setVoice, [0])
         }
@@ -131,11 +140,11 @@ final class Lumi3DFigure: LumiPuppetControlling {
         case .ueberrascht:
             call(.feel, ["wonder", 1])
         case .nachdenklich:
-            run([.listen])
+            if !isPerforming { runAmbient(.listen) }
         case .schuechtern:
             call(.feel, ["love", 0.5])
         case .muede:
-            run([.blink])
+            if !isPerforming { runAmbient(.blink) }
         }
     }
 
@@ -154,7 +163,14 @@ final class Lumi3DFigure: LumiPuppetControlling {
             isAsleep = false
             run([.wake])
         }
-        call(.hear, [command])
+        // Bis `action`/`idle` zurückkommen, gilt der Befehl als laufende Bewegung.
+        isPerforming = true
+        call(.hear, [command]) { [weak self] understood in
+            // Nichts verstanden: Lumi bleibt frei zum Plaudern
+            if understood as? Bool != true {
+                self?.isPerforming = false
+            }
+        }
         return true
     }
 
@@ -189,10 +205,19 @@ final class Lumi3DFigure: LumiPuppetControlling {
         switch type {
         case "ready":
             becomeReady()
+        case "action":
+            let active = event["active"] as? String ?? ""
+            isPerforming = !Self.ambientActions.contains(active)
         case "idle":
-            // Spricht Lumi noch, plaudert sie weiter.
-            if isSpeaking, !isAsleep {
-                run([.speak])
+            // Zwischen zwei Schritten einer Folge ist Lumi noch beschäftigt.
+            guard event["busy"] as? Bool != true else { return }
+            isPerforming = false
+            if event["airborne"] as? Bool == true, !isAsleep {
+                // Nie in der Luft hängen bleiben
+                run([.land])
+            } else if isSpeaking, !isAsleep {
+                // Spricht Lumi noch, plaudert sie weiter.
+                runAmbient(.speak)
             }
         case "error":
             fail("Lumi.html meldet einen Fehler: \(event["message"] as? String ?? "ohne Angabe")")
@@ -230,6 +255,7 @@ final class Lumi3DFigure: LumiPuppetControlling {
         call(.shadow, [true])
         call(.interactive, [allowsTouches])
         applyLighting()
+        isPerforming = false
         if startsAsleep, isAsleep {
             // Beim App-Start schnell einschlafen und erst dann zeigen
             startsAsleep = false
@@ -261,11 +287,21 @@ final class Lumi3DFigure: LumiPuppetControlling {
         call(.lamp, [lighting.lantern ? 1 : 0])
     }
 
+    /// Bewegungen, die eine laufende Bewegung nie unterbrechen.
+    private static let ambientActions: Set<String> = ["", LumiStep.speak.rawValue, LumiStep.listen.rawValue, LumiStep.blink.rawValue]
+
+    /// Bewegungsfolge: läuft bis zum Ende, Plaudern wartet so lange.
     private func run(_ steps: [LumiStep]) {
+        isPerforming = true
         call(.run, [steps.map(\.rawValue)])
     }
 
-    private func call(_ function: Function, _ arguments: [Any]) {
+    /// Plaudern, Lauschen, Blinzeln: nur, wenn gerade keine Bewegung läuft.
+    private func runAmbient(_ step: LumiStep) {
+        call(.run, [[step.rawValue]])
+    }
+
+    private func call(_ function: Function, _ arguments: [Any], then completion: (@MainActor (Any?) -> Void)? = nil) {
         guard isAvailable, !hasFailed else { return }
         guard isReady, let webView = webViewStorage else {
             if function != .setVoice {
@@ -275,8 +311,12 @@ final class Lumi3DFigure: LumiPuppetControlling {
         }
         let script = "const L = window.Lumi; if (!L || typeof L[name] !== 'function') { return false; } return L[name](...args);"
         webView.callAsyncJavaScript(script, arguments: ["name": function.rawValue, "args": arguments], in: nil, in: .page) { result in
-            if case .failure(let error) = result {
+            switch result {
+            case .success(let value):
+                MainActor.assumeIsolated { completion?(value) }
+            case .failure(let error):
                 Self.logger.notice("Lumi.\(function.rawValue, privacy: .public) fehlgeschlagen: \(error.localizedDescription, privacy: .public)")
+                MainActor.assumeIsolated { completion?(nil) }
             }
         }
     }
@@ -383,6 +423,22 @@ struct Lumi3DView: UIViewRepresentable {
 /// `Lumi.html` V8 skaliert die Figur mit `base = min(h / 526, w / 456)` und stellt sie auf
 /// `ground = min(0,934 · h, 0,49 · h + 209 · base)` (Pixel von oben). Daraus ergibt sich Rahmen und Höhe.
 enum Lumi3DStageLayout {
+    /// Lage des Standbilds „Lumi schläft“ (`Lumi3DSchlaf`, aus `Lumi.html` gerendert bei 312 × 810 pt):
+    /// links, Breite, oberer Rand und Höhe als Anteil der WebView-Breite, oben relativ zur Bodenlinie.
+    static let sleepingPicture = (x: CGFloat(0.1197), width: CGFloat(0.7618), top: CGFloat(-0.8576), height: CGFloat(0.8964))
+
+    /// Rahmen des Standbilds im Bildschirm für einen WebView-Rahmen.
+    static func sleepingPictureFrame(for frame: CGRect) -> CGRect {
+        let ground = frame.minY + ground(in: frame.size)
+        let picture = sleepingPicture
+        return CGRect(
+            x: frame.minX + picture.x * frame.width,
+            y: ground + picture.top * frame.width,
+            width: picture.width * frame.width,
+            height: picture.height * frame.width
+        )
+    }
+
     static let unitsWide: CGFloat = 456
     static let unitsHigh: CGFloat = 526
     static let feetUnits: CGFloat = 209
