@@ -21,6 +21,14 @@ Einträge anderer nie löschen oder umschreiben; Erledigtes in der Aufgabenliste
 
 ## Einträge
 
+### 20.12.2026, 13:40 – Claude – 0.9.1: Fixes nach Hans' Bildschirmvideo
+
+- Agent aktualisiert (PR #1 gemergt, Workflow „ElevenLabs-Agent aktualisieren“ grün): kennt jetzt alle Bewegungen, `folge` + `befehl` und `lumi_gefuehl`.
+- **Lumi fehlte beim Start ~3 s** (WebGL lädt): Standbild `Lumi3DSchlaf` (aus `Lumi.html` gerendert, schlafend, Nachtlicht) steht bis zum Einblenden an derselben Stelle; die WebView wird schon beim App-Start angelegt (`prepare()`).
+- **Lumi blieb oben in der Luft hängen:** Plaudern (`speak`) hat einen laufenden Flug unterbrochen und sich danach immer wieder selbst gestartet. Jetzt warten Plaudern/Lauschen, bis eine Bewegung fertig ist (`isPerforming` aus den `action`/`idle`-Ereignissen); ist Lumi beim Leerlauf noch in der Luft, landet sie.
+- Version 0.9.1 (12).
+
+
 ### 20.12.2026, 11:25 – Claude – Ergebnis 0.9.0 (11): Build, Tests, .ipa
 
 - Repo von Hans kurz öffentlich geschaltet (Actions-Abrechnung gesperrt). iOS Build per Dispatch (Lauf 50611687364): Kompilieren grün, Unit-Tests grün, Screenshots im Release `ci-screens-lumi-animation-v2-claude-3d`. Erster Lauf scheiterte nur an einem Test-Tippfehler (Zeilenumbruch im JSON-Beispiel), behoben.

@@ -20,7 +20,10 @@ struct LUMIApp: App {
 
         // Lumi als 3D-Figur (`Lumi.html`, Lumi V8). Rückfall: Rive-Figur, sonst Video.
         let engine = LumiVideoEngine()
-        engine.attach(figure: Lumi3DFigure(startsAsleep: !DebugLaunchOptions.skipsSleepScreen))
+        let figure = Lumi3DFigure(startsAsleep: !DebugLaunchOptions.skipsSleepScreen)
+        engine.attach(figure: figure)
+        // Schon beim Start laden, nicht erst wenn der Schlafbildschirm erscheint
+        figure.prepare()
         _videoEngine = State(initialValue: engine)
     }
 

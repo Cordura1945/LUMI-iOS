@@ -15,6 +15,17 @@ final class TreeHouseStageTests: XCTestCase {
         }
     }
 
+    /// Das Standbild „Lumi schläft“ steht mittig auf dem Teppich, genau wie die geladene 3D-Figur.
+    func testSleepingPictureStandsWhereTheFigureStands() {
+        let screen = CGSize(width: 390, height: 844)
+        let frame = Lumi3DStageLayout.frame(in: screen, groundY: TreeHouse.groundY(in: screen))
+        let picture = Lumi3DStageLayout.sleepingPictureFrame(for: frame)
+        let ground = frame.minY + Lumi3DStageLayout.ground(in: frame.size)
+        XCTAssertEqual(picture.midX, screen.width / 2, accuracy: 1)
+        XCTAssertEqual(picture.maxY, ground + 0.0388 * frame.width, accuracy: 1, "Füße mit Schatten auf der Bodenlinie")
+        XCTAssertEqual(picture.width / picture.height, 713.0 / 839.0, accuracy: 0.01, "Seitenverhältnis des Bildes")
+    }
+
     func testCarpetSitsAtTheGivenShareOfTheBackdrop() {
         // iPhone mit dem Seitenverhältnis der Kulisse: genau 64 %
         let screen = CGSize(width: 1170 / 3, height: 2535 / 3)

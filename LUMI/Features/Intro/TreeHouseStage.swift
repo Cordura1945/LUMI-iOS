@@ -80,11 +80,21 @@ struct Lumi3DStage: View {
     var body: some View {
         GeometryReader { geometry in
             let frame = Lumi3DStageLayout.frame(in: geometry.size, groundY: TreeHouse.groundY(in: geometry.size))
-            Lumi3DView(figure: figure)
-                .frame(width: frame.width, height: frame.height)
-                .position(x: frame.midX, y: frame.midY)
-                .opacity(figure.isShown ? 1 : 0)
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.8), value: figure.isShown)
+            let picture = Lumi3DStageLayout.sleepingPictureFrame(for: frame)
+            ZStack(alignment: .topLeading) {
+                // Bis die 3D-Figur geladen ist, schläft Lumi als Standbild auf dem Teppich.
+                Image("Lumi3DSchlaf")
+                    .resizable()
+                    .frame(width: picture.width, height: picture.height)
+                    .position(x: picture.midX, y: picture.midY)
+                    .opacity(figure.isShown ? 0 : 1)
+
+                Lumi3DView(figure: figure)
+                    .frame(width: frame.width, height: frame.height)
+                    .position(x: frame.midX, y: frame.midY)
+                    .opacity(figure.isShown ? 1 : 0)
+            }
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: figure.isShown)
         }
         .ignoresSafeArea()
     }
