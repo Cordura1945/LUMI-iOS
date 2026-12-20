@@ -140,6 +140,12 @@ jobs:
           shot 15_baumhaus_nacht_wach -LUMISeedDemoProfiles -LUMISkipIntro -LUMIDaytime 0 -LUMIRealtimeDemo greeting
           shot 16_baumhaus_regen -LUMISeedDemoProfiles -LUMISkipIntro -LUMIDaytime 1 -LUMIWeather rain -LUMIRealtimeDemo greeting
           shot 17_baumhaus_schnee_nacht -LUMISeedDemoProfiles -LUMISkipIntro -LUMIDaytime 0 -LUMIWeather snow -LUMIRealtimeDemo greeting
+          # Startbildschirm ohne Gespräch und die vier Spielwelten
+          shot 18_startbildschirm -LUMISeedDemoProfiles -LUMISkipIntro -LUMIDaytime 1 -LUMIWeather clear
+          shot 19_wolkenland -LUMISeedDemoProfiles -LUMISkipIntro -LUMIPlace wolkenland -LUMIRealtimeDemo greeting
+          shot 20_fluesterwald -LUMISeedDemoProfiles -LUMISkipIntro -LUMIPlace fluesterwald -LUMIRealtimeDemo greeting
+          shot 21_maerchendorf -LUMISeedDemoProfiles -LUMISkipIntro -LUMIPlace maerchendorf -LUMIRealtimeDemo greeting
+          shot 22_geheimes_baumhaus -LUMISeedDemoProfiles -LUMISkipIntro -LUMIPlace geheimes_baumhaus -LUMIRealtimeDemo greeting
 
           shot 05_eltern_rechenaufgabe -LUMIStartScreen gate
           shot 06_elternbereich -LUMISeedDemoProfiles -LUMIStartScreen parents

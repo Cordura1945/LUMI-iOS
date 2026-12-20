@@ -79,12 +79,14 @@ struct TreeHouseBackdrop: View {
 /// Die 3D-Lumi, so gestellt, dass ihre Füße auf dem Teppich der Kulisse stehen.
 struct Lumi3DStage: View {
     let figure: Lumi3DFigure
+    /// Bodenhöhe der Kulisse (Anteil der Bildhöhe)
+    var groundFraction: CGFloat = TreeHouse.groundFraction
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geometry in
-            let frame = Lumi3DStageLayout.frame(in: geometry.size, groundY: TreeHouse.groundY(in: geometry.size))
+            let frame = Lumi3DStageLayout.frame(in: geometry.size, groundY: TreeHouse.groundY(in: geometry.size, fraction: groundFraction))
             let picture = Lumi3DStageLayout.sleepingPictureFrame(for: frame)
             ZStack(alignment: .topLeading) {
                 // Bis die 3D-Figur geladen ist, schläft Lumi als Standbild auf dem Teppich.

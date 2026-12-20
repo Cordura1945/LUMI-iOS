@@ -66,8 +66,19 @@ final class AwakeLumiModel {
 
     // MARK: - Start & Ende
 
+    /// Lumi soll auf etwas reagieren (Welt, Spiel). Läuft noch kein Gespräch, beginnt es damit.
+    func tell(_ note: String) {
+        guard !isStopped else { return }
+        if let conversation, mode == .talking {
+            conversation.tellLumi(note)
+        } else if mode == .waiting {
+            Task { await begin(note: note) }
+        }
+    }
+
     /// Sucht das Kind, das gerade zuhört, und beginnt das Gespräch.
-    func begin() async {
+    /// `note` spricht Lumi nach ihrer Begrüßung an (z. B. „Ihr seid im Wolkenland“).
+    func begin(note: String? = nil) async {
         guard mode == .waiting, !isStopped else { return }
 
         do {
@@ -87,6 +98,9 @@ final class AwakeLumiModel {
         }
         conversation = model
         mode = .talking
+        if let note {
+            model.tellLumi(note)
+        }
         await model.start(childID: childID)
     }
 

@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 @testable import LUMI
 
 final class TreeHouseStageTests: XCTestCase {
@@ -81,5 +82,23 @@ final class TreeHouseStageTests: XCTestCase {
         let morning = (0..<100).map { Lumi3DFigure.habit(hour: 10, inConversation: true, roll: Double($0) / 100) }
         XCTAssertGreaterThan(evening.filter { $0 == .yawn }.count, morning.filter { $0 == .yawn }.count, "Abends gähnt Lumi öfter")
         XCTAssertTrue((0..<100).map { Lumi3DFigure.habit(hour: 10, inConversation: false, roll: Double($0) / 100) }.contains(.window))
+    }
+
+    func testWorldsAreSortedUnderPlayAndLearn() {
+        XCTAssertEqual(LumiPlace.places(in: .play), [.wolkenland, .geheimesBaumhaus])
+        XCTAssertEqual(LumiPlace.places(in: .learn), [.fluesterwald, .maerchendorf])
+        for place in LumiPlace.allCases {
+            XCTAssertFalse(place.arrivalNote.isEmpty)
+            XCTAssertNotNil(UIImage(named: place.imageName, in: Bundle(for: LumiVideoEngine.self), with: nil), "Kulisse \(place.imageName) fehlt")
+            XCTAssertGreaterThan(place.groundFraction, 0.6)
+            XCTAssertLessThan(place.groundFraction, 0.8)
+        }
+        XCTAssertEqual(LumiPlace(rawValue: "geheimes_baumhaus"), .geheimesBaumhaus)
+    }
+
+    func testWorldEventsBecomeHintsForLumi() {
+        XCTAssertTrue(LumiWorldEvent.cloudCollected(3).note.contains("freudensprung"))
+        XCTAssertTrue(LumiWorldEvent.fairyTale(["einen Schlüssel", "einen Frosch", "den Mond"]).note.contains("einen Schlüssel, einen Frosch, den Mond"))
+        XCTAssertTrue(LumiWorldEvent.leafLifted(frog: true).note.contains("Frosch"))
     }
 }

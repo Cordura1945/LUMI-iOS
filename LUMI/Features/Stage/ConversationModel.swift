@@ -248,6 +248,10 @@ final class ConversationModel {
             video.switchLoop(to: .speaking)
         case .lumiFinishedSpeaking:
             activity = .listening
+            if !hasGreeted {
+                hasGreeted = true
+                flushPendingNotes()
+            }
             if phase == .closing {
                 storyStartTask?.cancel()
                 end(closingEndReason)
@@ -453,6 +457,30 @@ final class ConversationModel {
         } catch {
             Self.logger.error("Dauer nicht gespeichert: \(error.localizedDescription, privacy: .public)")
         }
+    }
+
+    // MARK: - Hinweise aus Welten und Spielen
+
+    /// Hinweise, die erst nach Lumis Begrüßung gesprochen werden sollen (z. B. „Ihr seid im Wolkenland“).
+    private var pendingNotes: [String] = []
+    private var hasGreeted = false
+
+    /// Lumi soll auf etwas reagieren (Welt betreten, Wolke gesammelt, Märchen-Bilder gewählt).
+    /// Vor der Begrüßung wird der Hinweis gemerkt und danach gesprochen.
+    func tellLumi(_ note: String) {
+        guard !hasLeft else { return }
+        if hasGreeted, phase == .live, let session {
+            session.sendSystemNote(note)
+        } else {
+            pendingNotes.append(note)
+        }
+    }
+
+    private func flushPendingNotes() {
+        guard hasGreeted, phase == .live, let session, !pendingNotes.isEmpty else { return }
+        // Mehrere Hinweise als einer, damit Lumi nur einmal antwortet
+        session.sendSystemNote(pendingNotes.joined(separator: " "))
+        pendingNotes.removeAll()
     }
 
     // MARK: - Berührungen
