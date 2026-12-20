@@ -26,8 +26,7 @@ final class LumiToolParserTests: XCTestCase {
 
     func testFreeMovementCommand() throws {
         XCTAssertEqual(
-            try LumiToolParser.parse(name: "lumi_bewegung", arguments: #"{"bewegung":"folge","befehl":"Hüpf zweimal nach links
-und dreh dich"}"#),
+            try LumiToolParser.parse(name: "lumi_bewegung", arguments: #"{"bewegung":"folge","befehl":"Hüpf zweimal nach links\nund dreh dich"}"#),
             .command("Hüpf zweimal nach links und dreh dich")
         )
         let tooLong = String(repeating: "hüpf ", count: 40)
