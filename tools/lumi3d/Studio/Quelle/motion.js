@@ -82,14 +82,22 @@ function controller(){
  const dur={cuddle:2.48,pursue:Infinity,approach:1.55,joy:3.12,wonder:3.65,comfort:5.38,sad:4.65,mad:3.65,fear:3.66,love:4.15,neutral:.53,night:1.04,day:1.04,spin:2.23,fly:1.58,land:1.88,up:1.84,down:1.59,left:1.77,right:1.97,center:1.54,wave:2.48,blink:.48,nod:1.48,no:1.68,listen:2.85,speak:3.1,sleep:1.58,wake:1,on:.48,off:.48,flap:2.23,turn:.47,hop:.8,hopLeft:.67,hopCenter:.67,hopRight:.67,stop:.1};
  let t=0,time=0,x=0,y=0,spin=0,sleep=0,air=0,q=[],act='',from={},lag=0,vel=0,prevTilt=0,look=0,pitch=0,tilt=0,phase=0,nextBlink=2.3,nextLook=1.6,interest=0,high=0,blink=0,light=.98,pulse=1,touch=0,flutter=0,bank=0,heading=0,settle=0,lead=0,arc=0,drive=0,cam=0,stepFeet=0;
  // Expressions blend independently of locomotion, speech and sleep.
- let held='',intensity=1;
+ let held='',intensity=1,blendMap=null;
  const weights=Object.fromEntries(feelings.map(k=>[k,0]));
  const isFeeling=k=>feelings.includes(k);
  for(const name of feelings)dur['say_'+name]=dur.speak;
  function setEmotion(name='',strength=intensity){
   if(name==='neutral'||name===null)name='';
   if(name!==''&&!isFeeling(name)||!Number.isFinite(strength))return false;
-  held=name;intensity=clamp(strength);return true
+  held=name;blendMap=null;intensity=clamp(strength);return true
+ }
+ // Mehrere Gefühle zugleich, z. B. {sad:.5,love:.5}; die Gewichte gleiten wie bei setEmotion weich hinüber.
+ function setBlend(map){
+  if(!map||typeof map!=='object')return false;
+  const out={};let any=false;
+  for(const k of Object.keys(map)){if(!isFeeling(k))return false}
+  for(const k of feelings){const v=Number(map[k]||0);if(!Number.isFinite(v)||v<0)return false;if(v>0){out[k]=clamp(v);any=true}}
+  held='';blendMap=any?out:null;intensity=1;return true
  }
  function feel(name,keep=false,strength=intensity){
   if(!isFeeling(name)||!setEmotion(keep?name:'',strength))return false;
@@ -181,7 +189,7 @@ function controller(){
  }
  // Feed a 0..1 audio envelope to animate the beak without microphone access.
  function setVoice(level){voiceTarget=Number.isFinite(level)?clamp(level):0;voiceHold=.12}
- let api={setEmotion,feel,relax,get emotion(){return held},get intensity(){return intensity},turnBy,hopSide,pet,flyPath,setVoice,faceFront,follow,finishFollow,demo,night:false,auto:true,lamp:1,manual:{},speed:1,angle:0,run,step,stop,point,reset,
+ let api={setEmotion,setBlend,get blend(){return blendMap?{...blendMap}:null},feel,relax,get emotion(){return held},get intensity(){return intensity},turnBy,hopSide,pet,flyPath,setVoice,faceFront,follow,finishFollow,demo,night:false,auto:true,lamp:1,manual:{},speed:1,angle:0,run,step,stop,point,reset,
  get active(){return act},get remaining(){return q.slice()},get airborne(){return y>.01||act==='fly'||act==='up'},get asleep(){return sleep>.5},get busy(){return !!(act||q.length)}};
  function point(h,k){interest=h;high=k;touch=2.8;nextLook=t+3.3}
  function stop(){
@@ -191,7 +199,7 @@ function controller(){
   transition=lastPose;elapsed=0;drop=prevHop;
   api.angle+=spin;align=spin=pendingTurn=turnStep=turnStrength=0;q=[];act='';time=0;routeU=0
  }
- function reset(){stop();held='';intensity=1;for(let k of feelings)weights[k]=0;groundX=0;transition=lastPose=null;drop=prevHop=eyeX=eyeY=effort=brake=swoop=preen=ax=ay=vx=vy=0;voice=voiceTarget=voiceHold=0;api.night=false;cam=lead=arc=drive=stepFeet=prevTilt=x=y=air=flutter=sleep=heading=bank=lag=vel=tilt=look=pitch=settle=interest=high=touch=0;api.angle=0;api.manual={};api.lamp=1;api.auto=true;api.speed=1;nextBlink=t+2;nextLook=t+2}
+ function reset(){stop();held='';blendMap=null;intensity=1;for(let k of feelings)weights[k]=0;groundX=0;transition=lastPose=null;drop=prevHop=eyeX=eyeY=effort=brake=swoop=preen=ax=ay=vx=vy=0;voice=voiceTarget=voiceHold=0;api.night=false;cam=lead=arc=drive=stepFeet=prevTilt=x=y=air=flutter=sleep=heading=bank=lag=vel=tilt=look=pitch=settle=interest=high=touch=0;api.angle=0;api.manual={};api.lamp=1;api.auto=true;api.speed=1;nextBlink=t+2;nextLook=t+2}
  function run(steps){
   if(typeof steps==='string')steps=[steps];
   steps=steps.filter(k=>Object.hasOwn(dur,k));if(!steps.length)return;
@@ -201,7 +209,7 @@ function controller(){
  }
  function start(){
   act=q.shift()||'';time=0;
-  if(act==='neutral')held='';
+  if(act==='neutral'){held='';blendMap=null}
   if(act=='stop'){stop();return}
   if(sleep>.5&&!['','wake','sleep','on','off','day','night'].includes(act)){q.unshift(act);act='wake'}
   if((act=='sleep'||groundSteps.includes(act))&&y>.01){q.unshift(act);act='land'}
@@ -231,7 +239,7 @@ function controller(){
   const envelope=showing?windowed(0,attack,.84,1):0;
   const soothe=comforting?beat(.62,.85):0;
   for(const name of feelings){
-   const base=held===name?1:0;
+   const base=blendMap?(blendMap[name]||0):held===name?1:0;
    let goal=mix(base,name===reaction?1:0,envelope);
    if(comforting)goal+=envelope*soothe*((name==='love'?.76:0)-(name==='sad'?1:0));
    let amt=goal*intensity*(1-sleep);

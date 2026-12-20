@@ -42,6 +42,8 @@ protocol LumiRealtimeSession: AnyObject {
     func sendChildText(_ text: String)
     /// Unsichtbarer Hinweis an Lumi (z. B. „Zeit ist fast um“).
     func sendSystemNote(_ text: String)
+    /// Stiller Hinweis für die KI (z. B. eine Berührung), ohne dass sie sofort antwortet.
+    func sendContext(_ text: String)
     /// Lumis Stimme sofort stoppen.
     func interruptLumi()
     func stop()

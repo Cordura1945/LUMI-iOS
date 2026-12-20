@@ -48,6 +48,12 @@ protocol LumiPuppetControlling: AnyObject {
     func setVoiceLevel(_ level: Double)
     /// Licht im Baumhaus und Bauchlampe.
     func setLighting(_ lighting: LumiLighting)
+    /// Mehrere Gefühle zugleich (0…1 je Gefühl). `false`, wenn die Figur das nicht kann.
+    func blend(_ mix: [LumiEmotion: Double]) -> Bool
+    /// Blickziel: x und y von -1 (links/unten) bis 1 (rechts/oben).
+    func look(x: Double, y: Double)
+    /// Bauchlampe stufenlos (0…1), unabhängig vom Licht der Szene.
+    func setLanternLevel(_ level: Double)
 }
 
 extension LumiPuppetControlling {
@@ -56,6 +62,9 @@ extension LumiPuppetControlling {
     func express(_ emotion: LumiEmotion, strength: Double) -> Bool { false }
     func setVoiceLevel(_ level: Double) {}
     func setLighting(_ lighting: LumiLighting) {}
+    func blend(_ mix: [LumiEmotion: Double]) -> Bool { false }
+    func look(x: Double, y: Double) {}
+    func setLanternLevel(_ level: Double) {}
 }
 
 /// Übersetzt Lumis bisherige Video-Befehle (Clips und Schleifen) in Signale für die Rive-Figur.
@@ -73,6 +82,14 @@ final class LumiPuppetDirector {
     private var moodResetTask: Task<Void, Never>?
     private var emotionResetTask: Task<Void, Never>?
     private(set) var currentEmotion: LumiEmotion = .ruhig
+    /// Zuletzt gezeigtes Verhalten (für Tests und Rückmeldungen)
+    private(set) var currentBehavior: LumiBehavior?
+    /// Licht der Szene, auf das Lumi nach einem Verhalten zurückkehrt
+    private(set) var sceneLighting: LumiLighting?
+    /// Zimmer abdunkeln (0 … 0,45); die Bühne legt dann einen dunklen Schleier über die Kulisse.
+    var onRoomDimming: ((Double) -> Void)?
+    /// Berührung der Figur (für Haptik und die Gesprächs-KI)
+    var onTouch: ((LumiTouchZone) -> Void)?
 
     init(puppet: LumiPuppetControlling? = nil) {
         self.puppet = puppet
@@ -170,12 +187,7 @@ final class LumiPuppetDirector {
         }
         currentEmotion = emotion
         guard emotion != .ruhig else { return true }
-        emotionResetTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(Self.emotionHoldSeconds))
-            guard !Task.isCancelled, let self, self.currentEmotion == emotion else { return }
-            self.currentEmotion = .ruhig
-            _ = self.puppet?.express(.ruhig, strength: 1)
-        }
+        scheduleRelax(after: Self.emotionHoldSeconds, emotion: emotion)
         return true
     }
 
@@ -194,7 +206,84 @@ final class LumiPuppetDirector {
 
     /// Licht im Baumhaus (Tag/Nacht, Bauchlampe).
     func light(_ lighting: LumiLighting) {
+        sceneLighting = lighting
         puppet?.setLighting(lighting)
+    }
+
+    /// Mehrere Gefühle zugleich, z. B. traurig 0,4 und lieb 0,6. Ohne 3D zeigt die Figur das stärkste.
+    @discardableResult
+    func feel(mix: [LumiEmotion: Double]) -> Bool {
+        guard let puppet else { return false }
+        let clean = mix.filter { $0.value > 0 && $0.key != .ruhig }
+        guard let strongest = clean.max(by: { $0.value < $1.value })?.key else {
+            return feel(.ruhig, strength: 1)
+        }
+        guard puppet.blend(clean) else {
+            setMood(strongest.puppetMood, hold: false)
+            return true
+        }
+        currentEmotion = strongest
+        scheduleRelax(after: Self.emotionHoldSeconds, emotion: strongest)
+        return true
+    }
+
+    /// Ganzer Verhaltensablauf (3D-Figur). Ohne 3D zeigt die Figur das passende Gesicht.
+    @discardableResult
+    func behave(_ behavior: LumiBehavior) -> Bool {
+        guard let puppet else { return false }
+        currentBehavior = behavior
+        var played = false
+        var shownEmotion: LumiEmotion?
+        for step in behavior.steps {
+            switch step {
+            case .lookAtChild:
+                puppet.look(x: 0, y: 0.35)
+            case .lookUp:
+                puppet.look(x: -0.25, y: 1)
+            case .blend(let mix):
+                if puppet.blend(mix) {
+                    shownEmotion = mix.max(by: { $0.value < $1.value })?.key
+                }
+            case .relax:
+                _ = puppet.express(.ruhig, strength: 1)
+            case .lantern(let level):
+                puppet.setLanternLevel(level)
+            case .room(let level):
+                onRoomDimming?(min(max(level, 0), 0.45))
+            case .moves(let steps):
+                played = puppet.play(steps) || played
+            }
+        }
+        if !behavior.keepsRoomDimmed, !behavior.steps.contains(where: { if case .room = $0 { return true } else { return false } }) {
+            onRoomDimming?(0)
+        }
+        guard played else {
+            // Rive oder Video: wenigstens das passende Gesicht
+            setMood(behavior.fallbackMood, hold: false)
+            return true
+        }
+        currentEmotion = shownEmotion ?? .ruhig
+        scheduleRelax(after: Self.emotionHoldSeconds, emotion: currentEmotion)
+        return true
+    }
+
+    /// Berührung der 3D-Figur weiterreichen.
+    func touched(_ zone: LumiTouchZone) {
+        onTouch?(zone)
+    }
+
+    /// Nach einer Weile wieder ruhig werden und das Licht der Szene übernehmen.
+    private func scheduleRelax(after seconds: TimeInterval, emotion: LumiEmotion) {
+        emotionResetTask?.cancel()
+        emotionResetTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled, let self, self.currentEmotion == emotion else { return }
+            self.currentEmotion = .ruhig
+            _ = self.puppet?.express(.ruhig, strength: 1)
+            if let lighting = self.sceneLighting {
+                self.puppet?.setLighting(lighting)
+            }
+        }
     }
 
     /// Setzt einen Gesichtsausdruck. Kurze Ausdrücke kehren nach `moodHoldSeconds` zu „ruhig“ zurück.

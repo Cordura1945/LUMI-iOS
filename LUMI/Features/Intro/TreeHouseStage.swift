@@ -50,6 +50,8 @@ enum TreeHouse {
 struct TreeHouseBackdrop: View {
     /// 1 = Nacht, 0 = Tag
     let night: Double
+    /// Zimmerlicht gedimmt (0 … 0,45), z. B. wenn das Kind müde ist
+    var dimming: Double = 0
 
     var body: some View {
         GeometryReader { geometry in
@@ -61,6 +63,9 @@ struct TreeHouseBackdrop: View {
                     .resizable()
                     .scaledToFill()
                     .opacity(night)
+                Color(red: 0.04, green: 0.06, blue: 0.15)
+                    .opacity(dimming)
+                    .animation(.easeInOut(duration: 2.5), value: dimming)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
             .clipped()

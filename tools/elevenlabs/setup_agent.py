@@ -90,8 +90,38 @@ TOOLS = [
                 "type": "number",
                 "description": "Stärke von 0.2 bis 1, meist 0.5 bis 0.8",
             },
+            "zweites_gefuehl": {
+                "type": "string",
+                "description": "Optional: ein zweites Gefühl, das sich fließend mit dem ersten mischt (z. B. traurig + lieb)",
+                "enum": ["froh", "traurig", "staunen", "wuetend", "aengstlich", "lieb"],
+            },
+            "mischung": {
+                "type": "number",
+                "description": "Anteil des zweiten Gefühls von 0.1 bis 0.9, ohne Angabe halb und halb",
+            },
         },
         "required": ["gefuehl"],
+    },
+    {
+        "name": "lumi_verhalten",
+        "description": (
+            "Ein ganzer, gefühlvoller Ablauf aus Blick, Gefühl, Bewegung und Licht. Rufe es auf, BEVOR du antwortest, "
+            "wenn das Kind etwas Gefühlvolles sagt: liebgehabt (\"Ich hab dich lieb\"), mitgefuehl (traurig, allein, "
+            "niemand spielt mit mir), beruhigen (Angst), kichern (\"Du bist lustig\"), mitmuede (müde, Zimmer wird gedimmt), "
+            "stolz (\"Kannst du fliegen?\"), staunen, nachdenken, freudensprung (große Freude), aufmerksam (zuhören)."
+        ),
+        "expects_response": False,
+        "properties": {
+            "verhalten": {
+                "type": "string",
+                "description": "Welcher Ablauf",
+                "enum": [
+                    "liebgehabt", "mitgefuehl", "beruhigen", "kichern", "mitmuede",
+                    "stolz", "staunen", "nachdenken", "freudensprung", "aufmerksam",
+                ],
+            },
+        },
+        "required": ["verhalten"],
     },
     {
         "name": "set_story_title",

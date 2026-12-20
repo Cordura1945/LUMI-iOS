@@ -33,7 +33,7 @@ struct IntroView: View {
             ZStack(alignment: .top) {
                 if let figure = activeFigure3D {
                     // Lumi V8 (3D) im Baumhaus: nachts Schlafmodus, nach dem Aufwachen je nach Tageszeit
-                    TreeHouseBackdrop(night: TreeHouse.nightAmount(for: step, daytime: wokeInDaylight))
+                    TreeHouseBackdrop(night: TreeHouse.nightAmount(for: step, daytime: wokeInDaylight), dimming: engine.roomDimming)
 
                     Lumi3DStage(figure: figure)
                         .accessibilityElement(children: .ignore)

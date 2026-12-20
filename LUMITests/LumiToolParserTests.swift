@@ -34,6 +34,24 @@ final class LumiToolParserTests: XCTestCase {
         XCTAssertThrowsError(try LumiToolParser.parse(name: "lumi_bewegung", arguments: #"{"bewegung":"folge"}"#))
     }
 
+    func testMixedFeelingsAndBehaviors() throws {
+        XCTAssertEqual(
+            try LumiToolParser.parse(name: "lumi_gefuehl", arguments: #"{"gefuehl":"traurig","zweites_gefuehl":"lieb","mischung":0.6,"staerke":1}"#),
+            .mix([.traurig: 0.4, .lieb: 0.6])
+        )
+        XCTAssertEqual(
+            try LumiToolParser.parse(name: "lumi_gefuehl", arguments: #"{"gefuehl":"froh","zweites_gefuehl":"froh"}"#),
+            .feel(.froh, strength: 0.8),
+            "Zweimal dasselbe Gefühl ist kein Gemisch"
+        )
+        XCTAssertThrowsError(try LumiToolParser.parse(name: "lumi_gefuehl", arguments: #"{"gefuehl":"froh","zweites_gefuehl":"gelangweilt"}"#))
+        for behavior in LumiBehavior.allCases {
+            XCTAssertEqual(try LumiToolParser.parse(name: "lumi_verhalten", arguments: #"{"verhalten":"\#(behavior.rawValue)"}"#), .behave(behavior))
+            XCTAssertFalse(behavior.steps.isEmpty)
+        }
+        XCTAssertThrowsError(try LumiToolParser.parse(name: "lumi_verhalten", arguments: #"{"verhalten":"tanzen"}"#))
+    }
+
     func testFeelingTool() throws {
         XCTAssertEqual(try LumiToolParser.parse(name: "lumi_gefuehl", arguments: #"{"gefuehl":"froh"}"#), .feel(.froh, strength: 0.8))
         XCTAssertEqual(try LumiToolParser.parse(name: "lumi_gefuehl", arguments: #"{"gefuehl":"staunen","staerke":2}"#), .feel(.staunen, strength: 1))
@@ -49,6 +67,7 @@ final class LumiToolParserTests: XCTestCase {
             "set_mood": #"{"mood":"happy"}"#,
             "lumi_bewegung": #"{"bewegung":"fliegen"}"#,
             "lumi_gefuehl": #"{"gefuehl":"froh","staerke":0.7}"#,
+            "lumi_verhalten": #"{"verhalten":"mitgefuehl"}"#,
             "lumi_gesicht": #"{"gesicht":"lachen"}"#,
             "set_story_title": #"{"title":"Fips"}"#,
             "remember_fact": #"{"fact":"Mag Igel"}"#,

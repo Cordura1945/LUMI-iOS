@@ -101,6 +101,9 @@ final class DemoRealtimeSession: LumiRealtimeSession {
         }
     }
 
+    /// Die Demo hat keine KI, Hinweise verfallen.
+    func sendContext(_ text: String) {}
+
     func sendSystemNote(_ text: String) {
         run { session in
             await session.say(

@@ -37,6 +37,9 @@ private final class RecordingFigure: LumiPuppetControlling {
     var feelings: [LumiEmotion] = []
     var voiceLevels: [Double] = []
     var lighting: [LumiLighting] = []
+    var blends: [[LumiEmotion: Double]] = []
+    var looks: [String] = []
+    var lanterns: [Double] = []
 
     func fire(_ trigger: LumiPuppetTrigger) { triggers.append(trigger) }
     func setListening(_ isListening: Bool) {}
@@ -47,6 +50,9 @@ private final class RecordingFigure: LumiPuppetControlling {
     func express(_ emotion: LumiEmotion, strength: Double) -> Bool { feelings.append(emotion); return true }
     func setVoiceLevel(_ level: Double) { voiceLevels.append(level) }
     func setLighting(_ lighting: LumiLighting) { self.lighting.append(lighting) }
+    func blend(_ mix: [LumiEmotion: Double]) -> Bool { blends.append(mix); return true }
+    func look(x: Double, y: Double) { looks.append("\(x),\(y)") }
+    func setLanternLevel(_ level: Double) { lanterns.append(level) }
 }
 
 @MainActor
@@ -176,6 +182,46 @@ final class LumiPuppetDirectorTests: XCTestCase {
         XCTAssertEqual(director.currentEmotion, .staunen)
         XCTAssertEqual(figure.voiceLevels, [0.4])
         XCTAssertEqual(figure.lighting, [.day])
+    }
+
+    /// „Niemand wollte mit mir spielen“: hinschauen, mitfühlend, näher hüpfen, sanft leuchten, lauschen.
+    func testCompassionBehaviorRunsTheWholeSequence() {
+        let figure = RecordingFigure()
+        let director = LumiPuppetDirector(puppet: figure)
+        var dimming: [Double] = []
+        director.onRoomDimming = { dimming.append($0) }
+        XCTAssertTrue(director.behave(.mitgefuehl))
+        XCTAssertEqual(figure.looks, ["0.0,0.35"])
+        XCTAssertEqual(figure.blends, [[.traurig: 0.45, .lieb: 0.55]])
+        XCTAssertEqual(figure.lanterns, [0.55])
+        XCTAssertEqual(figure.played, [[.hopCenter, .listen]])
+        XCTAssertEqual(director.currentBehavior, .mitgefuehl)
+        XCTAssertEqual(director.currentEmotion, .lieb)
+        XCTAssertEqual(dimming, [0], "Das Zimmer wird wieder hell")
+
+        XCTAssertTrue(director.behave(.mitmuede))
+        XCTAssertEqual(dimming.last, 0.35, "Bei Müdigkeit wird das Zimmer gedimmt")
+    }
+
+    func testMixedFeelingsAndTouches() {
+        let figure = RecordingFigure()
+        let director = LumiPuppetDirector(puppet: figure)
+        var touches: [LumiTouchZone] = []
+        director.onTouch = { touches.append($0) }
+        XCTAssertTrue(director.feel(mix: [.staunen: 0.6, .froh: 0.4]))
+        XCTAssertEqual(figure.blends, [[.staunen: 0.6, .froh: 0.4]])
+        XCTAssertEqual(director.currentEmotion, .staunen)
+        director.touched(.belly)
+        XCTAssertEqual(touches, [.belly])
+        XCTAssertNotNil(LumiTouchZone.belly.contextNote)
+        XCTAssertNil(LumiTouchZone.air.contextNote)
+    }
+
+    func testRivePuppetShowsBehaviorAsFace() {
+        XCTAssertTrue(director.behave(.kichern))
+        XCTAssertEqual(puppet.lastMood, .lachen)
+        XCTAssertTrue(director.feel(mix: [.traurig: 0.7, .lieb: 0.3]))
+        XCTAssertEqual(puppet.lastMood, .traurig)
     }
 
     func testFigureComfortsWithItsOwnMove() {

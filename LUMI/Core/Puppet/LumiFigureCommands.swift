@@ -105,3 +105,123 @@ extension LumiMove {
         }
     }
 }
+
+/// Wo das Kind Lumi berührt hat (Ereignis `touch` aus `Lumi.html`).
+enum LumiTouchZone: String, Sendable {
+    /// Mütze antippen
+    case hat
+    /// Kopf antippen oder streicheln
+    case head
+    /// Bauch (Laterne) kitzeln
+    case belly
+    /// Körper oder Flügel (drehen)
+    case body
+    /// Boden: Lumi hüpft dorthin
+    case floor
+    /// Himmel/Fenster: Lumi fliegt hin und schaut hinaus
+    case sky
+    /// Daneben: Lumi schaut hin
+    case air
+
+    /// Kurzer Hinweis für die Gesprächs-KI, was gerade passiert ist.
+    var contextNote: String? {
+        switch self {
+        case .hat: "Das Kind hat deine Mütze angetippt."
+        case .head: "Das Kind streichelt dir gerade sanft den Kopf. Du genießt das."
+        case .belly: "Das Kind kitzelt deinen Bauch. Das kitzelt dich sehr."
+        case .floor: "Das Kind hat auf den Boden getippt, und du bist dorthin gehüpft."
+        case .sky: "Das Kind hat aufs Fenster getippt. Du fliegst hin und schaust hinaus."
+        case .body, .air: nil
+        }
+    }
+
+    /// Berührungen, auf die Lumi auch laut reagieren darf (kurz, wenn sie gerade nicht spricht).
+    var invitesSpokenReaction: Bool {
+        self == .belly || self == .sky
+    }
+}
+
+/// Ein Schritt in einem Verhaltensablauf. Steuerungen wirken sofort, `moves` laufen als eine Folge.
+enum LumiBehaviorStep: Equatable, Sendable {
+    /// Das Kind aufmerksam ansehen (nach vorn)
+    case lookAtChild
+    /// Nach oben schauen (nachdenken, staunen)
+    case lookUp
+    /// Mehrere Gefühle zugleich, weich überblendet
+    case blend([LumiEmotion: Double])
+    /// Gefühle lösen
+    case relax
+    /// Bauchlampe auf diese Helligkeit (0…1)
+    case lantern(Double)
+    /// Zimmer abdunkeln (0 = normal … 0,45 = gedimmt)
+    case room(Double)
+    /// Bewegungsfolge
+    case moves([LumiStep])
+}
+
+/// Ganze Verhaltensabläufe der 3D-Lumi (`lumi_verhalten`), z. B. auf „Ich bin traurig“.
+enum LumiBehavior: String, CaseIterable, Sendable {
+    /// „Ich hab dich lieb“: Augen schließen, Flügel ans Herz, Bauch leuchtet warm
+    case liebgehabt
+    /// „Ich bin traurig“: hinschauen, mitfühlend, näher heranhüpfen, sanft leuchten, aufmerksam warten
+    case mitgefuehl
+    /// „Ich habe Angst“: Licht an, beruhigend die Flügel ausbreiten
+    case beruhigen
+    /// „Du bist lustig“: kichern, Augen zusammenkneifen, wackeln
+    case kichern
+    /// „Ich bin müde“: blinzeln, nicken, Zimmerlicht dimmen
+    case mitmuede
+    /// „Kannst du fliegen?“: stolz flattern und abheben
+    case stolz
+    /// Etwas Erstaunliches: große Augen, nach oben schauen
+    case staunen
+    /// Kopf schief legen und nach oben schauen
+    case nachdenken
+    /// Große Freude: kleine Luftsprünge
+    case freudensprung
+    /// Aufmerksam zuhören und das Kind ansehen
+    case aufmerksam
+
+    var steps: [LumiBehaviorStep] {
+        switch self {
+        case .liebgehabt:
+            [.lookAtChild, .blend([.lieb: 1]), .lantern(1), .moves([.cuddle])]
+        case .mitgefuehl:
+            [.lookAtChild, .blend([.traurig: 0.45, .lieb: 0.55]), .lantern(0.55), .moves([.hopCenter, .listen])]
+        case .beruhigen:
+            [.room(0), .lantern(1), .lookAtChild, .blend([.lieb: 0.7]), .moves([.comfort])]
+        case .kichern:
+            [.blend([.froh: 1]), .moves([.joy, .hop])]
+        case .mitmuede:
+            [.relax, .room(0.35), .lantern(0.4), .moves([.blink, .nod, .blink])]
+        case .stolz:
+            [.blend([.froh: 0.8]), .moves([.flap, .fly, .up, .center, .land])]
+        case .staunen:
+            [.blend([.staunen: 1]), .lookUp, .moves([.wonder])]
+        case .nachdenken:
+            [.lookUp, .moves([.listen])]
+        case .freudensprung:
+            [.blend([.froh: 1]), .moves([.hop, .hop, .spin])]
+        case .aufmerksam:
+            [.relax, .lookAtChild, .moves([.listen])]
+        }
+    }
+
+    /// Das Zimmer bleibt gedimmt, bis ein anderes Verhalten kommt (Müdigkeit).
+    var keepsRoomDimmed: Bool {
+        self == .mitmuede
+    }
+
+    /// Gesicht der Rive-Figur, wenn keine 3D-Figur da ist.
+    var fallbackMood: LumiPuppetMood {
+        switch self {
+        case .liebgehabt, .beruhigen: .froh
+        case .mitgefuehl: .traurig
+        case .kichern, .freudensprung, .stolz: .lachen
+        case .mitmuede: .muede
+        case .staunen: .ueberrascht
+        case .nachdenken: .nachdenklich
+        case .aufmerksam: .neugierig
+        }
+    }
+}
