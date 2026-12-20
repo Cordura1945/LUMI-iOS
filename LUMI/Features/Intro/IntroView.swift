@@ -20,6 +20,8 @@ struct IntroView: View {
     @State private var awakeModel: AwakeLumiModel?
     /// Tageszeit beim Aufwachen: Tagsüber wird das Baumhaus hell und die Bauchlampe geht aus.
     @State private var wokeInDaylight = TreeHouse.isDaytimeNow
+    /// Wetter im Fenster (Schnee im Winter, Blätter im Herbst, manchmal Regen)
+    @State private var weather = DebugLaunchOptions.forcedWeather ?? TreeHouseWeather.of(.now)
 
     /// Lumi ist wach und hat sich fertig vorgestellt: Jetzt darf das Gespräch beginnen.
     private var isReadyToTalk: Bool {
@@ -35,6 +37,13 @@ struct IntroView: View {
                     // Lumi V8 (3D) im Baumhaus: nachts Schlafmodus, nach dem Aufwachen je nach Tageszeit
                     TreeHouseBackdrop(night: TreeHouse.nightAmount(for: step, daytime: wokeInDaylight), dimming: engine.roomDimming)
 
+                    TreeHouseLife(
+                        night: TreeHouse.nightAmount(for: step, daytime: wokeInDaylight),
+                        lantern: figure.lanternLevel,
+                        isAwake: step == .awake,
+                        weather: weather
+                    )
+
                     Lumi3DStage(figure: figure)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(stageAccessibilityLabel)
@@ -43,6 +52,12 @@ struct IntroView: View {
                         .accessibilityAction {
                             handleTap()
                         }
+
+                    if step == .awake, wokeInDaylight, weather.allowsButterfly {
+                        TreeHouseButterfly { point in
+                            figure.watch(point, screen: geometry.size)
+                        }
+                    }
 
                     TreeHouseSleepCaption {
                         handleTap()

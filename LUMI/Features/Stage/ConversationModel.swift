@@ -184,6 +184,7 @@ final class ConversationModel {
         video.puppetDirector.onTouch = { [weak self] zone in
             self?.childTouched(zone)
         }
+        video.figure3D?.isInConversation = true
         session = newSession
 
         do {
@@ -482,6 +483,7 @@ final class ConversationModel {
         timer.onAction = nil
         timer.onTick = nil
         video.puppetDirector.onTouch = nil
+        video.figure3D?.isInConversation = false
         session?.stop()
         session = nil
         if let log {

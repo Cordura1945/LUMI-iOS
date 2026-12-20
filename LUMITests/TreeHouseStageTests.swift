@@ -52,4 +52,34 @@ final class TreeHouseStageTests: XCTestCase {
         XCTAssertEqual(TreeHouse.nightAmount(for: .awake, daytime: true), 0)
         XCTAssertEqual(TreeHouse.nightAmount(for: .awake, daytime: false), 1)
     }
+
+    func testWeatherFollowsTheSeason() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!
+        let winter = calendar.date(from: DateComponents(year: 2026, month: 12, day: 20, hour: 9))!
+        XCTAssertEqual(TreeHouseWeather.of(winter, calendar: calendar), .snow)
+        XCTAssertFalse(TreeHouseWeather.snow.allowsButterfly)
+        let autumnDays = (1...30).compactMap { calendar.date(from: DateComponents(year: 2026, month: 10, day: $0, hour: 9)) }
+        let weathers = Set(autumnDays.map { TreeHouseWeather.of($0, calendar: calendar) })
+        XCTAssertEqual(weathers, [.leaves, .rain], "Im Herbst wehen Blätter, an manchen Tagen regnet es")
+    }
+
+    func testWindowSitsInTheBackdrop() {
+        let screen = CGSize(width: 1170 / 3, height: 2535 / 3)
+        let center = TreeHouseWindow.screenPoint(TreeHouseWindow.center, in: screen)
+        XCTAssertEqual(center.x, 592.0 / 3, accuracy: 0.5)
+        XCTAssertLessThan(center.y, TreeHouse.groundY(in: screen), "Das Fenster liegt über dem Teppich")
+    }
+
+    @MainActor
+    func testHabitsFitTimeAndSituation() {
+        // Im Gespräch fliegt Lumi nie von selbst ans Fenster
+        for roll in stride(from: 0.0, to: 1.0, by: 0.01) {
+            XCTAssertNotEqual(Lumi3DFigure.habit(hour: 10, inConversation: true, roll: roll), .window)
+        }
+        let evening = (0..<100).map { Lumi3DFigure.habit(hour: 20, inConversation: true, roll: Double($0) / 100) }
+        let morning = (0..<100).map { Lumi3DFigure.habit(hour: 10, inConversation: true, roll: Double($0) / 100) }
+        XCTAssertGreaterThan(evening.filter { $0 == .yawn }.count, morning.filter { $0 == .yawn }.count, "Abends gähnt Lumi öfter")
+        XCTAssertTrue((0..<100).map { Lumi3DFigure.habit(hour: 10, inConversation: false, roll: Double($0) / 100) }.contains(.window))
+    }
 }

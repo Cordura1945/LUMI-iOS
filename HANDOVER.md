@@ -21,6 +21,15 @@ Einträge anderer nie löschen oder umschreiben; Erledigtes in der Aufgabenliste
 
 ## Einträge
 
+### 20.12.2026, 14:40 – Claude – 0.11.0: Lebendiges Baumhaus und Lumis Eigenleben
+
+- **Baumhaus (`TreeHouseLife.swift`, gezeichnet mit Canvas):** Sterne funkeln nachts im Fenster, tagsüber schimmert die Sonne. Wetter je Datum: Winter Schneeflocken, Herbst vorbeiwehende Blätter, jeder vierte Tag Regen (Regenfäden, Tropfen laufen am Glas herunter). Bauchlampe wirft warmes, leicht flackerndes Licht auf Boden und Wände. Tagsüber (nicht bei Regen/Schnee) flattert alle ~1,5 min ein Schmetterling durchs Zimmer, Lumi folgt ihm mit den Augen (`Lumi.look`). Fensterlage gemessen: Mitte (592, 722), Radius 338 px im Bild.
+- **Eigenleben (`Lumi3DFigure`):** Passiert eine Weile nichts (12–22 s im Gespräch), tut Lumi von selbst etwas: umschauen, Gefieder putzen (Kopf zum Flügel, flattern), Flügel strecken, hopsen, gähnen (abends öfter; Kopf hoch, Schnabel langsam auf und zu, blinzeln), ohne Gespräch auch ans Fenster fliegen. Nie während sie spricht oder sich bewegt.
+- Startoption `-LUMIWeather clear|rain|leaves|snow`; neue CI-Screenshots 16 (Regen) und 17 (Schnee bei Nacht).
+- **Braucht neue Bewegungen in `motion.js` (offen):** Mütze rutscht/Flügel richtet sie, Augen reiben, erschrecken, auf einem Bein stehen, Buch aus dem Regal holen. **Braucht neue Kunst:** Schnee auf den Bäumen (Wintervariante der Kulissen).
+- Version 0.11.0 (14).
+
+
 ### 20.12.2026, 14:10 – Claude – 0.10.0: Gefühle, Verhalten, berührbare Lumi
 
 Hans' Ideen (Persönlichkeit, emotionale Intelligenz, lebendiges Baumhaus, berührbar, Verhaltenssystem, Spielwelten) sollen alle kommen; Reihenfolge laut Hans: Gefühle + Verhalten, berührbar, Baumhaus + Eigenleben, Spielwelten. Dieser Stand deckt die ersten beiden ab.

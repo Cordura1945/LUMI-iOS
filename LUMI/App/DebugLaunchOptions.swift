@@ -67,6 +67,20 @@ enum DebugLaunchOptions {
         return arguments[flagIndex + 1] == "1"
     }
 
+    /// Wetter im Baumhaus-Fenster für Screenshots: `-LUMIWeather clear|rain|leaves|snow`.
+    static var forcedWeather: TreeHouseWeather? {
+        guard
+            let flagIndex = arguments.firstIndex(of: "-LUMIWeather"),
+            arguments.indices.contains(flagIndex + 1)
+        else { return nil }
+        switch arguments[flagIndex + 1] {
+        case "rain": return .rain
+        case "leaves": return .leaves
+        case "snow": return .snow
+        default: return .clear
+        }
+    }
+
     /// Eingefrorene Phase der Aufwach-Sequenz für Screenshots.
     static var frozenWakeStep: WakeStep? {
         guard

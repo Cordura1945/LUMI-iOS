@@ -138,6 +138,8 @@ jobs:
           # Lumi V8 (3D) im Baumhaus, wach bei Tag und bei Nacht
           shot 14_baumhaus_tag -LUMISeedDemoProfiles -LUMISkipIntro -LUMIDaytime 1 -LUMIRealtimeDemo greeting
           shot 15_baumhaus_nacht_wach -LUMISeedDemoProfiles -LUMISkipIntro -LUMIDaytime 0 -LUMIRealtimeDemo greeting
+          shot 16_baumhaus_regen -LUMISeedDemoProfiles -LUMISkipIntro -LUMIDaytime 1 -LUMIWeather rain -LUMIRealtimeDemo greeting
+          shot 17_baumhaus_schnee_nacht -LUMISeedDemoProfiles -LUMISkipIntro -LUMIDaytime 0 -LUMIWeather snow -LUMIRealtimeDemo greeting
 
           shot 05_eltern_rechenaufgabe -LUMIStartScreen gate
           shot 06_elternbereich -LUMISeedDemoProfiles -LUMIStartScreen parents
