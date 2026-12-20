@@ -17,7 +17,8 @@ jobs:
   build:
     name: Kompilieren & Simulator-Screenshots
     runs-on: macos-15
-    timeout-minutes: 30
+    # Kompilieren, Tests, Screenshots und Dauerlauf mit WebGL im Simulator brauchen zusammen gut 40 Minuten
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -188,6 +189,8 @@ jobs:
             xcrun simctl io "$UDID" screenshot "screenshots/30_rundflug_$i.png" || true
           done
           kill -INT $REC || true
+          # Aufnahme abschließen lassen, aber nie hängen bleiben
+          ( sleep 20; kill -9 $REC 2>/dev/null ) &
           wait $REC || true
           laeuft Rundflug
 
