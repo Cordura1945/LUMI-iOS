@@ -260,8 +260,12 @@ def agent_body(voice_id: str, tool_ids: dict) -> dict:
         "platform_settings": {
             # Gespräch nur mit kurzlebigem Token vom eigenen Server
             "auth": {"enable_auth": True},
-            # Die App darf nur Stimme (Mini/Milly aus dem Elternbereich) und Sprechtempo wählen, nie den Prompt.
-            "overrides": {"conversation_config_override": {"tts": {"voice_id": True, "speed": True}}},
+            # Die App darf nur Stimme (Mini/Milly aus dem Elternbereich), Sprechtempo und den ersten Satz wählen, nie den Prompt.
+            "overrides": {"conversation_config_override": {
+                "tts": {"voice_id": True, "speed": True},
+                # Beim Ankommen in einer Spielwelt beginnt die App mit einem eigenen ersten Satz.
+                "agent": {"first_message": True},
+            }},
             "privacy": {
                 "record_voice": False,
                 # Mit Zero-Retention speichert ElevenLabs nichts (die API verlangt dann -1); sonst 1 Tag.

@@ -21,6 +21,25 @@ Einträge anderer nie löschen oder umschreiben; Erledigtes in der Aufgabenliste
 
 ## Einträge
 
+### 20.12.2026, 16:10 – Claude – 0.12.1: Fensterflug, Ansage beim Ankommen, Absturzsuche
+
+- **Fensterflug (Hans):** Im Baumhaus hebt Lumi ab, dreht dem Kind den Rücken zu und fliegt durch das runde Fenster hinaus (SwiftUI verschiebt und verkleinert die WebView, draußen ist sie nur durch die Scheibe zu sehen, `LumiFlightPose`, `Lumi3DStage`). Zurück kommt sie durch das Fenster herein. In den Spielwelten fliegt sie in die Ferne am Himmel und kommt von dort. Bodenschatten ist während des Flugs aus. Neu in `Lumi3DFigure`: `takeOff()`, `turn(by:)`, `endTravel()`; auf der Reise kein automatisches Landen, keine Gewohnheiten, keine Berührungen. Schwebeposition nach `fly` in Lumi.html gemessen (`Lumi3DStageLayout.hover`).
+- **Ansage beim Ankommen (Hans):** Beginnt das Gespräch beim Ankommen, sagt Lumi als ersten Satz, wo ihr seid und was man dort machen kann (`LumiPlace.welcome`, ElevenLabs-Override `first_message`; die Spielregeln bekommt sie still als Kontext). Läuft das Gespräch schon, bekommt sie einen Hinweis, zuerst den Ort und das Spiel zu nennen (`announceNote`). Der Agent erlaubt dafür jetzt den Override `agent.first_message` (`setup_agent.py`).
+- **Absturzsuche:** JS-Aufrufe liefern nie mehr `undefined`/Objekte und fangen Ausnahmen ab (`Lumi3DFigure.callScript`). Neuer CI-Schritt „Dauerlauf“: Rundflug durch alle Welten mit Video (`rundflug.mp4` im Release `ci-screens-<branch>`), 90 s Baumhaus ohne Gespräch, 60 s Geschichte; Absturzberichte landen im Log und im Release. Startoption `-LUMITour <Sekunden>`.
+- **Absturz gefunden (Bericht von Hans, 0.12.0, iPhone 14, iOS 27.2.1):** `SIGABRT` in UIKit beim Verarbeiten einer Berührung (`_UIGestureEnvironmentUpdate` → `-[UIGestureGraphEdge initWithLabel:…]`, Assertion). Ursache: die vielen eigenen Gesten-Erkenner der WKWebView zusammen mit den SwiftUI-Gesten der Bühne (und das Umschalten von `isUserInteractionEnabled` während einer Berührung). Lösung: Die WebView nimmt nie selbst Touches an; `Lumi3DStage` fängt den Finger mit einer SwiftUI-Geste auf und gibt ihn über die neue Funktion `Lumi.touch(phase, x, y)` in `lumi.js` weiter (gleiche Zonen und Reaktionen wie vorher, Lumi.html neu gebündelt).
+- Version 0.12.1 (17).
+
+
+### 20.12.2026, 15:20 – Claude – 0.12.0: Startbildschirm und die vier Spielwelten
+
+- **Startbildschirm (Konzept Hans):** Nach dem Aufwachen wartet Lumi im Baumhaus; „Reden“ (groß, Mikrofon) startet das Gespräch, „Spielen“ (Wolkenland, Geheimes Baumhaus) und „Lernen“ (Flüsterwald, Märchendorf) öffnen große Bildkarten. Ohne Gespräch schläft Lumi nach 3 min wieder ein. Gilt nur mit 3D-Figur; im Rückfall (Rive/Video) und mit `-LUMIRealtimeDemo` beginnt das Gespräch wie bisher von selbst.
+- **Reisen:** Lumi fliegt hoch, die Kulisse blendet über, sie landet in der neuen Welt (Bodenhöhen: Wolkenland 67 % auf der Vordergrundwolke, Flüsterwald 73 %, Märchendorf 72 %, Geheimes Baumhaus 70 %). „Haus“-Knopf oben links fliegt zurück. Geschlafen wird immer zu Hause.
+- **Welten (`LumiPlaces.swift`, `LumiWorldControls.swift`):** Beim Ankommen bekommt die KI einen Hinweis mit dem Spiel der Welt (nach Lumis Begrüßung gesprochen, `ConversationModel.tellLumi`). Wolkenland: drei Wolken sammeln (Zähler, Lumi jubelt). Flüsterwald: Blatt anheben (Frosch oder Tropfen), Hör-Rätsel durch die KI, Laterne an (Abendlicht). Märchendorf: drei von neun Bildkacheln wählen → Lumi erfindet ein Märchen. Geheimes Baumhaus: Fernrohr zeigt eine Wolke wie ein Tier, „Ins Wolkenland fliegen“.
+- Kulissen aus `tools/kulissen/originale/` als Assets. Startoption `-LUMIPlace <welt>`, CI-Screenshots 18–22.
+- **Offen:** echte Geräusche für den Flüsterwald (z. B. ElevenLabs-Soundeffekte, kostet Guthaben → Hans fragen); Erinnerungsregal, Geschichte im Regal, „Mal Lumi einen Weg“ (`Lumi.flyPath`), Eine Minute mit Lumi; neue Bewegungen (siehe 0.11.0).
+- Version 0.12.0 (15).
+
+
 ### 20.12.2026, 14:40 – Claude – 0.11.0: Lebendiges Baumhaus und Lumis Eigenleben
 
 - **Baumhaus (`TreeHouseLife.swift`, gezeichnet mit Canvas):** Sterne funkeln nachts im Fenster, tagsüber schimmert die Sonne. Wetter je Datum: Winter Schneeflocken, Herbst vorbeiwehende Blätter, jeder vierte Tag Regen (Regenfäden, Tropfen laufen am Glas herunter). Bauchlampe wirft warmes, leicht flackerndes Licht auf Boden und Wände. Tagsüber (nicht bei Regen/Schnee) flattert alle ~1,5 min ein Schmetterling durchs Zimmer, Lumi folgt ihm mit den Augen (`Lumi.look`). Fensterlage gemessen: Mitte (592, 722), Radius 338 px im Bild.

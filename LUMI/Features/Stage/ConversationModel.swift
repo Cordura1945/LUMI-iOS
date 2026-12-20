@@ -162,7 +162,8 @@ final class ConversationModel {
             newSession = ElevenLabsLumiSession(
                 tokenService: TokenService(configuration: configuration),
                 profile: RealtimeSessionProfile(child: child, settings: settings),
-                voice: settings.voice
+                voice: settings.voice,
+                firstMessage: openingLine
             )
         }
 
@@ -248,6 +249,10 @@ final class ConversationModel {
             video.switchLoop(to: .speaking)
         case .lumiFinishedSpeaking:
             activity = .listening
+            if !hasGreeted {
+                hasGreeted = true
+                flushPendingNotes()
+            }
             if phase == .closing {
                 storyStartTask?.cancel()
                 end(closingEndReason)
@@ -453,6 +458,43 @@ final class ConversationModel {
         } catch {
             Self.logger.error("Dauer nicht gespeichert: \(error.localizedDescription, privacy: .public)")
         }
+    }
+
+    // MARK: - Hinweise aus Welten und Spielen
+
+    /// Hinweise, die erst nach Lumis Begrüßung gesprochen werden sollen (z. B. „Ihr seid im Wolkenland“).
+    private var pendingNotes: [(text: String, spoken: Bool)] = []
+    /// Lumis erster Satz statt der üblichen Begrüßung (z. B. beim Ankommen in einer Spielwelt)
+    var openingLine: String?
+    private var hasGreeted = false
+
+    /// Lumi soll auf etwas reagieren (Welt betreten, Wolke gesammelt, Märchen-Bilder gewählt).
+    /// Vor der Begrüßung wird der Hinweis gemerkt und danach gesprochen.
+    /// Hinweis an Lumi. `spoken`: Lumi antwortet darauf; sonst nur still als Hintergrund.
+    func tellLumi(_ note: String, spoken: Bool = true) {
+        guard !hasLeft else { return }
+        if hasGreeted, phase == .live, let session {
+            if spoken {
+                session.sendSystemNote(note)
+            } else {
+                session.sendContext(note)
+            }
+        } else {
+            pendingNotes.append((note, spoken))
+        }
+    }
+
+    private func flushPendingNotes() {
+        guard hasGreeted, phase == .live, let session, !pendingNotes.isEmpty else { return }
+        for note in pendingNotes where !note.spoken {
+            session.sendContext(note.text)
+        }
+        // Mehrere Hinweise als einer, damit Lumi nur einmal antwortet
+        let spoken = pendingNotes.filter { $0.spoken }.map { $0.text }
+        if !spoken.isEmpty {
+            session.sendSystemNote(spoken.joined(separator: " "))
+        }
+        pendingNotes.removeAll()
     }
 
     // MARK: - Berührungen

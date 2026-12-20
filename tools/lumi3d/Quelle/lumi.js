@@ -138,7 +138,7 @@ function start(){
  canvas.onpointerdown=e=>{
   if(paused||!interactive||drag||e.button>0)return;
   const [x,y]=local(e);
-  drag={id:e.pointerId,x:e.clientX,y:e.clientY,last:e.clientX,lx:x,moved:false,zone:scale?zoneAt(x,y):'air'};canvas.setPointerCapture(e.pointerId)
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,last:e.clientX,lx:x,moved:false,zone:scale?zoneAt(x,y):'air'};if(!e.forwarded)try{canvas.setPointerCapture(e.pointerId)}catch(_){}
  };
  canvas.onpointermove=move;
  canvas.onpointerup=e=>{
@@ -171,6 +171,8 @@ function start(){
   night:on=>{c.night=Boolean(on);return true},
   shadow:on=>{shadow=Boolean(on);return true},
   interactive:on=>{interactive=Boolean(on);drag=null;return true},
+  // Berührung von der App (die WebView selbst nimmt keine Touches an): phase down|move|up|cancel, x/y in CSS-Pixeln
+  touch:(phase,x,y)=>{if(phase==='cancel'){drag=null;return true}const f={down:canvas.onpointerdown,move:canvas.onpointermove,up:canvas.onpointerup}[phase];if(!f||!Number.isFinite(x)||!Number.isFinite(y))return false;f({clientX:x,clientY:y,pointerId:1,button:0,forwarded:true});return true},
   speed:value=>{if(!Number.isFinite(value))return false;c.speed=Math.max(.35,Math.min(1.6,value));return true},
   turnBy:c.turnBy,flyPath:c.flyPath,follow:c.follow,
   finishFollow:()=>{c.finishFollow();return true},

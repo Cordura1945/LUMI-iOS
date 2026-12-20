@@ -22,7 +22,7 @@ final class Lumi3DFigure: LumiPuppetControlling {
 
     /// Funktionen von `window.Lumi`, die die App aufruft.
     enum Function: String {
-        case run, hear, feel, setEmotion, blend, look, lookOutside, setVoice, lamp, night, shadow, interactive, speed
+        case run, hear, feel, setEmotion, blend, look, lookOutside, setVoice, lamp, night, shadow, interactive, speed, turnBy, stop, touch
     }
 
     private static let logger = Logger(subsystem: "de.lumi.app", category: "Lumi3DFigure")
@@ -56,8 +56,12 @@ final class Lumi3DFigure: LumiPuppetControlling {
     @ObservationIgnored private(set) var isSpeaking = false
     /// Eine Bewegung läuft (Flug, Hüpfer, Winken …). Plaudern und Lauschen unterbrechen sie nicht.
     @ObservationIgnored private(set) var isPerforming = false
+    /// Auf einer Reise zwischen den Welten: Lumi bleibt in der Luft, plaudert nicht los und hat keine Gewohnheiten.
+    @ObservationIgnored private(set) var isTraveling = false
+    private var isBusy: Bool { isPerforming || isTraveling }
     @ObservationIgnored private(set) var lighting: LumiLighting
-    @ObservationIgnored private var allowsTouches = false
+    /// Lumi darf berührt werden (nur wach im Baumhaus oder in einer Welt, nicht auf Reisen)
+    private(set) var allowsTouches = false
     /// Zeitpunkt der letzten Bewegung, Stimme oder Berührung (für Lumis eigene Gewohnheiten)
     @ObservationIgnored private var lastActivity = Date.now
     @ObservationIgnored private var nextHabitDelay: TimeInterval = 16
@@ -94,7 +98,6 @@ final class Lumi3DFigure: LumiPuppetControlling {
     func setAllowsTouches(_ allowed: Bool) {
         guard allowed != allowsTouches else { return }
         allowsTouches = allowed
-        webViewStorage?.isUserInteractionEnabled = allowed
         call(.interactive, [allowed])
     }
 
@@ -109,6 +112,10 @@ final class Lumi3DFigure: LumiPuppetControlling {
             startHabits()
         case .sleep:
             isAsleep = true
+            if isTraveling {
+                isTraveling = false
+                call(.shadow, [true])
+            }
             isSpeaking = false
             stopHabits()
             run([.sleep])
@@ -122,14 +129,14 @@ final class Lumi3DFigure: LumiPuppetControlling {
     }
 
     func setListening(_ isListening: Bool) {
-        guard isListening, !isAsleep, !isSpeaking, !isPerforming else { return }
+        guard isListening, !isAsleep, !isSpeaking, !isBusy else { return }
         runAmbient(.listen)
     }
 
     func setSpeaking(_ isSpeaking: Bool) {
         guard isSpeaking != self.isSpeaking else { return }
         self.isSpeaking = isSpeaking
-        if isSpeaking, !isAsleep, !isPerforming {
+        if isSpeaking, !isAsleep, !isBusy {
             // Plaudern bewegt Kopf und Körper; den Schnabel steuert der echte Stimmpegel.
             // Läuft gerade eine Bewegung (z. B. ein Flug), plaudert Lumi erst nach der Landung.
             runAmbient(.speak)
@@ -154,11 +161,11 @@ final class Lumi3DFigure: LumiPuppetControlling {
         case .ueberrascht:
             call(.feel, ["wonder", 1])
         case .nachdenklich:
-            if !isPerforming { runAmbient(.listen) }
+            if !isBusy { runAmbient(.listen) }
         case .schuechtern:
             call(.feel, ["love", 0.5])
         case .muede:
-            if !isPerforming { runAmbient(.blink) }
+            if !isBusy { runAmbient(.blink) }
         }
     }
 
@@ -237,10 +244,60 @@ final class Lumi3DFigure: LumiPuppetControlling {
     }
 
     /// Lumi folgt einem Punkt auf dem Bildschirm mit den Augen (z. B. dem Schmetterling).
-    func watch(_ point: CGPoint?, screen: CGSize) {
-        guard let point, !isAsleep, screen.width > 0 else { return }
-        let frame = Lumi3DStageLayout.frame(in: screen, groundY: TreeHouse.groundY(in: screen))
+    func watch(_ point: CGPoint?, screen: CGSize, groundFraction: CGFloat = TreeHouse.groundFraction) {
+        guard let point, !isAsleep, !isTraveling, screen.width > 0 else { return }
+        let frame = Lumi3DStageLayout.frame(in: screen, groundY: TreeHouse.groundY(in: screen, fraction: groundFraction))
         look(x: (point.x - frame.midX) / (frame.width / 2), y: (frame.midY - point.y) / (frame.height / 2))
+    }
+
+    // MARK: - Berührungen
+
+    enum TouchPhase: String {
+        case down, move, up, cancel
+    }
+
+    /// Finger auf Lumis Bühne, in Punkten der WebView (oben links = 0, 0).
+    func touch(_ phase: TouchPhase, at point: CGPoint) {
+        guard allowsTouches || phase == .cancel, point.x.isFinite, point.y.isFinite else { return }
+        call(.touch, [phase.rawValue, Double(point.x), Double(point.y)])
+    }
+
+    // MARK: - Reisen zwischen den Welten
+
+    /// Lumi hebt ab und schwebt für eine Reise (bis `endTravel`). Wartet, bis der Start fertig ist.
+    func takeOff() async {
+        guard isAvailable, !hasFailed, !isAsleep else { return }
+        isTraveling = true
+        // Laufende Gewohnheit (z. B. aus dem Fenster schauen) abbrechen, dann abheben
+        call(.stop, [])
+        // Der Bodenschatten würde sonst mitfliegen und im Zimmer schweben.
+        call(.shadow, [false])
+        run([.fly])
+        let start = Date.now
+        try? await Task.sleep(for: .milliseconds(300))
+        while isPerforming, Date.now.timeIntervalSince(start) < Self.takeOffSeconds {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+    }
+
+    /// Längstens so lange wird auf den Start gewartet.
+    static let takeOffSeconds: TimeInterval = 2.5
+
+    /// Dreht Lumi in der Luft (π: Rücken zum Kind, z. B. beim Wegfliegen).
+    func turn(by radians: Double) {
+        guard radians.isFinite else { return }
+        call(.turnBy, [radians])
+    }
+
+    /// Reise zu Ende: landen und wieder frei für Gespräch und Gewohnheiten.
+    func endTravel() {
+        guard isTraveling else { return }
+        isTraveling = false
+        lastActivity = .now
+        call(.shadow, [true])
+        if !isAsleep {
+            run([.land])
+        }
     }
 
     // MARK: - Eigene Gewohnheiten
@@ -287,7 +344,7 @@ final class Lumi3DFigure: LumiPuppetControlling {
     }
 
     private func habitTick(now: Date = .now) {
-        guard isReady, isShown, !isAsleep, !isSpeaking, !isPerforming else { return }
+        guard isReady, isShown, !isAsleep, !isSpeaking, !isBusy else { return }
         guard now.timeIntervalSince(lastActivity) >= nextHabitDelay else { return }
         let hour = Calendar.current.component(.hour, from: now)
         perform(Self.habit(hour: hour, inConversation: isInConversation, roll: Double.random(in: 0..<1)))
@@ -354,7 +411,9 @@ final class Lumi3DFigure: LumiPuppetControlling {
             // Zwischen zwei Schritten einer Folge ist Lumi noch beschäftigt.
             guard event["busy"] as? Bool != true else { return }
             isPerforming = false
-            if event["airborne"] as? Bool == true, !isAsleep {
+            if isTraveling {
+                // Auf der Reise schwebt Lumi weiter, bis sie ankommt.
+            } else if event["airborne"] as? Bool == true, !isAsleep {
                 // Nie in der Luft hängen bleiben
                 run([.land])
             } else if isSpeaking, !isAsleep {
@@ -455,7 +514,7 @@ final class Lumi3DFigure: LumiPuppetControlling {
             }
             return
         }
-        let script = "const L = window.Lumi; if (!L || typeof L[name] !== 'function') { return false; } return L[name](...args);"
+        let script = Self.callScript
         webView.callAsyncJavaScript(script, arguments: ["name": function.rawValue, "args": arguments], in: nil, in: .page) { result in
             switch result {
             case .success(let value):
@@ -466,6 +525,20 @@ final class Lumi3DFigure: LumiPuppetControlling {
             }
         }
     }
+
+    /// Ruft `window.Lumi[name](...args)` auf. Liefert nur einfache Werte zurück (nie `undefined`),
+    /// Ausnahmen in Lumi.html bleiben in der Seite.
+    static let callScript = """
+        const L = window.Lumi;
+        if (!L || typeof L[name] !== 'function') { return false; }
+        let result;
+        try { result = L[name](...args); } catch (error) { return false; }
+        if (result === undefined || result === null || typeof result === 'function') { return true; }
+        if (typeof result === 'object') {
+            try { return JSON.parse(JSON.stringify(result)); } catch (error) { return true; }
+        }
+        return result;
+        """
 
     private func makeWebView() -> WKWebView {
         let bridge = Lumi3DBridge(figure: self)
@@ -491,7 +564,10 @@ final class Lumi3DFigure: LumiPuppetControlling {
         view.scrollView.bounces = false
         view.scrollView.contentInsetAdjustmentBehavior = .never
         view.scrollView.pinchGestureRecognizer?.isEnabled = false
-        view.isUserInteractionEnabled = allowsTouches
+        // Die WebView selbst nimmt keine Touches an: Ihre vielen eigenen Gesten-Erkenner zusammen mit den
+        // SwiftUI-Gesten ließen UIKit abstürzen (Absturzbericht 0.12.0, `UIGestureGraphEdge`). Berührungen
+        // kommen stattdessen über `touch(_:at:)` aus `Lumi3DStage` an.
+        view.isUserInteractionEnabled = false
         view.navigationDelegate = bridge
         view.accessibilityElementsHidden = true
         #if DEBUG
@@ -582,6 +658,18 @@ enum Lumi3DStageLayout {
             y: ground + picture.top * frame.width,
             width: picture.width * frame.width,
             height: picture.height * frame.width
+        )
+    }
+
+    /// Wo Lumi nach dem Abheben (`fly`) schwebt, gemessen in Lumi.html bei 312 × 810 pt:
+    /// Mitte als Anteil der WebView-Breite (x von links, y über der Bodenlinie) und Breite mit Flügeln.
+    static let hover = (x: CGFloat(0.497), aboveGround: CGFloat(0.936), width: CGFloat(0.56))
+
+    /// Bildschirmpunkt der schwebenden Lumi für einen WebView-Rahmen.
+    static func hoverCenter(for frame: CGRect) -> CGPoint {
+        CGPoint(
+            x: frame.minX + hover.x * frame.width,
+            y: frame.minY + ground(in: frame.size) - hover.aboveGround * frame.width
         )
     }
 

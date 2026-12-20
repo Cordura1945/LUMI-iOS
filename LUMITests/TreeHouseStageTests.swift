@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 @testable import LUMI
 
 final class TreeHouseStageTests: XCTestCase {
@@ -81,5 +82,89 @@ final class TreeHouseStageTests: XCTestCase {
         let morning = (0..<100).map { Lumi3DFigure.habit(hour: 10, inConversation: true, roll: Double($0) / 100) }
         XCTAssertGreaterThan(evening.filter { $0 == .yawn }.count, morning.filter { $0 == .yawn }.count, "Abends gähnt Lumi öfter")
         XCTAssertTrue((0..<100).map { Lumi3DFigure.habit(hour: 10, inConversation: false, roll: Double($0) / 100) }.contains(.window))
+    }
+
+    func testWorldsAreSortedUnderPlayAndLearn() {
+        XCTAssertEqual(LumiPlace.places(in: .play), [.wolkenland, .geheimesBaumhaus])
+        XCTAssertEqual(LumiPlace.places(in: .learn), [.fluesterwald, .maerchendorf])
+        for place in LumiPlace.allCases {
+            XCTAssertFalse(place.arrivalNote.isEmpty)
+            XCTAssertNotNil(UIImage(named: place.imageName, in: Bundle(for: LumiVideoEngine.self), with: nil), "Kulisse \(place.imageName) fehlt")
+            XCTAssertGreaterThan(place.groundFraction, 0.6)
+            XCTAssertLessThan(place.groundFraction, 0.8)
+        }
+        XCTAssertEqual(LumiPlace(rawValue: "geheimes_baumhaus"), .geheimesBaumhaus)
+    }
+
+    func testWorldEventsBecomeHintsForLumi() {
+        XCTAssertTrue(LumiWorldEvent.cloudCollected(3).note.contains("freudensprung"))
+        XCTAssertTrue(LumiWorldEvent.fairyTale(["einen Schlüssel", "einen Frosch", "den Mond"]).note.contains("einen Schlüssel, einen Frosch, den Mond"))
+        XCTAssertTrue(LumiWorldEvent.leafLifted(frog: true).note.contains("Frosch"))
+    }
+
+    func testFlightGoesThroughTheTreeHouseWindow() {
+        let screen = CGSize(width: 390, height: 844)
+        let frame = Lumi3DStageLayout.frame(in: screen, groundY: TreeHouse.groundY(in: screen))
+        let hover = Lumi3DStageLayout.hoverCenter(for: frame)
+        // Nach dem Abheben schwebt Lumi vor dem Fenster (gemessen in Lumi.html)
+        XCTAssertEqual(hover.x, 194, accuracy: 3)
+        XCTAssertEqual(hover.y, 248, accuracy: 6)
+
+        let hoverWidth = Lumi3DStageLayout.hover.width * frame.width
+        let window = LumiFlightPose.windowCircle(in: screen)
+        let home = LumiFlightPose.home.placement(hoverCenter: hover, hoverWidth: hoverWidth, screen: screen)
+        XCTAssertEqual(home.scale, 1)
+        XCTAssertEqual(home.center, hover)
+
+        let atWindow = LumiFlightPose.atWindow.placement(hoverCenter: hover, hoverWidth: hoverWidth, screen: screen)
+        XCTAssertEqual(atWindow.center.x, window.midX, accuracy: 0.5)
+        XCTAssertEqual(atWindow.center.y, window.midY, accuracy: 0.5)
+        // Vor dem Fenster passt Lumi ganz in die Scheibe
+        XCTAssertLessThan(hoverWidth * atWindow.scale, window.width * 0.7)
+
+        let outside = LumiFlightPose.outside.placement(hoverCenter: hover, hoverWidth: hoverWidth, screen: screen)
+        XCTAssertLessThan(outside.scale, atWindow.scale * 0.3)
+        let distance = hypot(outside.center.x - window.midX, outside.center.y - window.midY)
+        XCTAssertLessThan(distance, window.width / 2, "Draußen bleibt Lumi hinter der Scheibe sichtbar")
+
+        for arriving in [true, false] {
+            let sky = LumiFlightPose.farSky(arriving: arriving).placement(hoverCenter: hover, hoverWidth: hoverWidth, screen: screen)
+            XCTAssertLessThan(sky.scale, 0.2)
+            XCTAssertLessThan(sky.center.y, hover.y)
+        }
+    }
+
+    func testLumiSaysWhereSheArrived() {
+        XCTAssertTrue(LumiPlace.wolkenland.welcome.contains("Wolkenland"))
+        XCTAssertTrue(LumiPlace.fluesterwald.welcome.contains("Flüsterwald"))
+        XCTAssertTrue(LumiPlace.maerchendorf.welcome.contains("Märchendorf"))
+        XCTAssertTrue(LumiPlace.geheimesBaumhaus.welcome.contains("geheimen Baumhaus"))
+        XCTAssertTrue(LumiPlace.baumhaus.welcome.contains("Baumhaus"))
+        for place in LumiPlace.allCases {
+            let words = place.welcome.split(separator: " ").count
+            XCTAssertLessThanOrEqual(words, 45, "\(place) begrüßt zu lang")
+            XCTAssertTrue(place.announceNote.hasSuffix(place.arrivalNote))
+            XCTAssertTrue(place.announceNote.contains("wo ihr jetzt seid"))
+        }
+    }
+
+    @MainActor
+    func testJavaScriptCallsNeverReturnUndefined() {
+        let script = Lumi3DFigure.callScript
+        XCTAssertTrue(script.contains("result === undefined"))
+        XCTAssertTrue(script.contains("catch (error)"))
+    }
+
+    /// Absturz 0.12.0: Die Gesten-Erkenner der WebView zusammen mit SwiftUI-Gesten ließen UIKit abbrechen.
+    /// Die WebView nimmt deshalb nie selbst Touches an; Berührungen kommen über `touch(_:at:)`.
+    @MainActor
+    func testWebViewNeverTakesTouchesItself() {
+        let figure = Lumi3DFigure(startsAsleep: true)
+        XCTAssertFalse(figure.webView.isUserInteractionEnabled)
+        figure.setAllowsTouches(true)
+        XCTAssertTrue(figure.allowsTouches)
+        XCTAssertFalse(figure.webView.isUserInteractionEnabled)
+        figure.setAllowsTouches(false)
+        XCTAssertFalse(figure.allowsTouches)
     }
 }

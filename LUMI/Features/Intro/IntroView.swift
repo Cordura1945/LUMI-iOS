@@ -22,6 +22,18 @@ struct IntroView: View {
     @State private var wokeInDaylight = TreeHouse.isDaytimeNow
     /// Wetter im Fenster (Schnee im Winter, Blätter im Herbst, manchmal Regen)
     @State private var weather = DebugLaunchOptions.forcedWeather ?? TreeHouseWeather.of(.now)
+    /// Wo Lumi gerade ist: Baumhaus oder eine der vier Spielwelten
+    @State private var place: LumiPlace = DebugLaunchOptions.forcedPlace ?? .baumhaus
+    /// Offene Weltauswahl („Spielen“ oder „Lernen“)
+    @State private var picker: LumiPlace.Group?
+    @State private var travelTask: Task<Void, Never>?
+    @State private var idleSleepTask: Task<Void, Never>?
+    /// Reise zwischen den Welten: wo Lumi gerade fliegt
+    @State private var flight: LumiFlightPose = .home
+    @State private var isBehindWall = false
+    @State private var isLumiVisible = true
+    @State private var isTraveling = false
+    @State private var tourTask: Task<Void, Never>?
 
     /// Lumi ist wach und hat sich fertig vorgestellt: Jetzt darf das Gespräch beginnen.
     private var isReadyToTalk: Bool {
@@ -34,17 +46,32 @@ struct IntroView: View {
 
             ZStack(alignment: .top) {
                 if let figure = activeFigure3D {
-                    // Lumi V8 (3D) im Baumhaus: nachts Schlafmodus, nach dem Aufwachen je nach Tageszeit
-                    TreeHouseBackdrop(night: TreeHouse.nightAmount(for: step, daytime: wokeInDaylight), dimming: engine.roomDimming)
+                    // Lumi V8 (3D) im Baumhaus: nachts Schlafmodus, nach dem Aufwachen je nach Tageszeit.
+                    // In den Spielwelten wechselt die Kulisse.
+                    if place == .baumhaus {
+                        TreeHouseBackdrop(night: TreeHouse.nightAmount(for: step, daytime: wokeInDaylight), dimming: engine.roomDimming)
+                            .transition(.opacity)
 
-                    TreeHouseLife(
-                        night: TreeHouse.nightAmount(for: step, daytime: wokeInDaylight),
-                        lantern: figure.lanternLevel,
-                        isAwake: step == .awake,
-                        weather: weather
-                    )
+                        TreeHouseLife(
+                            night: TreeHouse.nightAmount(for: step, daytime: wokeInDaylight),
+                            lantern: figure.lanternLevel,
+                            isAwake: step == .awake,
+                            weather: weather
+                        )
+                    } else {
+                        LumiWorldBackdrop(place: place)
+                            .transition(.opacity)
+                    }
 
-                    Lumi3DStage(figure: figure)
+                    Lumi3DStage(
+                        figure: figure,
+                        groundFraction: place.groundFraction,
+                        pose: flight,
+                        isBehindWall: isBehindWall,
+                        isVisible: isLumiVisible
+                    ) {
+                        handleTap()
+                    }
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(stageAccessibilityLabel)
                         .accessibilityHint(step == .sleeping ? "Doppelt tippen, um Lumi zu wecken." : "")
@@ -53,10 +80,15 @@ struct IntroView: View {
                             handleTap()
                         }
 
-                    if step == .awake, wokeInDaylight, weather.allowsButterfly {
+                    if step == .awake, place == .baumhaus, !isTraveling, wokeInDaylight, weather.allowsButterfly {
                         TreeHouseButterfly { point in
-                            figure.watch(point, screen: geometry.size)
+                            figure.watch(point, screen: geometry.size, groundFraction: place.groundFraction)
                         }
+                    }
+
+                    if step == .awake, !isTraveling {
+                        worldControls
+                            .transition(.opacity)
                     }
 
                     TreeHouseSleepCaption {
@@ -94,6 +126,16 @@ struct IntroView: View {
                         openParentArea()
                     }
                 }
+
+                if let picker {
+                    LumiWorldPicker(group: picker) { chosen in
+                        self.picker = nil
+                        travel(to: chosen)
+                    } onClose: {
+                        self.picker = nil
+                    }
+                    .transition(.opacity)
+                }
             }
             .overlay(alignment: .topTrailing) {
                 HiddenParentCorner {
@@ -106,6 +148,8 @@ struct IntroView: View {
             handleTap()
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.4), value: awakeModel?.mode)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: picker)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.4), value: isTraveling)
         .onChange(of: treeHouseLighting) { _, lighting in
             engine.puppetDirector.light(lighting)
         }
@@ -130,6 +174,7 @@ struct IntroView: View {
                 runDebugWakeIfRequested()
             }
             beginTalkingIfReady()
+            startDebugTourIfRequested()
         }
         .onChange(of: isReadyToTalk) { _, _ in
             beginTalkingIfReady()
@@ -137,7 +182,13 @@ struct IntroView: View {
         .onChange(of: coordinator.isLumiAwake) { _, isAwake in
             // Gute Nacht, Geschichte zu Ende oder Elternbereich: Lumi schläft wieder ein.
             guard !isAwake else { return }
-            // Die Figur schläft mit ein (schläft sie schon, passiert nichts).
+            // Die Figur schläft mit ein (schläft sie schon, passiert nichts). Geschlafen wird zu Hause.
+            travelTask?.cancel()
+            idleSleepTask?.cancel()
+            tourTask?.cancel()
+            picker = nil
+            place = .baumhaus
+            resetFlight()
             engine.puppetDirector.react(.fallAsleep)
             wakeTask?.cancel()
             wakeTask = nil
@@ -154,6 +205,8 @@ struct IntroView: View {
         .onDisappear {
             wakeTask?.cancel()
             wakeTask = nil
+            travelTask?.cancel()
+            tourTask?.cancel()
             stopAwakeModel()
         }
     }
@@ -167,8 +220,217 @@ struct IntroView: View {
     }
 
     private var treeHouseLighting: LumiLighting {
-        TreeHouse.lighting(for: step, daytime: wokeInDaylight)
+        switch place {
+        case .baumhaus:
+            TreeHouse.lighting(for: step, daytime: wokeInDaylight)
+        case .fluesterwald:
+            // Abendlicht im Wald: Lumis Laterne leuchtet
+            LumiLighting(night: false, lantern: true)
+        case .wolkenland, .maerchendorf, .geheimesBaumhaus:
+            .day
+        }
     }
+
+    // MARK: - Startbildschirm und Spielwelten
+
+    /// Knöpfe und Spiele, solange Lumi wach ist.
+    @ViewBuilder
+    private var worldControls: some View {
+        switch place {
+        case .baumhaus:
+            LumiHomeMenu(isTalking: awakeModel?.mode == .talking) {
+                startTalking(note: nil)
+            } onPick: { group in
+                keepAwake()
+                picker = group
+            }
+        case .wolkenland:
+            CloudCollector { worldEvent($0) }
+        case .fluesterwald:
+            LeafSurprise(groundFraction: place.groundFraction) { worldEvent($0) }
+        case .maerchendorf:
+            FairyTalePicker { worldEvent($0) }
+        case .geheimesBaumhaus:
+            TelescopeView { worldEvent($0) } onFlyToClouds: {
+                travel(to: .wolkenland)
+            }
+        }
+        if place != .baumhaus {
+            VStack {
+                HStack {
+                    LumiHomeButton {
+                        travel(to: .baumhaus)
+                    }
+                    Spacer()
+                }
+                Spacer()
+            }
+            .padding(.leading, 16)
+            .padding(.top, 8)
+        }
+    }
+
+    /// Mit 3D-Figur beginnt das Gespräch erst auf „Reden“ oder beim Betreten einer Welt.
+    private var talksOnlyWhenAsked: Bool {
+        activeFigure3D != nil && DebugLaunchOptions.realtimeDemoScene == nil
+    }
+
+    /// Gespräch beginnen oder Lumi etwas sagen lassen. `opening` ist Lumis erster Satz, falls das Gespräch erst beginnt.
+    private func startTalking(opening: String? = nil, note: String? = nil) {
+        idleSleepTask?.cancel()
+        guard let model = awakeModel else {
+            let model = makeAwakeModel()
+            awakeModel = model
+            Task { await model.begin(opening: opening, note: note) }
+            return
+        }
+        if model.mode == .talking {
+            if let note {
+                model.tell(note)
+            }
+        } else if model.mode == .waiting {
+            Task { await model.begin(opening: opening, note: note) }
+        }
+    }
+
+    private func worldEvent(_ event: LumiWorldEvent) {
+        switch event {
+        case .cloudCollected(let count):
+            engine.puppetDirector.behave(count >= 3 ? .freudensprung : .kichern)
+        case .leafLifted(let frog):
+            engine.puppetDirector.behave(frog ? .staunen : .kichern)
+        case .fairyTale:
+            engine.puppetDirector.behave(.nachdenken)
+        case .telescope:
+            engine.puppetDirector.behave(.staunen)
+        }
+        startTalking(note: event.note)
+    }
+
+    /// Lumi fliegt los, die Kulisse wechselt, sie landet in der neuen Welt und sagt, wo ihr seid.
+    /// Im Baumhaus fliegt sie durch das runde Fenster hinaus in die Ferne (und kommt dort auch wieder herein).
+    private func travel(to destination: LumiPlace) {
+        guard destination != place, !isTraveling else { return }
+        travelTask?.cancel()
+        idleSleepTask?.cancel()
+        let origin = place
+        let figure = activeFigure3D
+        isTraveling = true
+        figure?.setAllowsTouches(false)
+        travelTask = Task { @MainActor in
+            defer {
+                if Task.isCancelled { resetFlight() }
+            }
+            if let figure, !reduceMotion {
+                // Abheben, umdrehen (Rücken zum Kind) und wegfliegen
+                await figure.takeOff()
+                guard !Task.isCancelled else { return }
+                figure.turn(by: .pi)
+                if origin == .baumhaus {
+                    withAnimation(.easeInOut(duration: 1.5)) { flight = .atWindow }
+                    try? await Task.sleep(for: .seconds(1.5))
+                    guard !Task.isCancelled else { return }
+                    isBehindWall = true
+                    withAnimation(.easeIn(duration: 1.3)) { flight = .outside }
+                    try? await Task.sleep(for: .seconds(1.0))
+                } else {
+                    withAnimation(.easeIn(duration: 1.8)) { flight = .farSky(arriving: false) }
+                    try? await Task.sleep(for: .seconds(1.5))
+                }
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeOut(duration: 0.35)) { isLumiVisible = false }
+                try? await Task.sleep(for: .seconds(0.4))
+                guard !Task.isCancelled else { return }
+            }
+
+            // Neue Kulisse; Lumi dreht sich (unsichtbar) wieder nach vorn
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 1.0)) {
+                place = destination
+            }
+            engine.puppetDirector.light(treeHouseLighting)
+
+            if let figure, !reduceMotion {
+                figure.turn(by: -.pi)
+                isBehindWall = destination == .baumhaus
+                flight = destination == .baumhaus ? .outside : .farSky(arriving: true)
+                try? await Task.sleep(for: .seconds(1.0))
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeIn(duration: 0.3)) { isLumiVisible = true }
+                if destination == .baumhaus {
+                    // Von draußen durchs Fenster herein, dann vor ans Kind
+                    withAnimation(.easeOut(duration: 1.4)) { flight = .atWindow }
+                    try? await Task.sleep(for: .seconds(1.4))
+                    guard !Task.isCancelled else { return }
+                    isBehindWall = false
+                    withAnimation(.easeInOut(duration: 1.4)) { flight = .home }
+                    try? await Task.sleep(for: .seconds(1.4))
+                } else {
+                    withAnimation(.easeOut(duration: 1.9)) { flight = .home }
+                    try? await Task.sleep(for: .seconds(1.9))
+                }
+                guard !Task.isCancelled else { return }
+                figure.endTravel()
+            } else {
+                figure?.endTravel()
+            }
+            isTraveling = false
+            figure?.setAllowsTouches(step == .awake)
+            arrived(at: destination)
+        }
+    }
+
+    /// Lumi sagt, wo ihr gelandet seid und was man hier machen kann.
+    private func arrived(at destination: LumiPlace) {
+        if awakeModel?.mode == .talking {
+            awakeModel?.tell(destination.announceNote)
+        } else if destination == .baumhaus {
+            // Zu Hause wartet Lumi auf „Reden“, „Spielen“ oder „Lernen“.
+            keepAwake()
+        } else {
+            startTalking(opening: destination.welcome, note: destination.arrivalNote)
+        }
+    }
+
+    /// Reise abgebrochen (Lumi schläft ein, Bühne verlassen): Lumi wieder normal an ihrem Platz.
+    private func resetFlight() {
+        if isTraveling {
+            activeFigure3D?.endTravel()
+        }
+        flight = .home
+        isBehindWall = false
+        isLumiVisible = true
+        isTraveling = false
+    }
+
+    /// Nur für Tests und Aufnahmen: `-LUMITour` fliegt nacheinander durch alle Welten.
+    private func startDebugTourIfRequested() {
+        guard let interval = DebugLaunchOptions.tourInterval, tourTask == nil, activeFigure3D != nil else { return }
+        tourTask = Task { @MainActor in
+            let route: [LumiPlace] = [.wolkenland, .baumhaus, .fluesterwald, .maerchendorf, .geheimesBaumhaus, .baumhaus]
+            for destination in route {
+                try? await Task.sleep(for: .seconds(interval))
+                guard !Task.isCancelled else { return }
+                travel(to: destination)
+                while isTraveling, !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(200))
+                }
+            }
+        }
+    }
+
+    /// Ohne Gespräch schläft Lumi nach einer Weile im Baumhaus von selbst ein.
+    private func keepAwake() {
+        idleSleepTask?.cancel()
+        guard talksOnlyWhenAsked, step == .awake else { return }
+        idleSleepTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(Self.idleSleepSeconds))
+            guard !Task.isCancelled, awakeModel == nil, picker == nil else { return }
+            coordinator.isLumiAwake = false
+        }
+    }
+
+    /// So lange wartet Lumi ohne Gespräch auf dem Startbildschirm, bevor sie wieder einschläft.
+    static let idleSleepSeconds: TimeInterval = 180
 
     // MARK: - Lumis Laterne & VoiceOver
 
@@ -272,8 +534,25 @@ struct IntroView: View {
     }
 
     /// Sobald Lumi wach ist und sich vorgestellt hat, beginnt das Gespräch von selbst.
+    /// Mit 3D-Figur wartet Lumi im Baumhaus auf „Reden“ (oder eine Welt), außer in einer Spielwelt.
     private func beginTalkingIfReady() {
         guard isReadyToTalk, coordinator.isLumiAwake, awakeModel == nil else { return }
+        if talksOnlyWhenAsked {
+            if place == .baumhaus {
+                keepAwake()
+            } else {
+                startTalking(note: place.arrivalNote)
+            }
+            return
+        }
+        let model = makeAwakeModel()
+        awakeModel = model
+        Task {
+            await model.begin()
+        }
+    }
+
+    private func makeAwakeModel() -> AwakeLumiModel {
         let model = AwakeLumiModel(
             store: LocalMemoryStore(context: modelContext),
             video: engine,
@@ -282,10 +561,7 @@ struct IntroView: View {
         model.onFallAsleep = {
             coordinator.isLumiAwake = false
         }
-        awakeModel = model
-        Task {
-            await model.begin()
-        }
+        return model
     }
 
     private func stopAwakeModel() {

@@ -51,7 +51,11 @@ final class ElevenLabsLumiSession: LumiRealtimeSession {
     private var lumiIsSpeaking = false
     private var childIsSpeaking = false
 
-    init(tokenService: TokenService, profile: RealtimeSessionProfile, voice: LumiVoice) {
+    /// Lumis erster Satz statt der Begrüßung des Agenten (z. B. beim Ankommen in einer Spielwelt)
+    private let firstMessage: String?
+
+    init(tokenService: TokenService, profile: RealtimeSessionProfile, voice: LumiVoice, firstMessage: String? = nil) {
+        self.firstMessage = firstMessage
         self.tokenService = tokenService
         self.profile = profile
         self.voice = voice
@@ -75,6 +79,7 @@ final class ElevenLabsLumiSession: LumiRealtimeSession {
         observeAgentState()
 
         let config = ConversationConfig(
+            agentOverrides: firstMessage.map { AgentOverrides(firstMessage: $0) },
             ttsOverrides: TTSOverrides(voiceId: voice.elevenLabsVoiceID, speed: profile.speechRate),
             dynamicVariables: grant.dynamicVariables.mapValues { DynamicVariableValue.string($0) }
         )

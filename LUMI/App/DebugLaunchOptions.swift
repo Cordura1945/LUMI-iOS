@@ -67,6 +67,26 @@ enum DebugLaunchOptions {
         return arguments[flagIndex + 1] == "1"
     }
 
+    /// Spielwelt beim Start für Screenshots: `-LUMIPlace wolkenland|fluesterwald|maerchendorf|geheimes_baumhaus`.
+    static var forcedPlace: LumiPlace? {
+        guard
+            let flagIndex = arguments.firstIndex(of: "-LUMIPlace"),
+            arguments.indices.contains(flagIndex + 1)
+        else { return nil }
+        return LumiPlace(rawValue: arguments[flagIndex + 1])
+    }
+
+    /// Rundflug durch alle Welten für Dauerläufe und Aufnahmen: `-LUMITour <Sekunden zwischen den Flügen>`.
+    static var tourInterval: TimeInterval? {
+        guard
+            let flagIndex = arguments.firstIndex(of: "-LUMITour"),
+            arguments.indices.contains(flagIndex + 1),
+            let seconds = TimeInterval(arguments[flagIndex + 1]),
+            seconds >= 1
+        else { return nil }
+        return seconds
+    }
+
     /// Wetter im Baumhaus-Fenster für Screenshots: `-LUMIWeather clear|rain|leaves|snow`.
     static var forcedWeather: TreeHouseWeather? {
         guard
