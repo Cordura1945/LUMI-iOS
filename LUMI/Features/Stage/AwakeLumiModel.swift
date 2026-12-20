@@ -35,6 +35,8 @@ final class AwakeLumiModel {
 
     /// Lumi ist eingeschlafen (Gute Nacht, Geschichte zu Ende, Stille, Zeit um).
     @ObservationIgnored var onFallAsleep: (() -> Void)?
+    /// Die KI möchte mit dem Kind in eine Welt fliegen; liefert die Rückmeldung für die KI.
+    @ObservationIgnored var onTravel: ((LumiPlace) -> String)?
 
     @ObservationIgnored private let store: LocalMemoryStore
     @ObservationIgnored private let video: LumiVideoEngine
@@ -95,6 +97,9 @@ final class AwakeLumiModel {
 
         let model = ConversationModel(store: store, video: video, mode: realtimeMode, catalog: catalog)
         model.openingLine = opening
+        model.onTravelRequest = { [weak self] place in
+            self?.onTravel?(place) ?? "Verreisen geht gerade nicht, ihr bleibt hier. Sag es dem Kind freundlich und spielt hier weiter."
+        }
         model.onPhaseChange = { [weak self] phase in
             self?.conversationChanged(to: phase)
         }

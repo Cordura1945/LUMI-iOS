@@ -82,6 +82,7 @@ jobs:
           grep -q "BUILD SUCCEEDED" build.log
 
       - name: Unit-Tests (Simulator)
+        id: tests
         run: |
           set -o pipefail
           xcodebuild \
@@ -98,34 +99,38 @@ jobs:
         run: |
           UDID=${{ steps.sim.outputs.udid }}
           mkdir -p screenshots
+          # Ein Screenshot darf scheitern (der Simulator-Dienst bricht in CI manchmal kurz ab), der Rest läuft weiter.
+          snap() {
+            xcrun simctl io "$UDID" screenshot "$1" || { sleep 3; xcrun simctl io "$UDID" screenshot "$1"; } || echo "::warning::Screenshot $1 fehlgeschlagen"
+          }
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/LUMI.app
           xcrun simctl launch "$UDID" de.lumi.app
-          sleep 5;  xcrun simctl io "$UDID" screenshot screenshots/00_lumi_schlaeft.png
+          sleep 5;  snap screenshots/00_lumi_schlaeft.png
           xcrun simctl terminate "$UDID" de.lumi.app || true
           sleep 1
           xcrun simctl launch "$UDID" de.lumi.app -LUMIInMemoryStore -LUMISeedDemoProfiles -LUMISkipSleepScreen -LUMIRealtimeDemo greeting
-          sleep 4;  xcrun simctl io "$UDID" screenshot screenshots/01_intro_vollbild.png
-          sleep 18; xcrun simctl io "$UDID" screenshot screenshots/02_gespraech_nach_intro.png
+          sleep 4;  snap screenshots/01_intro_vollbild.png
+          sleep 18; snap screenshots/02_gespraech_nach_intro.png
 
           # Aufwach-Sequenz: einzelne Phasen eingefroren …
           for STEP in glowing blooming revealing; do
             xcrun simctl terminate "$UDID" de.lumi.app || true
             sleep 1
             xcrun simctl launch "$UDID" de.lumi.app -LUMIWakeStep "$STEP"
-            sleep 5; xcrun simctl io "$UDID" screenshot "screenshots/00_aufwachen_phase_$STEP.png"
+            sleep 5; snap "screenshots/00_aufwachen_phase_$STEP.png"
           done
           # … und einmal der echte Ablauf (Lumi wird 1 s nach dem Start geweckt)
           xcrun simctl terminate "$UDID" de.lumi.app || true
           sleep 1
           xcrun simctl launch "$UDID" de.lumi.app -LUMIInMemoryStore -LUMISeedDemoProfiles -LUMIAutoWake -LUMIRealtimeDemo greeting
-          sleep 2.2; xcrun simctl io "$UDID" screenshot screenshots/00_aufwachen_1.png
-          sleep 1.3; xcrun simctl io "$UDID" screenshot screenshots/00_aufwachen_2.png
-          sleep 1.0; xcrun simctl io "$UDID" screenshot screenshots/00_aufwachen_3.png
-          sleep 1.5; xcrun simctl io "$UDID" screenshot screenshots/00_aufwachen_4.png
-          sleep 2.5; xcrun simctl io "$UDID" screenshot screenshots/00_aufwachen_5.png
-          sleep 20;  xcrun simctl io "$UDID" screenshot screenshots/00_aufwachen_6_gespraech.png
+          sleep 2.2; snap screenshots/00_aufwachen_1.png
+          sleep 1.3; snap screenshots/00_aufwachen_2.png
+          sleep 1.0; snap screenshots/00_aufwachen_3.png
+          sleep 1.5; snap screenshots/00_aufwachen_4.png
+          sleep 2.5; snap screenshots/00_aufwachen_5.png
+          sleep 20;  snap screenshots/00_aufwachen_6_gespraech.png
 
           # Modul 2: Screens direkt mit Beispieldaten im flüchtigen Speicher starten (nur DEBUG)
           shot() {
@@ -134,7 +139,7 @@ jobs:
             sleep 1
             xcrun simctl launch "$UDID" de.lumi.app -LUMIInMemoryStore "$@"
             sleep 6
-            xcrun simctl io "$UDID" screenshot "screenshots/$NAME.png"
+            snap "screenshots/$NAME.png"
           }
           # Lumi V8 (3D) im Baumhaus, wach bei Tag und bei Nacht
           shot 14_baumhaus_tag -LUMISeedDemoProfiles -LUMISkipIntro -LUMIDaytime 1 -LUMIRealtimeDemo greeting
@@ -163,6 +168,7 @@ jobs:
           shot 13_kein_kind_hinweis -LUMISkipIntro -LUMIRealtimeDemo greeting
 
       - name: Dauerlauf mit Rundflug durch alle Welten (Absturzsuche)
+        if: ${{ !cancelled() && steps.tests.outcome == 'success' }}
         run: |
           UDID=${{ steps.sim.outputs.udid }}
           mkdir -p screenshots

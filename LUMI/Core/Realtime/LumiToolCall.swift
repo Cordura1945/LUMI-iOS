@@ -86,6 +86,8 @@ enum LumiToolCall: Equatable {
     case mix([LumiEmotion: Double])
     /// Ganzer Verhaltensablauf, z. B. Mitgefühl auf „Ich bin traurig“ (3D-Figur)
     case behave(LumiBehavior)
+    /// Mit dem Kind in eine Spielwelt oder nach Hause fliegen (`lumi_welt`)
+    case travel(LumiPlace)
     /// Gesichtsausdruck (älteres Werkzeug `lumi_gesicht`, bleibt für ältere Agenten-Stände)
     case face(LumiPuppetMood)
     /// Fertig aufgenommene Nest-Geschichte starten (`nil` = Lumi sucht eine aus)
@@ -171,6 +173,12 @@ enum LumiToolParser {
                 throw LumiToolError.invalidArguments("Unbekanntes Verhalten.")
             }
             return .behave(behavior)
+
+        case "lumi_welt":
+            guard let raw = clean(json["welt"]), let place = LumiPlace(spoken: raw) else {
+                throw LumiToolError.invalidArguments("Unbekannte Welt.")
+            }
+            return .travel(place)
 
         case "lumi_gesicht":
             guard let raw = json["gesicht"] as? String, let face = LumiPuppetMood(rawValue: raw) else {

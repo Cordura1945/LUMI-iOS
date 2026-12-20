@@ -24,6 +24,7 @@ final class ElevenLabsLumiSession: LumiRealtimeSession {
         "lumi_bewegung",
         "lumi_gefuehl",
         "lumi_verhalten",
+        "lumi_welt",
         "lumi_gesicht",
         "set_story_title",
         "remember_fact",

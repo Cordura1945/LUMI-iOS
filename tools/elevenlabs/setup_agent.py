@@ -124,6 +124,25 @@ TOOLS = [
         "required": ["verhalten"],
     },
     {
+        "name": "lumi_welt",
+        "description": (
+            "Fliegt mit dem Kind wirklich in eine Spielwelt oder zurück nach Hause; die App zeigt den Flug und wechselt "
+            "den Ort. Rufe es auf, sobald das Kind in eine Welt möchte oder deinem Vorschlag zustimmt: wolkenland "
+            "(Bewegungsspiele, Wolken sammeln), fluesterwald (leises Hör-Rätsel), maerchendorf (Märchen aus drei Bildern), "
+            "geheimes_baumhaus (Fernrohr, Wolkentiere), baumhaus (nach Hause). Sag vorher höchstens einen kurzen Satz. "
+            "Beim Ankommen bekommst du einen Hinweis und erzählst dann, wo ihr seid und was man dort machen kann."
+        ),
+        "expects_response": True,
+        "properties": {
+            "welt": {
+                "type": "string",
+                "description": "Wohin ihr fliegt",
+                "enum": ["wolkenland", "fluesterwald", "maerchendorf", "geheimes_baumhaus", "baumhaus"],
+            },
+        },
+        "required": ["welt"],
+    },
+    {
         "name": "set_story_title",
         "description": "Merkt sich den Titel der gerade erfundenen Geschichte für die Eltern.",
         "expects_response": False,

@@ -186,24 +186,27 @@ struct FairyTalePicker: View {
                 }
                 .padding(.bottom, 30)
             } else {
-                VStack(spacing: 12) {
+                // Flach unten am Rand (5 + 4 Kacheln), damit Lumi darüber sichtbar bleibt
+                VStack(spacing: 8) {
                     Text("Such dir drei Dinge aus")
-                        .font(LumiFont.fraunces(22, relativeTo: .title2))
+                        .font(LumiFont.fraunces(19, relativeTo: .title3))
                         .foregroundStyle(LumiColor.lumiGold)
-                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(84), spacing: 12), count: 3), spacing: 12) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 56, maximum: 64), spacing: 6), count: 5), spacing: 6) {
                         ForEach(Self.things.indices, id: \.self) { index in
                             Button {
                                 choose(index)
                             } label: {
                                 Text(Self.things[index].emoji)
-                                    .font(.system(size: 46))
-                                    .frame(width: 84, height: 84)
+                                    .font(.system(size: 34))
+                                    .frame(maxWidth: .infinity, minHeight: 60)
+                                    .aspectRatio(1, contentMode: .fit)
+                                    .contentShape(Rectangle())
                                     .background(
-                                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                        RoundedRectangle(cornerRadius: 16, style: .continuous)
                                             .fill(chosen.contains(index) ? LumiColor.lumiGold.opacity(0.45) : Color.white.opacity(0.18))
                                     )
                                     .overlay(
-                                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                        RoundedRectangle(cornerRadius: 16, style: .continuous)
                                             .stroke(chosen.contains(index) ? LumiColor.lumiGold : .white.opacity(0.4), lineWidth: 2)
                                     )
                             }
@@ -213,12 +216,13 @@ struct FairyTalePicker: View {
                         }
                     }
                 }
-                .padding(18)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-                .padding(.bottom, 24)
+                .padding(12)
+                .frame(maxWidth: 380)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .padding(.bottom, 8)
             }
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 12)
     }
 
     private func choose(_ index: Int) {
