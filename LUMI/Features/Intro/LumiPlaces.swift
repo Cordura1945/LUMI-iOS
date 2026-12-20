@@ -77,6 +77,40 @@ enum LumiPlace: String, CaseIterable, Identifiable, Sendable {
     }
 
     /// Hinweis an die Gesprächs-KI, sobald Lumi und das Kind dort ankommen.
+    /// Welt aus einem Wert der KI: `maerchendorf`, auch „Märchendorf“ oder „geheimes Baumhaus“.
+    init?(spoken: String) {
+        var key = spoken.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        for (umlaut, plain) in [("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss"), (" ", "_"), ("-", "_")] {
+            key = key.replacingOccurrences(of: umlaut, with: plain)
+        }
+        if key == "zuhause" || key == "zu_hause" || key == "nach_hause" {
+            key = "baumhaus"
+        }
+        self.init(rawValue: key)
+    }
+
+    /// „ins Wolkenland“, für Rückmeldungen an die KI
+    var destinationPhrase: String {
+        switch self {
+        case .baumhaus: "nach Hause ins Baumhaus"
+        case .wolkenland: "ins Wolkenland"
+        case .fluesterwald: "in den Flüsterwald"
+        case .maerchendorf: "ins Märchendorf"
+        case .geheimesBaumhaus: "ins geheime Baumhaus"
+        }
+    }
+
+    /// „im Wolkenland“
+    var herePhrase: String {
+        switch self {
+        case .baumhaus: "zu Hause im Baumhaus"
+        case .wolkenland: "im Wolkenland"
+        case .fluesterwald: "im Flüsterwald"
+        case .maerchendorf: "im Märchendorf"
+        case .geheimesBaumhaus: "im geheimen Baumhaus"
+        }
+    }
+
     /// Lumis erster Satz, wenn das Gespräch beim Ankommen beginnt: wo ihr seid und was man hier machen kann.
     var welcome: String {
         switch self {

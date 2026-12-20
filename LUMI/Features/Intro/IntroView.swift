@@ -379,6 +379,22 @@ struct IntroView: View {
         }
     }
 
+    /// Die KI möchte mit dem Kind verreisen (Werkzeug `lumi_welt`). Liefert die Rückmeldung für die KI.
+    private func requestTravel(to destination: LumiPlace) -> String {
+        guard activeFigure3D != nil, step == .awake else {
+            return "Verreisen geht gerade nicht, ihr bleibt hier. Sag es dem Kind freundlich und spielt hier weiter."
+        }
+        guard !isTraveling else {
+            return "Ihr fliegt gerade schon. Warte auf den Hinweis beim Ankommen."
+        }
+        guard destination != place else {
+            return "Ihr seid schon \(destination.herePhrase). Spielt hier weiter."
+        }
+        picker = nil
+        travel(to: destination)
+        return "Ihr fliegt jetzt \(destination.destinationPhrase). Sag höchstens einen kurzen Satz; beim Ankommen bekommst du einen Hinweis und erzählst dann, wo ihr seid."
+    }
+
     /// Lumi sagt, wo ihr gelandet seid und was man hier machen kann.
     private func arrived(at destination: LumiPlace) {
         if awakeModel?.mode == .talking {
@@ -560,6 +576,9 @@ struct IntroView: View {
         )
         model.onFallAsleep = {
             coordinator.isLumiAwake = false
+        }
+        model.onTravel = { destination in
+            requestTravel(to: destination)
         }
         return model
     }

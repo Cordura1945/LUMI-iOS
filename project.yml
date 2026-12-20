@@ -57,7 +57,7 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
         MARKETING_VERSION: 0.12.2
-        CURRENT_PROJECT_VERSION: 18
+        CURRENT_PROJECT_VERSION: 19
         LUMI_TOKEN_SERVER_URL: https://lumi-token-server.text2nym.workers.dev/session
         LUMI_CLIENT_TOKEN: 9147853d9871748faf5fc00172bf74e7cac7e0b722528be8
     scheme:

@@ -104,6 +104,7 @@ final class Lumi3DFigure: LumiPuppetControlling {
     // MARK: - LumiPuppetControlling
 
     func fire(_ trigger: LumiPuppetTrigger) {
+        if isTraveling, trigger != .sleep { return }
         switch trigger {
         case .wake:
             // Aufwachen und das Kind mit einem Winken begrüßen
@@ -171,6 +172,8 @@ final class Lumi3DFigure: LumiPuppetControlling {
 
     func play(_ steps: [LumiStep]) -> Bool {
         guard isAvailable, !hasFailed, !steps.isEmpty else { return false }
+        // Auf der Reise fliegt Lumi schon; andere Bewegungen würden sie mitten im Flug landen lassen.
+        guard !isTraveling || steps.contains(.sleep) else { return true }
         if let last = steps.last(where: { $0 == .sleep || $0 == .wake }) {
             isAsleep = last == .sleep
         }
@@ -180,6 +183,7 @@ final class Lumi3DFigure: LumiPuppetControlling {
 
     func follow(command: String) -> Bool {
         guard isAvailable, !hasFailed else { return false }
+        guard !isTraveling else { return true }
         if isAsleep {
             isAsleep = false
             run([.wake])

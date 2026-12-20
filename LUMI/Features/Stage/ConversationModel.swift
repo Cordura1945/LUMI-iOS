@@ -312,6 +312,10 @@ final class ConversationModel {
             }
             return "ok"
 
+        case .travel(let place):
+            return onTravelRequest?(place)
+                ?? "Verreisen geht gerade nicht, ihr bleibt hier. Sag es dem Kind freundlich und spielt hier weiter."
+
         case .face(let face):
             if !video.puppetDirector.show(face) {
                 apply(Self.videoMood(for: face))
@@ -466,6 +470,8 @@ final class ConversationModel {
     private var pendingNotes: [(text: String, spoken: Bool)] = []
     /// Lumis erster Satz statt der üblichen Begrüßung (z. B. beim Ankommen in einer Spielwelt)
     var openingLine: String?
+    /// Die KI möchte mit dem Kind in eine Welt fliegen (`lumi_welt`). Liefert die Rückmeldung für die KI.
+    var onTravelRequest: ((LumiPlace) -> String)?
     private var hasGreeted = false
 
     /// Lumi soll auf etwas reagieren (Welt betreten, Wolke gesammelt, Märchen-Bilder gewählt).

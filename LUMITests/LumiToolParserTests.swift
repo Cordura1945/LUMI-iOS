@@ -61,6 +61,16 @@ final class LumiToolParserTests: XCTestCase {
         XCTAssertEqual(Set(LumiEmotion.allCases.map(\.scriptName)), ["joy", "sad", "wonder", "mad", "fear", "love", "neutral"])
     }
 
+    func testWorldTravel() throws {
+        for place in LumiPlace.allCases {
+            XCTAssertEqual(try LumiToolParser.parse(name: "lumi_welt", arguments: #"{"welt":"\#(place.rawValue)"}"#), .travel(place))
+        }
+        XCTAssertEqual(try LumiToolParser.parse(name: "lumi_welt", arguments: #"{"welt":"Märchendorf"}"#), .travel(.maerchendorf))
+        XCTAssertEqual(try LumiToolParser.parse(name: "lumi_welt", arguments: #"{"welt":"geheimes Baumhaus"}"#), .travel(.geheimesBaumhaus))
+        XCTAssertEqual(try LumiToolParser.parse(name: "lumi_welt", arguments: #"{"welt":"nach Hause"}"#), .travel(.baumhaus))
+        XCTAssertThrowsError(try LumiToolParser.parse(name: "lumi_welt", arguments: #"{"welt":"Mond"}"#))
+    }
+
     @MainActor
     func testAgentToolNamesAreAllUnderstood() {
         let samples = [
@@ -68,6 +78,7 @@ final class LumiToolParserTests: XCTestCase {
             "lumi_bewegung": #"{"bewegung":"fliegen"}"#,
             "lumi_gefuehl": #"{"gefuehl":"froh","staerke":0.7}"#,
             "lumi_verhalten": #"{"verhalten":"mitgefuehl"}"#,
+            "lumi_welt": #"{"welt":"maerchendorf"}"#,
             "lumi_gesicht": #"{"gesicht":"lachen"}"#,
             "set_story_title": #"{"title":"Fips"}"#,
             "remember_fact": #"{"fact":"Mag Igel"}"#,

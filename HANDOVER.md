@@ -25,7 +25,8 @@ Einträge anderer nie löschen oder umschreiben; Erledigtes in der Aufgabenliste
 
 - Simulator-Screenshots der Welten geprüft: Lumi steht in allen vier Welten auf dem Boden, Knöpfe sichtbar. Im Märchendorf verdeckte die 3×3-Auswahl Lumis Körper; jetzt flach am unteren Rand (5 + 4 Kacheln, je mind. 60 pt).
 - CI: Ein einzelner fehlgeschlagener Screenshot (CoreSimulatorService bricht kurz ab) bricht den Lauf nicht mehr ab; der Dauerlauf läuft, sobald die Unit-Tests grün sind.
-- Version 0.12.2 (18).
+- **Verreisen per Sprache (Hans' Video):** Lumi sagte „wir fliegen ins Märchendorf“, flog aber nur mit `lumi_bewegung` hoch und landete wieder im Baumhaus; danach meinte sie, sie müssten im Baumhaus bleiben. Neu: Client-Werkzeug `lumi_welt` (`welt`: wolkenland, fluesterwald, maerchendorf, geheimes_baumhaus, baumhaus) → `LumiToolCall.travel` → `IntroView.requestTravel` startet den echten Flug mit Kulissenwechsel und gibt der KI eine Rückmeldung; beim Ankommen sagt sie, wo ihr seid. Prompt: „Ihr könnt wirklich verreisen … sag nie, dass ihr im Baumhaus bleiben müsst“. Während einer Reise ignoriert die Figur andere Bewegungen.
+- Version 0.12.2 (19).
 
 
 ### 20.12.2026, 16:10 – Claude – 0.12.1: Fensterflug, Ansage beim Ankommen, Absturzsuche
