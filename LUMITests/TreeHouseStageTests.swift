@@ -154,4 +154,17 @@ final class TreeHouseStageTests: XCTestCase {
         XCTAssertTrue(script.contains("result === undefined"))
         XCTAssertTrue(script.contains("catch (error)"))
     }
+
+    /// Absturz 0.12.0: Die Gesten-Erkenner der WebView zusammen mit SwiftUI-Gesten ließen UIKit abbrechen.
+    /// Die WebView nimmt deshalb nie selbst Touches an; Berührungen kommen über `touch(_:at:)`.
+    @MainActor
+    func testWebViewNeverTakesTouchesItself() {
+        let figure = Lumi3DFigure(startsAsleep: true)
+        XCTAssertFalse(figure.webView.isUserInteractionEnabled)
+        figure.setAllowsTouches(true)
+        XCTAssertTrue(figure.allowsTouches)
+        XCTAssertFalse(figure.webView.isUserInteractionEnabled)
+        figure.setAllowsTouches(false)
+        XCTAssertFalse(figure.allowsTouches)
+    }
 }

@@ -22,7 +22,7 @@ final class Lumi3DFigure: LumiPuppetControlling {
 
     /// Funktionen von `window.Lumi`, die die App aufruft.
     enum Function: String {
-        case run, hear, feel, setEmotion, blend, look, lookOutside, setVoice, lamp, night, shadow, interactive, speed, turnBy, stop
+        case run, hear, feel, setEmotion, blend, look, lookOutside, setVoice, lamp, night, shadow, interactive, speed, turnBy, stop, touch
     }
 
     private static let logger = Logger(subsystem: "de.lumi.app", category: "Lumi3DFigure")
@@ -60,7 +60,8 @@ final class Lumi3DFigure: LumiPuppetControlling {
     @ObservationIgnored private(set) var isTraveling = false
     private var isBusy: Bool { isPerforming || isTraveling }
     @ObservationIgnored private(set) var lighting: LumiLighting
-    @ObservationIgnored private var allowsTouches = false
+    /// Lumi darf berührt werden (nur wach im Baumhaus oder in einer Welt, nicht auf Reisen)
+    private(set) var allowsTouches = false
     /// Zeitpunkt der letzten Bewegung, Stimme oder Berührung (für Lumis eigene Gewohnheiten)
     @ObservationIgnored private var lastActivity = Date.now
     @ObservationIgnored private var nextHabitDelay: TimeInterval = 16
@@ -97,7 +98,6 @@ final class Lumi3DFigure: LumiPuppetControlling {
     func setAllowsTouches(_ allowed: Bool) {
         guard allowed != allowsTouches else { return }
         allowsTouches = allowed
-        webViewStorage?.isUserInteractionEnabled = allowed
         call(.interactive, [allowed])
     }
 
@@ -248,6 +248,18 @@ final class Lumi3DFigure: LumiPuppetControlling {
         guard let point, !isAsleep, !isTraveling, screen.width > 0 else { return }
         let frame = Lumi3DStageLayout.frame(in: screen, groundY: TreeHouse.groundY(in: screen, fraction: groundFraction))
         look(x: (point.x - frame.midX) / (frame.width / 2), y: (frame.midY - point.y) / (frame.height / 2))
+    }
+
+    // MARK: - Berührungen
+
+    enum TouchPhase: String {
+        case down, move, up, cancel
+    }
+
+    /// Finger auf Lumis Bühne, in Punkten der WebView (oben links = 0, 0).
+    func touch(_ phase: TouchPhase, at point: CGPoint) {
+        guard allowsTouches || phase == .cancel, point.x.isFinite, point.y.isFinite else { return }
+        call(.touch, [phase.rawValue, Double(point.x), Double(point.y)])
     }
 
     // MARK: - Reisen zwischen den Welten
@@ -552,7 +564,10 @@ final class Lumi3DFigure: LumiPuppetControlling {
         view.scrollView.bounces = false
         view.scrollView.contentInsetAdjustmentBehavior = .never
         view.scrollView.pinchGestureRecognizer?.isEnabled = false
-        view.isUserInteractionEnabled = allowsTouches
+        // Die WebView selbst nimmt keine Touches an: Ihre vielen eigenen Gesten-Erkenner zusammen mit den
+        // SwiftUI-Gesten ließen UIKit abstürzen (Absturzbericht 0.12.0, `UIGestureGraphEdge`). Berührungen
+        // kommen stattdessen über `touch(_:at:)` aus `Lumi3DStage` an.
+        view.isUserInteractionEnabled = false
         view.navigationDelegate = bridge
         view.accessibilityElementsHidden = true
         #if DEBUG

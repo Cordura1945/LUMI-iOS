@@ -69,7 +69,9 @@ struct IntroView: View {
                         pose: flight,
                         isBehindWall: isBehindWall,
                         isVisible: isLumiVisible
-                    )
+                    ) {
+                        handleTap()
+                    }
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(stageAccessibilityLabel)
                         .accessibilityHint(step == .sleeping ? "Doppelt tippen, um Lumi zu wecken." : "")

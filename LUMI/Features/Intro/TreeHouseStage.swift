@@ -128,8 +128,11 @@ struct Lumi3DStage: View {
     var isBehindWall = false
     /// Auf der Reise kurz unsichtbar (beim Wechsel der Kulisse)
     var isVisible = true
+    /// Nach jeder Berührung (z. B. um eine angehaltene Geschichte fortzusetzen)
+    var onTouchEnded: (() -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isTouching = false
 
     var body: some View {
         GeometryReader { geometry in
@@ -152,6 +155,32 @@ struct Lumi3DStage: View {
                     .offset(x: target.center.x - hover.x, y: target.center.y - hover.y)
                     .position(x: frame.midX, y: frame.midY)
                     .opacity(figure.isShown && isVisible ? 1 : 0)
+
+                // Berührungen fängt SwiftUI auf und gibt sie an Lumi.html weiter (die WebView selbst nimmt keine an).
+                if figure.allowsTouches, figure.isShown, isVisible, pose == .home {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .frame(width: frame.width, height: frame.height)
+                        .gesture(
+                            DragGesture(minimumDistance: 0, coordinateSpace: .local)
+                                .onChanged { value in
+                                    figure.touch(isTouching ? .move : .down, at: value.location)
+                                    isTouching = true
+                                }
+                                .onEnded { value in
+                                    figure.touch(.up, at: value.location)
+                                    isTouching = false
+                                    onTouchEnded?()
+                                }
+                        )
+                        .position(x: frame.midX, y: frame.midY)
+                        .onDisappear {
+                            if isTouching {
+                                figure.touch(.cancel, at: .zero)
+                                isTouching = false
+                            }
+                        }
+                }
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
             .mask {
