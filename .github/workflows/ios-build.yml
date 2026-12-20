@@ -161,6 +161,64 @@ jobs:
           # Noch kein Kind angelegt: Hinweis für Eltern
           shot 13_kein_kind_hinweis -LUMISkipIntro -LUMIRealtimeDemo greeting
 
+      - name: Dauerlauf mit Rundflug durch alle Welten (Absturzsuche)
+        run: |
+          UDID=${{ steps.sim.outputs.udid }}
+          mkdir -p screenshots
+          rm -f ~/Library/Logs/DiagnosticReports/LUMI* 2>/dev/null || true
+          RESULT=0
+          laeuft() {
+            if xcrun simctl spawn "$UDID" launchctl list | grep -q "UIKitApplication:de.lumi.app"; then
+              echo "Dauerlauf $1: App läuft noch"
+            else
+              echo "::error::Dauerlauf $1: App läuft nicht mehr (abgestürzt?)"
+              RESULT=1
+            fi
+          }
+
+          # 1) Rundflug: Baumhaus → Wolkenland → Baumhaus → Flüsterwald → Märchendorf → Geheimes Baumhaus → Baumhaus, mit Video
+          xcrun simctl terminate "$UDID" de.lumi.app || true
+          sleep 1
+          xcrun simctl io "$UDID" recordVideo --codec=h264 --force screenshots/rundflug.mp4 &
+          REC=$!
+          sleep 2
+          xcrun simctl launch "$UDID" de.lumi.app -LUMIInMemoryStore -LUMISeedDemoProfiles -LUMISkipIntro -LUMIDaytime 1 -LUMIWeather clear -LUMIRealtimeDemo greeting -LUMITour 6
+          for i in 01 02 03 04 05 06 07 08 09 10 11 12; do
+            sleep 10
+            xcrun simctl io "$UDID" screenshot "screenshots/30_rundflug_$i.png" || true
+          done
+          kill -INT $REC || true
+          wait $REC || true
+          laeuft Rundflug
+
+          # 2) Ruhig im Baumhaus ohne Gespräch: Gewohnheiten, Schmetterling, Berührungen frei
+          xcrun simctl terminate "$UDID" de.lumi.app || true
+          sleep 1
+          xcrun simctl launch "$UDID" de.lumi.app -LUMIInMemoryStore -LUMISeedDemoProfiles -LUMISkipIntro -LUMIDaytime 1 -LUMIWeather clear
+          sleep 90
+          xcrun simctl io "$UDID" screenshot screenshots/31_baumhaus_nach_90s.png || true
+          laeuft Baumhaus
+
+          # 3) Gespräch (Demo) mit Regen bei Nacht
+          xcrun simctl terminate "$UDID" de.lumi.app || true
+          sleep 1
+          xcrun simctl launch "$UDID" de.lumi.app -LUMIInMemoryStore -LUMISeedDemoProfiles -LUMISkipIntro -LUMIDaytime 0 -LUMIWeather rain -LUMIRealtimeDemo story
+          sleep 60
+          xcrun simctl io "$UDID" screenshot screenshots/32_geschichte_nach_60s.png || true
+          laeuft Geschichte
+
+          # Absturzberichte ins Log und in die Vorschau
+          sleep 5
+          for f in ~/Library/Logs/DiagnosticReports/LUMI*; do
+            [ -f "$f" ] || continue
+            RESULT=1
+            echo "::group::Absturzbericht $(basename "$f")"
+            head -c 20000 "$f"
+            echo "::endgroup::"
+            cp "$f" "screenshots/absturz_$(basename "$f").txt"
+          done
+          exit $RESULT
+
       - name: Screenshots als Vorschau-Release ablegen (nur manueller Start)
         if: always() && github.event_name == 'workflow_dispatch'
         env:
@@ -169,8 +227,10 @@ jobs:
           [ -d screenshots ] || exit 0
           TAG="ci-screens-${GITHUB_REF_NAME//\//-}"
           (cd screenshots && zip -q ../screenshots.zip *.png)
+          FILES=(screenshots.zip)
+          for f in screenshots/*.mp4 screenshots/*.txt; do [ -f "$f" ] && FILES+=("$f"); done
           gh release delete "$TAG" --yes --cleanup-tag || true
-          gh release create "$TAG" screenshots.zip --prerelease --target "$GITHUB_SHA" \
+          gh release create "$TAG" "${FILES[@]}" --prerelease --target "$GITHUB_SHA" \
             --title "CI-Screenshots $GITHUB_REF_NAME" --notes "Simulator-Screenshots aus Lauf ${{ github.run_number }}"
 
       - name: Ergebnisse hochladen

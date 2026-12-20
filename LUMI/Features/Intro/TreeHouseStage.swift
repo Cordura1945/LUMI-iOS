@@ -77,10 +77,57 @@ struct TreeHouseBackdrop: View {
 }
 
 /// Die 3D-Lumi, so gestellt, dass ihre Füße auf dem Teppich der Kulisse stehen.
+/// Wo Lumi auf einer Reise zwischen den Welten gerade ist. SwiftUI bewegt und verkleinert die 3D-Figur
+/// dorthin; im Baumhaus fliegt sie durch das runde Fenster hinaus in die Ferne und kommt dort auch zurück.
+enum LumiFlightPose: Equatable {
+    /// An ihrem Platz (steht oder schwebt über dem Boden)
+    case home
+    /// Im Baumhaus dicht vor dem Fenster, kleiner, weil weiter weg
+    case atWindow
+    /// Draußen hinter dem Fenster, winzig in der Ferne über dem Wald
+    case outside
+    /// In einer Spielwelt fern am Himmel: rechts beim Wegfliegen, links beim Ankommen
+    case farSky(arriving: Bool)
+
+    /// Ziel im Bildschirm und Größe im Verhältnis zur schwebenden Lumi.
+    func placement(hoverCenter: CGPoint, hoverWidth: CGFloat, screen: CGSize) -> (center: CGPoint, scale: CGFloat) {
+        let window = TreeHouseWindow.screenPoint(TreeHouseWindow.center, in: screen)
+        let radius = TreeHouseWindow.radius * TreeHouseWindow.screenScale(in: screen)
+        // Vor dem Fenster ist Lumi gut halb so breit wie die Scheibe und passt ganz hinein.
+        let windowScale = min(1, 1.1 * radius / max(hoverWidth, 1))
+        switch self {
+        case .home:
+            return (hoverCenter, 1)
+        case .atWindow:
+            return (window, windowScale)
+        case .outside:
+            return (CGPoint(x: window.x + 0.3 * radius, y: window.y - 0.4 * radius), windowScale * 0.16)
+        case .farSky(let arriving):
+            let point = arriving
+                ? CGPoint(x: screen.width * 0.26, y: screen.height * 0.2)
+                : CGPoint(x: screen.width * 0.76, y: screen.height * 0.15)
+            return (point, 0.14)
+        }
+    }
+
+    /// Kreis des Baumhausfensters im Bildschirm (dahinter ist draußen).
+    static func windowCircle(in screen: CGSize) -> CGRect {
+        let center = TreeHouseWindow.screenPoint(TreeHouseWindow.center, in: screen)
+        let radius = TreeHouseWindow.radius * TreeHouseWindow.screenScale(in: screen)
+        return CGRect(x: center.x - radius, y: center.y - radius, width: 2 * radius, height: 2 * radius)
+    }
+}
+
 struct Lumi3DStage: View {
     let figure: Lumi3DFigure
     /// Bodenhöhe der Kulisse (Anteil der Bildhöhe)
     var groundFraction: CGFloat = TreeHouse.groundFraction
+    /// Reiseposition (animiert)
+    var pose: LumiFlightPose = .home
+    /// Lumi ist draußen hinter dem Baumhausfenster: nur durch die Scheibe zu sehen
+    var isBehindWall = false
+    /// Auf der Reise kurz unsichtbar (beim Wechsel der Kulisse)
+    var isVisible = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -88,6 +135,9 @@ struct Lumi3DStage: View {
         GeometryReader { geometry in
             let frame = Lumi3DStageLayout.frame(in: geometry.size, groundY: TreeHouse.groundY(in: geometry.size, fraction: groundFraction))
             let picture = Lumi3DStageLayout.sleepingPictureFrame(for: frame)
+            let hover = Lumi3DStageLayout.hoverCenter(for: frame)
+            let target = pose.placement(hoverCenter: hover, hoverWidth: Lumi3DStageLayout.hover.width * frame.width, screen: geometry.size)
+            let anchor = UnitPoint(x: (hover.x - frame.minX) / frame.width, y: (hover.y - frame.minY) / frame.height)
             ZStack(alignment: .topLeading) {
                 // Bis die 3D-Figur geladen ist, schläft Lumi als Standbild auf dem Teppich.
                 Image("Lumi3DSchlaf")
@@ -98,8 +148,21 @@ struct Lumi3DStage: View {
 
                 Lumi3DView(figure: figure)
                     .frame(width: frame.width, height: frame.height)
+                    .scaleEffect(target.scale, anchor: anchor)
+                    .offset(x: target.center.x - hover.x, y: target.center.y - hover.y)
                     .position(x: frame.midX, y: frame.midY)
-                    .opacity(figure.isShown ? 1 : 0)
+                    .opacity(figure.isShown && isVisible ? 1 : 0)
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+            .mask {
+                if isBehindWall {
+                    let circle = LumiFlightPose.windowCircle(in: geometry.size)
+                    Circle()
+                        .frame(width: circle.width, height: circle.height)
+                        .position(x: circle.midX, y: circle.midY)
+                } else {
+                    Rectangle()
+                }
             }
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: figure.isShown)
         }

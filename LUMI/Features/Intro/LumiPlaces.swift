@@ -77,6 +77,28 @@ enum LumiPlace: String, CaseIterable, Identifiable, Sendable {
     }
 
     /// Hinweis an die Gesprächs-KI, sobald Lumi und das Kind dort ankommen.
+    /// Lumis erster Satz, wenn das Gespräch beim Ankommen beginnt: wo ihr seid und was man hier machen kann.
+    var welcome: String {
+        switch self {
+        case .baumhaus:
+            "Wieder zu Hause im Baumhaus! Hier ist es schön kuschelig. Möchtest du mit mir reden, spielen oder etwas lernen?"
+        case .wolkenland:
+            "Juhu, wir sind im Wolkenland gelandet! Hier ist alles weich wie Watte. Wir können Mach's mir nach spielen, und du kannst die kleinen Wolken antippen und einsammeln. Los geht's?"
+        case .fluesterwald:
+            "Pssst, wir sind im Flüsterwald. Hör mal, wie leise es hier ist! Wir können Waldgeräusche raten, und unter dem großen Blatt versteckt sich vielleicht etwas. Tipp es mal an!"
+        case .maerchendorf:
+            "Hallo, Märchendorf! Hier wohnen die Geschichten. Such dir unten drei Bilder aus, und ich erfinde daraus ein Märchen nur für dich."
+        case .geheimesBaumhaus:
+            "Wir sind im geheimen Baumhaus, ganz hoch oben in den Bäumen! Schau mal durch das Fernrohr: Welche Wolke sieht aus wie ein Tier?"
+        }
+    }
+
+    /// Hinweis, wenn das Gespräch schon läuft: Lumi sagt zuerst, wo ihr gelandet seid und was man hier machen kann.
+    var announceNote: String {
+        "Ihr seid gerade angekommen, du bist mit dem Kind hierher geflogen. Sag zuerst in ein, zwei kurzen fröhlichen Sätzen, wo ihr jetzt seid und was man hier machen kann. "
+            + arrivalNote
+    }
+
     var arrivalNote: String {
         switch self {
         case .baumhaus:

@@ -21,6 +21,15 @@ Einträge anderer nie löschen oder umschreiben; Erledigtes in der Aufgabenliste
 
 ## Einträge
 
+### 20.12.2026, 16:10 – Claude – 0.12.1: Fensterflug, Ansage beim Ankommen, Absturzsuche
+
+- **Fensterflug (Hans):** Im Baumhaus hebt Lumi ab, dreht dem Kind den Rücken zu und fliegt durch das runde Fenster hinaus (SwiftUI verschiebt und verkleinert die WebView, draußen ist sie nur durch die Scheibe zu sehen, `LumiFlightPose`, `Lumi3DStage`). Zurück kommt sie durch das Fenster herein. In den Spielwelten fliegt sie in die Ferne am Himmel und kommt von dort. Bodenschatten ist während des Flugs aus. Neu in `Lumi3DFigure`: `takeOff()`, `turn(by:)`, `endTravel()`; auf der Reise kein automatisches Landen, keine Gewohnheiten, keine Berührungen. Schwebeposition nach `fly` in Lumi.html gemessen (`Lumi3DStageLayout.hover`).
+- **Ansage beim Ankommen (Hans):** Beginnt das Gespräch beim Ankommen, sagt Lumi als ersten Satz, wo ihr seid und was man dort machen kann (`LumiPlace.welcome`, ElevenLabs-Override `first_message`; die Spielregeln bekommt sie still als Kontext). Läuft das Gespräch schon, bekommt sie einen Hinweis, zuerst den Ort und das Spiel zu nennen (`announceNote`). Der Agent erlaubt dafür jetzt den Override `agent.first_message` (`setup_agent.py`).
+- **Absturzsuche:** JS-Aufrufe liefern nie mehr `undefined`/Objekte und fangen Ausnahmen ab (`Lumi3DFigure.callScript`). Neuer CI-Schritt „Dauerlauf“: Rundflug durch alle Welten mit Video (`rundflug.mp4` im Release `ci-screens-<branch>`), 90 s Baumhaus ohne Gespräch, 60 s Geschichte; Absturzberichte landen im Log und im Release. Startoption `-LUMITour <Sekunden>`.
+- **Offen:** Absturzbericht vom iPhone (Hans), falls der Dauerlauf nichts findet.
+- Version 0.12.1 (16).
+
+
 ### 20.12.2026, 15:20 – Claude – 0.12.0: Startbildschirm und die vier Spielwelten
 
 - **Startbildschirm (Konzept Hans):** Nach dem Aufwachen wartet Lumi im Baumhaus; „Reden“ (groß, Mikrofon) startet das Gespräch, „Spielen“ (Wolkenland, Geheimes Baumhaus) und „Lernen“ (Flüsterwald, Märchendorf) öffnen große Bildkarten. Ohne Gespräch schläft Lumi nach 3 min wieder ein. Gilt nur mit 3D-Figur; im Rückfall (Rive/Video) und mit `-LUMIRealtimeDemo` beginnt das Gespräch wie bisher von selbst.

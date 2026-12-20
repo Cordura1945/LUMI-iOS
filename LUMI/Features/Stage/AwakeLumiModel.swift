@@ -77,8 +77,9 @@ final class AwakeLumiModel {
     }
 
     /// Sucht das Kind, das gerade zuhört, und beginnt das Gespräch.
-    /// `note` spricht Lumi nach ihrer Begrüßung an (z. B. „Ihr seid im Wolkenland“).
-    func begin(note: String? = nil) async {
+    /// `opening` ersetzt Lumis Begrüßung (z. B. „Juhu, wir sind im Wolkenland!“); `note` bekommt Lumi danach:
+    /// still als Hintergrund, wenn es einen eigenen ersten Satz gibt, sonst als Hinweis, auf den sie antwortet.
+    func begin(opening: String? = nil, note: String? = nil) async {
         guard mode == .waiting, !isStopped else { return }
 
         do {
@@ -93,13 +94,14 @@ final class AwakeLumiModel {
         }
 
         let model = ConversationModel(store: store, video: video, mode: realtimeMode, catalog: catalog)
+        model.openingLine = opening
         model.onPhaseChange = { [weak self] phase in
             self?.conversationChanged(to: phase)
         }
         conversation = model
         mode = .talking
         if let note {
-            model.tellLumi(note)
+            model.tellLumi(note, spoken: opening == nil)
         }
         await model.start(childID: childID)
     }
