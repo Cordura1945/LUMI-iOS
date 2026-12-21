@@ -8,6 +8,7 @@ enum RealtimeMode: Equatable {
     case live(TokenServiceConfiguration)
     /// Offline-Demo (Simulator, CI-Screenshots, Tests)
     case demo(DemoRealtimeSession.Scene)
+    case offline
     /// Weder Server eingerichtet noch Demo erlaubt (Release ohne Konfiguration)
     case unavailable
 
@@ -16,14 +17,8 @@ enum RealtimeMode: Equatable {
         if let scene = DebugLaunchOptions.realtimeDemoScene {
             return .demo(scene)
         }
-        if let configuration = TokenServiceConfiguration.fromBundle(bundle) {
-            return .live(configuration)
-        }
-        #if DEBUG
-        return .demo(.greeting)
-        #else
-        return .unavailable
-        #endif
+        // This comparison target must never fall back to a live provider.
+        return .offline
     }
 }
 
@@ -152,6 +147,24 @@ final class ConversationModel {
             return
         case .demo(let scene):
             newSession = DemoRealtimeSession(scene: scene)
+        case .offline:
+            guard LocalLumiSession.supportsGermanRecognition else {
+                phase = .failed(RealtimeFailure.localSpeechUnavailable.childMessage)
+                return
+            }
+            let granted = await AudioSessionManager.requestMicrophoneAccess()
+            guard !hasLeft else { return }
+            guard granted else {
+                phase = .microphoneDenied
+                return
+            }
+            let authorized = await LocalLumiSession.requestRecognitionAccess()
+            guard !hasLeft else { return }
+            guard authorized else {
+                phase = .failed(RealtimeFailure.localSpeechUnavailable.childMessage)
+                return
+            }
+            newSession = LocalLumiSession(firstMessage: openingLine)
         case .live(let configuration):
             let granted = await AudioSessionManager.requestMicrophoneAccess()
             guard !hasLeft else { return }

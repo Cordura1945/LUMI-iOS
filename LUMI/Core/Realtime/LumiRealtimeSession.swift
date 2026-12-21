@@ -14,6 +14,7 @@ enum RealtimeUpdate: Equatable {
 enum RealtimeFailure: Error, Equatable {
     case notConfigured
     case tokenUnavailable
+    case localSpeechUnavailable
     case microphoneUnavailable
     case connectionLost
 
@@ -21,6 +22,8 @@ enum RealtimeFailure: Error, Equatable {
         switch self {
         case .notConfigured, .tokenUnavailable, .connectionLost:
             "Lumi ist gerade ganz weit weg und kann dich nicht hören. Versuch es gleich noch einmal."
+        case .localSpeechUnavailable:
+            "Lumi kann gerade nicht offline zuhören. Bitte frag einen Erwachsenen. Geschichten kannst du trotzdem hören."
         case .microphoneUnavailable:
             "Lumi kann dich gerade nicht hören. Bitte frag Mama oder Papa."
         }
