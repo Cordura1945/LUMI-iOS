@@ -5,14 +5,14 @@ name: iPhone-App (.ipa) bauen
 on:
   workflow_dispatch:
   push:
-    branches: [ipa-build]
+    branches: [lumi-offline-dialog-test]
 
 concurrency:
   group: ipa-build-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   ipa:
@@ -58,7 +58,7 @@ jobs:
           echo "Version $VERSION ($BUILD)"
           rm -rf Payload && mkdir Payload
           cp -R "$APP" Payload/
-          NAME="Lumi-$VERSION-$BUILD-run${{ github.run_number }}.ipa"
+          NAME="Lumi-Offline-$VERSION-$BUILD-run${{ github.run_number }}.ipa"
           ditto -c -k --sequesterRsrc --keepParent Payload "$NAME"
           ls -lh "$NAME"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
@@ -71,15 +71,3 @@ jobs:
           name: ${{ steps.pack.outputs.name }}
           path: ${{ steps.pack.outputs.name }}
           if-no-files-found: error
-
-      - name: Als GitHub-Release (Pre-Release) veröffentlichen
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          TAG="ipa-${{ steps.pack.outputs.version }}-${{ steps.pack.outputs.build }}-run${{ github.run_number }}"
-          gh release create "$TAG" "${{ steps.pack.outputs.name }}" \
-            --repo "${{ github.repository }}" \
-            --target "${{ github.sha }}" \
-            --prerelease \
-            --title "Lumi ${{ steps.pack.outputs.version }} (Build ${{ steps.pack.outputs.build }}, unsigniert)" \
-            --notes "Unsignierte .ipa für iPhone (iOS 17+). Mit Sideloadly oder AltStore und einer Apple-ID signieren und aufspielen. Mit kostenloser Apple-ID 7 Tage gültig."
