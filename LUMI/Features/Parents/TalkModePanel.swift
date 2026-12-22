@@ -136,6 +136,10 @@ struct TalkModePanel: View {
                     }
                 }
             }
+            Toggle(isOn: $store.usesVerbatimKnowledge) {
+                note("Geprüftes Wissen wörtlich sagen. Vor einem Test mit Kindern einschalten, denn kleine Modelle erklären manches falsch.")
+            }
+            .tint(LumiColor.lumiGold)
         }
     }
 

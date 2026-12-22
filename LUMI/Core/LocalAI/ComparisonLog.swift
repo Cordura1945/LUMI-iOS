@@ -130,7 +130,7 @@ final class OfflineTrial {
                 let started = ContinuousClock.now
                 var sentences: [String] = []
                 do {
-                    for try await event in answerer.answer(to: phrase, hint: reply.hint, place: .baumhaus, history: []) {
+                    for try await event in answerer.answer(to: phrase, knowledge: reply.knowledge, place: .baumhaus, history: []) {
                         switch event {
                         case .sentence(let sentence):
                             if sentences.isEmpty { row.firstSentenceSeconds = started.duration(to: .now).lumiSeconds }

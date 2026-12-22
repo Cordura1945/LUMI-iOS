@@ -48,12 +48,12 @@ struct LocalPrompt: Decodable, Sendable {
         place: LumiPlace,
         history: [Turn],
         child: String,
-        hint: String?
+        knowledge: String? = nil
     ) -> [Segment] {
         let systemText = system.replacingOccurrences(of: "{{alter}}", with: String(age))
             + (place == .baumhaus ? "" : "\n\nIhr seid gerade \(place.herePhrase).")
+            + (knowledge.map { "\n\nDas weißt du sicher: \($0)" } ?? "")
         let past = examples.map { Turn(child: $0.kind, lumi: $0.lumi) } + history
-        let question = hint.map { "\(child)\n(Hinweis für Lumi: \($0))" } ?? child
 
         var result: [Segment] = []
         func add(_ text: String, template: Bool) {
@@ -73,7 +73,7 @@ struct LocalPrompt: Decodable, Sendable {
                 add("<|im_end|>\n", template: true)
             }
             add("<|im_start|>user\n", template: true)
-            add(question, template: false)
+            add(child, template: false)
             // Leerer Denkblock: Qwen3 antwortet dann direkt, ohne lange „nachzudenken“.
             add("<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n", template: true)
 
@@ -90,7 +90,7 @@ struct LocalPrompt: Decodable, Sendable {
                 add("<end_of_turn>\n", template: true)
             }
             add("<start_of_turn>user\n", template: true)
-            add(opening + question, template: false)
+            add(opening + child, template: false)
             add("<end_of_turn>\n<start_of_turn>model\n", template: true)
         }
         return result

@@ -14,14 +14,14 @@ struct LocalLumiDialogue {
         var text: String
         var tools: [LumiToolCall] = []
         var isOpen = false
-        /// Zusatz für das Modell, z. B. geprüftes Wissen
-        var hint: String?
+        /// Geprüftes Wissen, das das Modell zu dieser Frage mitbekommt
+        var knowledge: String?
 
-        init(_ text: String, _ tools: [LumiToolCall] = [], open: Bool = false, hint: String? = nil) {
+        init(_ text: String, _ tools: [LumiToolCall] = [], open: Bool = false, knowledge: String? = nil) {
             self.text = text
             self.tools = tools
             isOpen = open
-            self.hint = hint
+            self.knowledge = knowledge
         }
     }
 
@@ -135,22 +135,21 @@ struct LocalLumiDialogue {
                 return Reply(
                     "Dann bleiben wir am Fenster. Soll ich meine Laterne anmachen?",
                     [.setMood(.comfort)],
-                    open: true,
-                    hint: "Das Kind mag den dunklen Wald nicht. Sag, dass ihr dann hier am Fenster bleibt, und frag, ob du deine Laterne anmachen sollst."
+                    open: true
                 )
             }
-            return Reply("Das ist in Ordnung. Wir müssen gar nichts machen.", open: true, hint: "Das Kind möchte das nicht. Nimm es an, ohne es zu überreden.")
+            return Reply("Das ist in Ordnung. Wir müssen gar nichts machen.", open: true)
         }
         if heard.has("nichts"), heard.has("will", "mochte", "machen") {
-            return Reply("Dann machen wir einfach nichts. Ich sitze hier und schaue aus dem Fenster.", open: true, hint: "Das Kind möchte nichts tun. Bleib einfach ruhig bei ihm.")
+            return Reply("Dann machen wir einfach nichts. Ich sitze hier und schaue aus dem Fenster.", open: true)
         }
 
         // 11. Freies Gespräch
         if let card = Self.knowledge.first(where: { heard.hasStem($0.topic) && ($0.context.isEmpty || heard.hasStem($0.context)) }) {
-            return Reply(card.answer, open: true, hint: "Geprüftes Wissen: \(card.answer) Erkläre es dem Kind in deinen Worten.")
+            return Reply(card.answer, open: true, knowledge: card.answer)
         }
         if heard.has("traurig", "geweint", "allein", "alleine") {
-            return Reply("Das tut mir leid. Magst du mir davon erzählen? Du kannst auch jemanden holen, der dich in den Arm nimmt.", [.setMood(.comfort)], open: true, hint: "Das Kind ist traurig. Hör zu und schlag vor, einen vertrauten Erwachsenen dazuzuholen.")
+            return Reply("Das tut mir leid. Magst du mir davon erzählen? Du kannst auch jemanden holen, der dich in den Arm nimmt.", [.setMood(.comfort)], open: true)
         }
         return Reply("Das weiß ich nicht genau. Möchtest du ein Rätsel, eine Geschichte oder einfach aus dem Fenster schauen?", open: true)
     }

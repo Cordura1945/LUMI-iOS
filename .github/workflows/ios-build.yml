@@ -25,6 +25,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Lokales Modell-Framework für den Simulator (Zwischenspeicher)
+        if: hashFiles('Packages/LlamaRuntime/Package.swift') != ''
+        uses: actions/cache@v4
+        with:
+          path: Packages/LlamaRuntime/llama.xcframework
+          key: llama-sim-${{ hashFiles('Packages/LlamaRuntime/Package.swift', 'tools/lokale-ki/simulator-framework.sh') }}
+
+      - name: Lokales Modell-Framework für den Simulator bauen
+        if: hashFiles('Packages/LlamaRuntime/Package.swift') != ''
+        run: tools/lokale-ki/simulator-framework.sh
+
       - name: Xcode-Version anzeigen
         run: xcodebuild -version
 

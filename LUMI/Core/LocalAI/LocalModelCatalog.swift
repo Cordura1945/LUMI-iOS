@@ -43,7 +43,7 @@ enum LocalModelCatalog {
             LocalModelSpec(
                 id: id,
                 title: "Gemma 3 1B",
-                verdict: "Empfohlen: natürlichstes Deutsch im Vergleich.",
+                verdict: "Zuerst testen: klein, zügig, meist sauberes Deutsch.",
                 license: "Es gelten Googles Gemma-Nutzungsbedingungen.",
                 fileName: "gemma-3-1b-it-Q4_K_M.gguf",
                 sizeBytes: 806_058_240,
@@ -55,7 +55,7 @@ enum LocalModelCatalog {
             LocalModelSpec(
                 id: id,
                 title: "Qwen3 1.7B",
-                verdict: "Größer und langsamer. Redet flüssig, erfindet aber öfter etwas.",
+                verdict: "Größer und langsamer. Geht besser auf Lumis Vorgaben ein, erfindet aber manchmal etwas.",
                 license: "Lizenz: Apache 2.0",
                 fileName: "Qwen3-1.7B-Q4_K_M.gguf",
                 sizeBytes: 1_282_439_264,

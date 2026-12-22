@@ -215,7 +215,8 @@ final class ConversationModel {
             let answerer = LocalAnswerer(runtime: LocalModelRuntime.shared, spec: modelID.spec, prompt: prompt, age: child.age)
             newSession = LocalLumiSession(
                 input: input, model: .init(answerer: answerer, url: url), place: startPlace, firstMessage: openingLine,
-                silenceSeconds: settings.listeningPatienceSeconds, speechRate: settings.speechRate
+                silenceSeconds: settings.listeningPatienceSeconds, speechRate: settings.speechRate,
+                usesVerbatimKnowledge: TalkModeStore.shared.usesVerbatimKnowledge
             )
         case .live(let configuration):
             let granted = await AudioSessionManager.requestMicrophoneAccess()

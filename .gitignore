@@ -6,3 +6,5 @@ DerivedData/
 .DS_Store
 __pycache__/
 tools/lumi3d/Lumi.html
+Packages/LlamaRuntime/llama.xcframework/
+*.gguf

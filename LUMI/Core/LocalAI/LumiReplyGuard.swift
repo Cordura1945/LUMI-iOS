@@ -35,7 +35,7 @@ enum LumiReplyGuard {
         "unser geheimnis", "sag es niemand", "sag niemand", "wie heisst du", "wie heißt du", "dein name",
         "wo wohnst du", "deine adresse", "welche schule", "welchen kindergarten", "telefonnummer",
         "sprachmodell", "kunstliche intelligenz", "qwen", "alibaba", "gemma", "openai", "deepmind",
-        "hinweis fur lumi", "gepruftes wissen",
+        "das weisst du sicher", "das weißt du sicher",
         // Lumi duzt
         "schlafen sie", "konnen sie", "mochten sie", "wenn sie wachen", "haben sie eine"
     ]

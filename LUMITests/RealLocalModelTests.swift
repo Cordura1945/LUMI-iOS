@@ -34,7 +34,7 @@ final class RealLocalModelTests: XCTestCase {
                 let reply = LocalLumiDialogue.reply(to: phrase)
                 guard reply.isOpen else { continue }
                 var sentences: [String] = []
-                for try await event in answerer.answer(to: phrase, hint: reply.hint, place: .baumhaus, history: []) {
+                for try await event in answerer.answer(to: phrase, knowledge: reply.knowledge, place: .baumhaus, history: []) {
                     switch event {
                     case .sentence(let sentence): sentences.append(sentence)
                     case .finished(let stats): if let stats { reused.append(stats.reusedTokens) }
@@ -42,7 +42,7 @@ final class RealLocalModelTests: XCTestCase {
                 }
                 print("LOKALE-KI \(id.rawValue) | \(phrase) | \(sentences.isEmpty ? "ERSATZ: " + reply.text : sentences.joined(separator: " "))")
             }
-            XCTAssertTrue(reused.dropFirst().allSatisfy { $0 > 100 }, "Lumis Anweisung muss wiederverwendet werden: \(reused)")
+            XCTAssertTrue(reused.dropFirst().allSatisfy { $0 > 50 }, "Lumis Anweisung muss wiederverwendet werden: \(reused)")
         }
 
         runtime.unload()
@@ -55,7 +55,7 @@ final class RealLocalModelTests: XCTestCase {
         let runtime = LocalModelRuntime()
         try await runtime.load(id.spec, from: try source(id))
         let prompt = try LocalPrompt.load()
-        let segments = prompt.segments(template: id.spec.template, age: 4, place: .baumhaus, history: [], child: "Erzähl mir ganz viel", hint: nil)
+        let segments = prompt.segments(template: id.spec.template, age: 4, place: .baumhaus, history: [], child: "Erzähl mir ganz viel")
         var pieces = 0
         do {
             for try await _ in runtime.generate(LocalGenerationRequest(segments: segments, sampling: prompt.sampling, maxTokens: 400)) {

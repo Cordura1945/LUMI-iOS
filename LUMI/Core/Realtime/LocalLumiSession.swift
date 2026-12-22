@@ -37,6 +37,8 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
     private let opening: String
     private let silenceSeconds: TimeInterval
     private let speechRate: Double
+    /// Geprüfte Wissenskarten Wort für Wort sagen, statt sie das Modell umformulieren zu lassen
+    private let usesVerbatimKnowledge: Bool
 
     private(set) var dialogue: LocalLumiDialogue
     private var history: [LocalPrompt.Turn] = []
@@ -73,8 +75,10 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
         place: LumiPlace = .baumhaus,
         firstMessage: String? = nil,
         silenceSeconds: TimeInterval = 1.8,
-        speechRate: Double = 1
+        speechRate: Double = 1,
+        usesVerbatimKnowledge: Bool = false
     ) {
+        self.usesVerbatimKnowledge = usesVerbatimKnowledge
         self.input = input
         self.model = model
         self.silenceSeconds = silenceSeconds
@@ -152,8 +156,8 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
                     : "Gerade können wir nicht losfliegen. Wir bleiben noch einen Moment hier."
             }
         }
-        if reply.isOpen, let model {
-            answerFreely(child: text, hint: reply.hint, fallback: message, limit: .talk, model: model)
+        if reply.isOpen, let model, !(usesVerbatimKnowledge && reply.knowledge != nil) {
+            answerFreely(child: text, knowledge: reply.knowledge, fallback: message, limit: .talk, model: model)
         } else {
             onUpdate?(.answered(.prepared))
             remember(child: text, lumi: message)
@@ -201,8 +205,8 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
             }
             beginTurn()
             answerFreely(
-                child: "Erzähl mir ein kleines Märchen mit diesen drei Dingen: \(things.joined(separator: ", ")).",
-                hint: "Erzähle jetzt ein ruhiges, freundliches Märchen mit sechs bis acht kurzen Sätzen. Alle drei Dinge kommen darin vor, und es endet gut.",
+                child: "Erzähl mir ein ruhiges kleines Märchen mit sechs bis acht kurzen Sätzen. Darin kommen vor: \(things.joined(separator: ", ")). Es soll gut ausgehen.",
+                knowledge: nil,
                 fallback: tale, limit: .story, model: model
             )
         }
@@ -249,7 +253,7 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
         }
     }
 
-    private func answerFreely(child: String, hint: String?, fallback: String, limit: LumiReplyGuard.Limit, model: Model) {
+    private func answerFreely(child: String, knowledge: String?, fallback: String, limit: LumiReplyGuard.Limit, model: Model) {
         onUpdate?(.lumiThinking)
         let turn = turnID
         let place = dialogue.place
@@ -266,7 +270,7 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
             defer { timeout.cancel() }
             do {
                 try await loadTask?.value
-                for try await event in model.answerer.answer(to: child, hint: hint, place: place, history: history, limit: limit) {
+                for try await event in model.answerer.answer(to: child, knowledge: knowledge, place: place, history: history, limit: limit) {
                     guard let self, self.turnID == turn, !self.stopped else { return }
                     if case .sentence(let sentence) = event {
                         if sentences.isEmpty { self.onUpdate?(.answered(.localModel)) }

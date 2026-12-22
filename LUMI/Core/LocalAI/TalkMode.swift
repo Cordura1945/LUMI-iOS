@@ -49,12 +49,18 @@ final class TalkModeStore {
     static let modeKey = "lumi.talkMode"
     static let modelKey = "lumi.localModel"
     static let phrasesKey = "lumi.showsTestPhrases"
+    static let knowledgeKey = "lumi.verbatimKnowledge"
 
     private(set) var mode: TalkMode
     private(set) var modelID: LocalModelID
     /// Blendet im Gespräch eine Leiste mit den festen Vergleichssätzen ein.
     var showsTestPhrases: Bool {
         didSet { defaults.set(showsTestPhrases, forKey: Self.phrasesKey) }
+    }
+
+    /// Geprüftes Wissen wörtlich sagen statt vom Modell umformulieren zu lassen. Sicherer, aber weniger Vergleich.
+    var usesVerbatimKnowledge: Bool {
+        didSet { defaults.set(usesVerbatimKnowledge, forKey: Self.knowledgeKey) }
     }
 
     /// Wird bei jedem Wechsel aufgerufen, damit nichts aus dem alten Modus weiterläuft.
@@ -67,6 +73,7 @@ final class TalkModeStore {
         mode = stored.isOffline ? stored : .prepared
         modelID = defaults.string(forKey: Self.modelKey).flatMap(LocalModelID.init(rawValue:)) ?? LocalModelCatalog.recommended
         showsTestPhrases = defaults.bool(forKey: Self.phrasesKey)
+        usesVerbatimKnowledge = defaults.bool(forKey: Self.knowledgeKey)
     }
 
     func select(_ newMode: TalkMode) {

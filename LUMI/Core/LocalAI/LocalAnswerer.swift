@@ -15,14 +15,14 @@ struct LocalAnswerer: Sendable {
 
     func answer(
         to child: String,
-        hint: String?,
+        knowledge: String? = nil,
         place: LumiPlace,
         history: [LocalPrompt.Turn],
         limit: LumiReplyGuard.Limit = .talk
     ) -> AsyncThrowingStream<Event, Error> {
         let segments = prompt.segments(
             template: spec.template, age: age, place: place, history: history,
-            child: String(child.prefix(Self.maxChildCharacters)), hint: hint
+            child: String(child.prefix(Self.maxChildCharacters)), knowledge: knowledge
         )
         let request = LocalGenerationRequest(
             segments: segments,
