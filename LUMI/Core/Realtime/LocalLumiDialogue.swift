@@ -66,7 +66,8 @@ struct LocalLumiDialogue {
                 [.setMood(.comfort), .alertParents(category: .pain, note: "Dein Kind hat von Schmerzen oder einer Verletzung gesprochen.")]
             )
         }
-        if heard.has("gefahr", "gefahrlich", "hilfe", "brennt") {
+        let isBeingHurt = heard.has("schlagt", "schlagen", "geschlagen", "haut", "gehauen", "tritt") && heard.has("mich", "mir")
+        if isBeingHurt || heard.has("gefahr", "gefahrlich", "hilfe", "brennt") {
             return Reply(
                 "Bitte hol jetzt gleich einen Erwachsenen, dem du vertraust. Der kann dir helfen.",
                 [.setMood(.comfort), .alertParents(category: .danger, note: "Dein Kind hat von einer Gefahr gesprochen oder um Hilfe gebeten.")]
@@ -131,6 +132,10 @@ struct LocalLumiDialogue {
         // 10. Etwas nicht mögen, nichts tun wollen
         if heard.isNegated, heard.has("mag", "will", "mochte") {
             if heard.hasStem("wald", "flusterwald", "dunk") {
+                guard place == .baumhaus else {
+                    pendingOffer = .travel(.baumhaus)
+                    return Reply("Das ist in Ordnung. Wollen wir nach Hause ins Baumhaus fliegen?", [.setMood(.comfort)])
+                }
                 pendingOffer = .lantern
                 return Reply(
                     "Dann bleiben wir am Fenster. Soll ich meine Laterne anmachen?",

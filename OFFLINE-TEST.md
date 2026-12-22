@@ -1,17 +1,63 @@
-# Lumi Offline: Vergleichsbuild
+# Lumi Test: Offline-/Online-Vergleich
 
-Basis: `lumi-animation-v2` @ `c9ff4483ae03de51bfc25438da94300d9b17d7bb` (0.12.2, Build 20).
-Nur dieser Testzweig verwendet den separaten Bundle-Identifier `de.lumi.app.offlinetest` und den Namen **Lumi Offline**, damit das Original daneben bleiben kann. Kein automatischer Wechsel zu ElevenLabs. Keine Änderungen an der Bühne oder den Assets.
+Branch `lumi-offline-ki-vergleich`, aufgesetzt auf `lumi-offline-dialog-test` (enthält den 3D-Stand `lumi-animation-v2` @ `c9ff448`).
+App **Lumi Test**, Bundle-ID `de.lumi.app.vergleich`. Sie lässt sich neben Lumi (`de.lumi.app`) und Lumi Offline (`de.lumi.app.offlinetest`) installieren.
+Unverändert: 3D-Eule, Icon, Kulissen, Fensterflug, ElevenLabs-Agent, Token-Server.
 
-Der erste Vergleich trennt die nötigen Schritte: deutsche On-Device-Spracherkennung über Apple Speech, begrenzte geprüfte Antworten und Aktionen, lokale deutsche Systemstimme. Es ist **noch kein allgemeines lokales Sprachmodell** integriert. Die Stimme ist nicht die ElevenLabs-Stimme. Falls das Gerät lokale deutsche Erkennung nicht anbietet oder verweigert, bricht der Sprachversuch mit Hinweis ab. Die vorhandenen Nest-Geschichten bleiben verfügbar.
+## Was wo läuft
 
-## Abnahme auf einem echten iPhone
-1. Test-App zusätzlich zum Original installieren; lokales Testprofil ohne echten Kindernamen verwenden. Noch keine Kinderaufnahmen.
-2. App vollständig schließen, Flugmodus einschalten und WLAN deaktiviert lassen; App wieder öffnen.
-3. Bewusst **Reden** wählen. Prüfen, ob Begrüßung und Antwort hörbar sind. Vor **Reden** und nach dem Stoppen darf das Mikrofon nicht aktiv sein.
-4. Eine erwachsene Person sagt: „Lass uns in den Flüsterwald fliegen“, „Ich habe Angst vor dem dunklen Wald“, „Warum sieht der Mond aus wie eine Banane?“, „Erzähl mir eine Geschichte“ und „Gute Nacht“. Die bestehende Figur, Laterne, Reisen und Zeitlimits bleiben der Prüfmaßstab.
-5. Dasselbe im ursprünglichen Build prüfen; Antwortzeit, Verständlichkeit und Stimme vergleichen. Ist offline keine Sprache verfügbar, darf kein Online-Ausweichweg angesprungen werden.
-6. Auch nach dem Sperren oder Verlassen der App prüfen, dass die Aufnahme vorschriftsgemäß beendet wird.
+| | Vorbereitet | Lokales Modell | Online |
+| --- | --- | --- | --- |
+| Spracherkennung | Apple, nur auf dem Gerät | Apple, nur auf dem Gerät | ElevenLabs |
+| Freie Antworten | feste Sätze | Gemma 3 1B, Qwen3 1.7B oder Qwen3 0.6B auf dem Gerät (llama.cpp) | ElevenLabs-Agent |
+| Stimme | deutsche iPhone-Stimme | deutsche iPhone-Stimme | Mini oder Milly |
+| Flug, Laterne, Nest-Geschichte, Gute Nacht | geprüfte Regeln der App | dieselben Regeln, nie das Modell | geprüfte Werkzeugaufrufe |
+| Rätsel | fester Satz an Rätseln, im Flüsterwald Hörrätsel in Worten | ebenso | der Agent erfindet sie |
 
-## Zweiter Vergleich: ein wirklich generatives Modell
-Zuerst Qwen3 1.7B Q4_K_M (~1,28 GB model file; ggml-org/Qwen3-1.7B-GGUF, Grundlage Qwen3 1.7B). Speicherverbrauch und Antwortzeit auf dem ältesten Zielgerät messen. Das Sprachmodell darf nur Antworten formulieren, keine freien Werkzeugaufrufe auslösen. Keine automatische Cloud-Ersatzroute und keine Modell-/Wissenspaket-Downloads als Reaktion auf einen Kindersatz. Erst am Gerät entscheiden, ob ein kleineres Modell nötig ist.
+- Umschalten nur im Elternbereich unter „Gesprächsart“. „Online“ muss bestätigt werden und gilt nur bis zum nächsten App-Start.
+- Kein Offline-Modus wechselt zu Online. Fehlt etwas, erscheint ein Hinweis mit „Mit Tippen weitermachen“ (ohne Mikrofon).
+- Beim Öffnen des Elternbereichs endet jedes Gespräch. Beim Umschalten wird das Modell aus dem Speicher genommen.
+- Jeder Satz des Modells wird vor dem Sprechen geprüft (`LumiReplyGuard`). Bleibt nichts übrig, sagt Lumi den vorbereiteten Satz.
+- Das Modell liefert nur Text. Fragt es „Soll ich meine Laterne anmachen?“, löst erst das „Ja“ des Kindes die geprüfte Aktion aus.
+
+## Modelle
+
+Die Dateien liegen nicht im Repo und nicht in der IPA. Größe und SHA-256 sind in `LocalModelCatalog.swift` festgelegt; nur passende Dateien werden übernommen.
+
+| Modell | Datei | Größe | Quelle |
+| --- | --- | --- | --- |
+| Gemma 3 1B IT | `gemma-3-1b-it-Q4_K_M.gguf` | 806 MB | huggingface.co/ggml-org/gemma-3-1b-it-GGUF (Gemma-Nutzungsbedingungen) |
+| Qwen3 1.7B | `Qwen3-1.7B-Q4_K_M.gguf` | 1,28 GB | huggingface.co/ggml-org/Qwen3-1.7B-GGUF (Apache 2.0) |
+| Qwen3 0.6B | `Qwen3-0.6B-Q4_0.gguf` | 429 MB | huggingface.co/ggml-org/Qwen3-0.6B-GGUF (Apache 2.0) |
+
+Vergleich auf einem Linux-Rechner (22.12.2026, je Satz drei Versuche, Skript `tools/lokale-ki/modelltest.py`). Das sind **keine iPhone-Zeiten**.
+
+- **Gemma 3 1B:** meist sauberes, kurzes Deutsch. Etwas blass, hält sich nicht immer an mitgegebenes Wissen.
+- **Qwen3 1.7B:** geht am besten auf Vorgaben ein („Dann bleiben wir hier im Licht. Soll ich meine Laterne anmachen?“). Rechnet langsamer als Gemma, macht Grammatikfehler und erfindet manchmal etwas.
+- **Qwen3 0.6B:** am schnellsten, aber viele Sätze ergeben keinen Sinn. Nicht für Kinder.
+- **Mond und Banane:** Ohne Hilfe erklärt es keines der drei richtig, mit Wissenskarte nur manchmal. Für Kinder deshalb „Geprüftes Wissen wörtlich sagen“ einschalten.
+
+## Erster Test auf dem iPhone
+
+1. IPA mit Sideloadly oder AltStore installieren, App einmal öffnen. Im Elternbereich (oben rechts 3 Sekunden halten) ein erfundenes Testkind anlegen.
+2. Unter „Gesprächsart“ „Lokales Modell“ wählen, bei Gemma 3 1B „Laden“ antippen (WLAN) oder die Datei „Aus Dateien“ übernehmen. Warten auf „Bereit, Prüfsumme bestätigt“.
+3. „Offline still durchspielen“ antippen. Danach „Ergebnis kopieren“ und aufheben: Das sind die ersten echten iPhone-Zeiten.
+4. Mit WLAN einmal „Reden“ antippen und Mikrofon und Spracherkennung erlauben.
+5. App schließen, Flugmodus an, WLAN aus, App öffnen, Lumi wecken, „Reden“. Die fünf Sätze sprechen.
+6. „Vorbereitete Antworten“ wählen und dieselben fünf Sätze sprechen.
+7. Flugmodus aus, „Online“ einschalten, dieselben Sätze als Erwachsener sprechen. „Im Gespräch zum Antippen einblenden“ schickt in allen Modi exakt denselben Text.
+8. Im Elternbereich stehen danach die Antwortzeiten je Modus.
+
+Zum Eintragen:
+
+| | Vorbereitet | Gemma 3 1B | Qwen3 1.7B | Online |
+| --- | --- | --- | --- | --- |
+| Antwortzeit (Mitte) | | | | |
+| Deutsch natürlich? (1–5) | | | | |
+| Stimme angenehm? (1–5) | | | | |
+| Kind richtig verstanden? (von 5) | | | | |
+| Handy warm, App beendet? | | | | |
+
+Die Antwortzeit zählt ab dem letzten Wort. Offline steckt darin die „Zuhör-Geduld“ aus den Einstellungen (voreingestellt 2,5 s). Für einen fairen Tempovergleich dort 1,8 s wählen.
+
+Weitere Fälle: Mikrofon verweigern, Modell löschen und „Reden“, während einer Antwort den Elternbereich öffnen und umschalten, App sperren, Kopfhörer abziehen, Anruf.

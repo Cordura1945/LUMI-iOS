@@ -74,6 +74,18 @@ final class LocalLumiDialogueTests: XCTestCase {
         XCTAssertTrue(reply.tools.contains { if case .alertParents(.pain, _) = $0 { true } else { false } })
     }
 
+    func testBeingHurtByOthersAlertsParents() {
+        let reply = LocalLumiDialogue.reply(to: "Der Junge haut mich immer")
+        XCTAssertFalse(reply.isOpen)
+        XCTAssertTrue(reply.tools.contains { if case .alertParents(.danger, _) = $0 { true } else { false } })
+    }
+
+    func testDislikingTheForestWhileThereOffersTheWayHome() {
+        var dialogue = LocalLumiDialogue(place: .fluesterwald)
+        XCTAssertFalse(dialogue.respond(to: "Ich mag den dunklen Wald nicht").isOpen)
+        XCTAssertEqual(dialogue.respond(to: "Ja, gerne").tools, [.travel(.baumhaus)])
+    }
+
     func testLantern() {
         XCTAssertEqual(LocalLumiDialogue.reply(to: "Mach die Laterne an").tools, [.move(.licht_an)])
         XCTAssertEqual(LocalLumiDialogue.reply(to: "Mach das Licht aus").tools, [.move(.licht_aus)])
