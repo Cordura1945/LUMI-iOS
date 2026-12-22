@@ -1,0 +1,17 @@
+name: Mac-Rechner frei?
+on:
+  push:
+    branches: [lumi-offline-ki-vergleich]
+    paths: [".github/workflows/mac-probe.yml"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, macos-15, macos-26, macos-15-intel, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 3
+    steps:
+      - run: xcodebuild -version; ls -d /Applications/Xcode*.app; xcrun simctl list runtimes; nproc 2>/dev/null || sysctl -n hw.logicalcpu
