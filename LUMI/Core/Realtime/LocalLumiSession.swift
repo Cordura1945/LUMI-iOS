@@ -43,9 +43,11 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
     private(set) var dialogue: LocalLumiDialogue
     private var history: [LocalPrompt.Turn] = []
 
-    private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "de-DE"))
+    private lazy var recognizer = SFSpeechRecognizer(locale: Locale(identifier: "de-DE"))
     private lazy var engine = AVAudioEngine()
     private let synth = AVSpeechSynthesizer()
+    /// Einmal pro Gespräch suchen: Die Stimmenliste von iOS ist langsam.
+    private lazy var voice = Self.germanVoice()
     private var recognition: SFSpeechRecognitionTask?
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var silence: Task<Void, Never>?
@@ -330,7 +332,7 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
     private func say(_ text: String) {
         guard !stopped else { return }
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = Self.germanVoice()
+        utterance.voice = voice
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate * Float(0.9 * speechRate)
         utterance.pitchMultiplier = 1.08
         utterances.append(utterance)

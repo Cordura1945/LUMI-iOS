@@ -72,7 +72,7 @@ jobs:
           grep -q "TEST BUILD SUCCEEDED" build.log
 
       - name: Unit-Tests
-        timeout-minutes: 25
+        timeout-minutes: 40
         run: |
           set -o pipefail
           xcodebuild -project LUMI.xcodeproj -scheme LUMI -configuration Debug \
@@ -107,6 +107,10 @@ jobs:
           shot 6_wald_modell_fehlt 12 -LUMISkipIntro -LUMIPlace fluesterwald -LUMITalkMode local_model
           shot 7_wald_offline_sprache 12 -LUMISkipIntro -LUMIPlace fluesterwald -LUMITalkMode prepared
           shot 8_demo_baumhaus 12 -LUMISkipIntro -LUMIDaytime 1 -LUMIRealtimeDemo greeting
+          shot 9_geschichte 20 -LUMISkipIntro -LUMIDaytime 0 -LUMIRealtimeDemo story
+          shot 10_rundflug_ende 130 -LUMISkipIntro -LUMIDaytime 1 -LUMIWeather clear -LUMIRealtimeDemo greeting -LUMITour 5
+          xcrun simctl spawn "$UDID" launchctl list | grep -q "UIKitApplication:$BUNDLE" && echo "Rundflug: App läuft noch"
+          ls ~/Library/Logs/DiagnosticReports/LUMI* 2>/dev/null && { echo "::error::Absturzbericht gefunden"; exit 1; } || echo "Keine Absturzberichte"
 
       - name: Modelle holen (feste Version, Prüfsumme prüft die App selbst)
         if: ${{ !cancelled() }}
@@ -151,6 +155,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           [ -d shots ] || exit 0
+          ls shots/*.png >/dev/null 2>&1 || exit 0
           (cd shots && zip -q ../shots.zip *.png)
           gh release create "vergleich-screens-run${{ github.run_number }}" shots.zip --prerelease --target "$GITHUB_SHA" \
             --title "Vergleich: Screenshots Lauf ${{ github.run_number }}" --notes "Simulator-Screenshots, kein iPhone-Test."

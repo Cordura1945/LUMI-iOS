@@ -15,6 +15,7 @@ struct TalkModePanel: View {
     @State private var isPickingFile = false
     @State private var downloadCandidate: LocalModelID?
     @State private var didCopy = false
+    @State private var voiceName: String?
 
     private var isOnlineConfigured: Bool { TokenServiceConfiguration.fromBundle() != nil }
 
@@ -35,6 +36,7 @@ struct TalkModePanel: View {
             trialSection
             measurementSection
         }
+        .task { voiceName = LocalLumiSession.germanVoice()?.name ?? "keine deutsche Stimme gefunden" }
         .onDisappear { trial.cancel() }
         .confirmationDialog("Online-Modus einschalten?", isPresented: $isConfirmingOnline, titleVisibility: .visible) {
             Button("Einschalten, nur Erwachsene sprechen") { store.select(.online) }
@@ -203,7 +205,7 @@ struct TalkModePanel: View {
             if store.mode == .localModel {
                 readiness("Modell geladen und geprüft", library.readyURL(store.modelID) != nil)
             }
-            note("Stimme: \(LocalLumiSession.germanVoice()?.name ?? "keine deutsche Stimme gefunden"). Bessere Stimmen gibt es in den iPhone-Einstellungen unter Bedienungshilfen, Gesprochene Inhalte, Stimmen.")
+            note("Stimme: \(voiceName ?? "wird gesucht"). Bessere Stimmen gibt es in den iPhone-Einstellungen unter Bedienungshilfen, Gesprochene Inhalte, Stimmen.")
         }
     }
 

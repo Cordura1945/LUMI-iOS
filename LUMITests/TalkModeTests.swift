@@ -57,6 +57,12 @@ final class TalkModeTests: XCTestCase {
         )
     }
 
+    /// Wartet, bis etwas eintritt (CI-Rechner sind unterschiedlich schnell).
+    private func wait(_ what: String, until condition: () -> Bool) async throws {
+        for _ in 0..<100 where !condition() { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertTrue(condition(), what)
+    }
+
     // MARK: - Umschalter
 
     func testStartsOfflineAndNeverRemembersOnline() {
@@ -127,7 +133,7 @@ final class TalkModeTests: XCTestCase {
         XCTAssertTrue(fake.requests.isEmpty)
 
         session.sendChildText("Mein Turm ist umgefallen")
-        try await Task.sleep(for: .milliseconds(500))
+        try await wait("Antwort des Modells") { lines.last?.contains("Magst du") == true }
         XCTAssertEqual(fake.requests.count, 1)
         XCTAssertEqual(lines.last, "Das verstehe ich. Magst du erzählen?")
         session.stop()
@@ -139,8 +145,11 @@ final class TalkModeTests: XCTestCase {
         var tools: [LumiToolCall] = []
         session.toolHandler = { tools.append($0); return "ok" }
         try await session.start()
+        var sources: [AnswerSource] = []
+        session.onUpdate = { if case .answered(let source) = $0 { sources.append(source) } }
         session.sendChildText("Erzähl mir was vom Wetter draußen")
-        try await Task.sleep(for: .milliseconds(500))
+        try await wait("Antwort kommt an") { !sources.isEmpty }
+        try await Task.sleep(for: .milliseconds(300))
         XCTAssertTrue(tools.isEmpty)
         session.stop()
     }
@@ -152,7 +161,8 @@ final class TalkModeTests: XCTestCase {
         session.onUpdate = { if case .answered(let source) = $0 { sources.append(source) } }
         try await session.start()
         session.sendChildText("Mein Turm ist umgefallen")
-        try await Task.sleep(for: .milliseconds(500))
+        try await wait("Ersatzsatz") { !sources.isEmpty }
+        XCTAssertEqual(fake.requests.count, 1)
         XCTAssertEqual(sources, [.fallback])
         session.stop()
     }
@@ -185,7 +195,7 @@ final class TalkModeTests: XCTestCase {
         var failure: RealtimeFailure?
         session.onUpdate = { if case .failed(let reason) = $0 { failure = reason } }
         try await session.start()
-        try await Task.sleep(for: .milliseconds(300))
+        try await wait("Fehler wird gemeldet") { failure != nil }
         XCTAssertEqual(failure, .localModelFailed)
         session.stop()
     }
