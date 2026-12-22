@@ -1,0 +1,40 @@
+name: Lokale KI – Modelle vergleichen
+
+# Lässt die drei Kandidaten mit Lumis echtem Prompt antworten (Linux, nur Sprachqualität und Verhältnis).
+on:
+  workflow_dispatch:
+  push:
+    branches: [lumi-offline-ki-vergleich]
+    paths:
+      - "tools/lokale-ki/modelltest.py"
+      - "LUMI/Resources/LocalAI/lumi_lokal.json"
+      - ".github/workflows/lokale-ki-modelle.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lokale-ki-modelle
+  cancel-in-progress: true
+
+jobs:
+  modelle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: llama.cpp holen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/ggml-org/llama.cpp/releases/tags/b13368 -q '.assets[]|"\(.name) \(.size) \(.digest)"' | grep -E "xcframework|ubuntu-x64|ubuntu.*x64" || true
+          NAME=$(gh api repos/ggml-org/llama.cpp/releases/tags/b13368 -q '.assets[].name' | grep -E 'bin-ubuntu-x64\.(tar\.gz|zip)$' | head -1)
+          curl -sSfL -o llama.pkg "https://github.com/ggml-org/llama.cpp/releases/download/b13368/$NAME"
+          mkdir llama-bin
+          case "$NAME" in *.zip) unzip -q llama.pkg -d llama-bin;; *) tar xzf llama.pkg -C llama-bin;; esac
+          find llama-bin -name llama-server
+      - name: Modelle antworten lassen
+        run: |
+          SERVER=$(realpath "$(find llama-bin -name llama-server | head -1)")
+          export LD_LIBRARY_PATH=$(dirname "$SERVER")
+          python3 -u tools/lokale-ki/modelltest.py "$SERVER" /tmp/modelle
