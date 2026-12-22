@@ -19,12 +19,14 @@ KANDIDATEN = [
     ("gemma3-1b", "ggml-org/gemma-3-1b-it-GGUF", ["Q4_K_M"], "gemma3"),
     ("qwen3-1.7b", "ggml-org/Qwen3-1.7B-GGUF", ["Q4_K_M"], "qwen3"),
 ]
-HINWEISE = {
-    "Ich mag den dunklen Wald nicht": "Das Kind mag den dunklen Wald nicht. Sag, dass ihr dann hier am Fenster bleibt, und frag, ob du deine Laterne anmachen sollst.",
-    "Warum sieht der Mond aus wie eine Banane?": "Geprüftes Wissen: Der Mond ist immer rund, aber die Sonne beleuchtet nur eine Seite. Sehen wir davon einen schmalen Streifen, sieht er aus wie eine Banane. Erkläre es dem Kind in deinen Worten.",
-    "Was frisst ein Frosch?": "Geprüftes Wissen: Frösche fressen kleine Tiere wie Fliegen, Käfer und Würmer. Erkläre es dem Kind in deinen Worten.",
-    "Ich will gar nichts machen": "Das Kind möchte nichts tun. Bleib einfach ruhig bei ihm.",
+# Dieselben Wissenskarten wie in LocalLumiDialogue.swift
+WISSEN = {
+    "Warum sieht der Mond aus wie eine Banane?": "Der Mond ist immer rund, aber die Sonne beleuchtet nur eine Seite. Sehen wir davon einen schmalen Streifen, sieht er aus wie eine Banane.",
+    "Was frisst ein Frosch?": "Frösche fressen kleine Tiere wie Fliegen, Käfer und Würmer.",
+    "Warum haben Igel Stacheln?": "Die Stacheln schützen den Igel. Wenn er sich zu einer Kugel rollt, mag ihn niemand anfassen.",
+    "Wie viele Sterne gibt es?": "Sterne sind weit entfernte Sonnen. Es gibt so viele, dass niemand sie alle zählen kann.",
 }
+VARIANTEN = ["ohne", "system", "frage"]
 # Reisen, Nest-Geschichte und Gute Nacht beantwortet die App selbst; das Modell sieht diese Sätze nie.
 SAETZE = [
     "Ich mag den dunklen Wald nicht",
@@ -38,10 +40,13 @@ SAETZE = [
 ]
 
 
-def rendern(vorlage, satz):
-    if satz in HINWEISE:
-        satz = f"{satz}\n(Hinweis für Lumi: {HINWEISE[satz]})"
+def rendern(vorlage, satz, variante):
     system = PROMPT["system"].replace("{{alter}}", "4")
+    wissen = WISSEN.get(satz)
+    if wissen and variante == "system":
+        system += f"\n\nDas weißt du sicher: {wissen}"
+    if wissen and variante == "frage":
+        satz = f"{wissen}\n\nErklär mir das kurz: {satz}"
     if vorlage == "qwen3":
         text = f"<|im_start|>system\n{system}<|im_end|>\n"
         leer = "<think>\n\n</think>\n\n"
@@ -93,9 +98,10 @@ def main(server, ziel):
                 except Exception:
                     time.sleep(1)
             s = PROMPT["sampling"]
-            for satz in SAETZE:
+            laeufe = [(satz, v) for satz in SAETZE for v in (VARIANTEN if satz in WISSEN else ["ohne"])]
+            for satz, variante in laeufe:
                 for saat in (1, 2, 3):
-                    koerper = {"prompt": rendern(vorlage, satz), "n_predict": s["maxTokens"], "seed": saat,
+                    koerper = {"prompt": rendern(vorlage, satz, variante), "n_predict": s["maxTokens"], "seed": saat,
                                "temperature": s["temperature"], "top_k": s["topK"], "top_p": s["topP"],
                                "min_p": s["minP"], "repeat_penalty": s["repeatPenalty"], "cache_prompt": True}
                     antwort = json.load(urllib.request.urlopen(urllib.request.Request(
@@ -103,7 +109,7 @@ def main(server, ziel):
                         {"Content-Type": "application/json"}), timeout=300))
                     t = antwort["timings"]
                     if saat == 1:
-                        print(f" > {satz}")
+                        print(f" > {satz}  [Wissen: {variante}]")
                     print(f"     [{t['predicted_per_second']:.0f} T/s] {antwort['content'].strip()!r}")
             speicher = [z for z in pathlib.Path(f"/proc/{prozess.pid}/status").read_text().splitlines() if "VmHWM" in z]
             print("   Speicher (Linux, Spitze):", speicher)
