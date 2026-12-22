@@ -19,7 +19,8 @@ final class RealLocalModelTests: XCTestCase {
         let runtime = LocalModelRuntime()
         let prompt = try LocalPrompt.load()
 
-        for id in LocalModelID.allCases {
+        // Kleinstes zuerst
+        for id in [LocalModelID.qwen3_0_6b, .gemma3_1b, .qwen3_1_7b] {
             await library.importFile(try source(id))
             XCTAssertNil(library.importError)
             let url = try XCTUnwrap(library.readyURL(id))
@@ -34,13 +35,15 @@ final class RealLocalModelTests: XCTestCase {
                 let reply = LocalLumiDialogue.reply(to: phrase)
                 guard reply.isOpen else { continue }
                 var sentences: [String] = []
+                let started = ContinuousClock.now
                 for try await event in answerer.answer(to: phrase, knowledge: reply.knowledge, place: .baumhaus, history: []) {
                     switch event {
                     case .sentence(let sentence): sentences.append(sentence)
                     case .finished(let stats): if let stats { reused.append(stats.reusedTokens) }
                     }
                 }
-                print("LOKALE-KI \(id.rawValue) | \(phrase) | \(sentences.isEmpty ? "ERSATZ: " + reply.text : sentences.joined(separator: " "))")
+                print("LOKALE-KI \(id.rawValue) | \(phrase) | \(sentences.isEmpty ? "ERSATZ: " + reply.text : sentences.joined(separator: " ")) | \(String(format: "%.1f s", started.duration(to: .now).lumiSeconds))")
+                fflush(stdout)
             }
             XCTAssertTrue(reused.dropFirst().allSatisfy { $0 > 50 }, "Lumis Anweisung muss wiederverwendet werden: \(reused)")
         }
