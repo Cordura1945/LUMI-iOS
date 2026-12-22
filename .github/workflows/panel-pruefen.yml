@@ -1,0 +1,44 @@
+name: Elternbereich mit lokalem Modell prüfen
+on:
+  push:
+    branches: [lumi-offline-ki-vergleich]
+    paths: [".github/workflows/panel-pruefen.yml"]
+permissions:
+  contents: write
+jobs:
+  panel:
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    env:
+      BUNDLE: de.lumi.app.vergleich
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: Packages/LlamaRuntime/llama.xcframework
+          key: llama-sim-${{ hashFiles('Packages/LlamaRuntime/Package.swift', 'tools/lokale-ki/simulator-framework.sh') }}
+      - run: tools/lokale-ki/simulator-framework.sh && brew install xcodegen && xcodegen generate
+      - name: Bauen, starten, knipsen, bei Bedarf Aufrufliste
+        run: |
+          UDID=$(xcrun simctl list devices available | grep -E "^ +iPhone" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$UDID" || true
+          xcodebuild -project LUMI.xcodeproj -scheme LUMI -configuration Debug -destination "id=$UDID" -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep error: build.log; exit 1; }
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/LUMI.app
+          mkdir -p shots
+          for RUNDE in 1 2; do for MODUS in prepared local_model online; do
+            xcrun simctl terminate "$UDID" $BUNDLE >/dev/null 2>&1 || true
+            PID=$(xcrun simctl launch "$UDID" $BUNDLE -LUMIInMemoryStore -LUMISeedDemoProfiles -LUMIStartScreen parents -LUMITalkMode $MODUS | awk '{print $2}')
+            for S in 15 30 60; do
+              sleep $(( S==15 ? 15 : S/2 ))
+              xcrun simctl io "$UDID" screenshot "shots/${RUNDE}_${MODUS}_${S}s.png" >/dev/null 2>&1
+              echo "$RUNDE $MODUS ${S}s: $(stat -f %z shots/${RUNDE}_${MODUS}_${S}s.png) Byte, CPU $(ps -o %cpu= -p $PID)"
+            done
+            if [ "$MODUS" = local_model ]; then sample $PID 3 -file shots/sample_$RUNDE.txt >/dev/null 2>&1 || true; grep -A45 "Call graph" shots/sample_$RUNDE.txt | cut -c1-170 | head -60; fi
+          done; done
+      - if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd shots && zip -q ../panel.zip *)
+          gh release create "vergleich-panel-run${{ github.run_number }}" panel.zip --prerelease --target "$GITHUB_SHA" --title "Vergleich: Elternbereich" --notes "Simulator-Screenshots"
