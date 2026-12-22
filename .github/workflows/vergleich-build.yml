@@ -26,8 +26,8 @@ env:
 jobs:
   test:
     name: Tests im Simulator
-    runs-on: macos-15
-    timeout-minutes: 60
+    runs-on: macos-15-intel
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
 
@@ -125,8 +125,8 @@ jobs:
 
   ipa:
     name: Unsignierte Test-IPA
-    runs-on: macos-15
-    timeout-minutes: 40
+    runs-on: macos-15-intel
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen && xcodegen generate
