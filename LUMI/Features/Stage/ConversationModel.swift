@@ -8,17 +8,55 @@ enum RealtimeMode: Equatable {
     case live(TokenServiceConfiguration)
     /// Offline-Demo (Simulator, CI-Screenshots, Tests)
     case demo(DemoRealtimeSession.Scene)
-    case offline
+    /// Auf dem Gerät mit fest vorbereiteten Antworten
+    case prepared(LocalInput)
+    /// Auf dem Gerät mit lokalem Sprachmodell
+    case localModel(LocalModelID, LocalInput)
     /// Weder Server eingerichtet noch Demo erlaubt (Release ohne Konfiguration)
     case unavailable
 
-    /// Demo per Startoption hat Vorrang; ohne Token-Server läuft in DEBUG automatisch die Demo.
-    static func resolve(bundle: Bundle = .main) -> RealtimeMode {
+    /// Demo per Startoption hat Vorrang. Sonst gilt genau die im Elternbereich gewählte Gesprächsart.
+    /// Online gibt es nur nach bewusster Wahl; ein Offline-Modus wird nie durch Online ersetzt.
+    @MainActor
+    static func resolve(bundle: Bundle = .main, store: TalkModeStore = .shared) -> RealtimeMode {
         if let scene = DebugLaunchOptions.realtimeDemoScene {
             return .demo(scene)
         }
-        // This comparison target must never fall back to a live provider.
-        return .offline
+        let input: LocalInput = DebugLaunchOptions.usesTapInput ? .tap : .voice
+        switch store.mode {
+        case .prepared:
+            return .prepared(input)
+        case .localModel:
+            return .localModel(store.modelID, input)
+        case .online:
+            return TokenServiceConfiguration.fromBundle(bundle).map(RealtimeMode.live) ?? .unavailable
+        }
+    }
+
+    /// Anzeige auf der Bühne: Wer spricht gerade, und bleibt alles auf dem Gerät?
+    var badge: String {
+        switch self {
+        case .live, .unavailable: "Online · ElevenLabs"
+        case .demo: "Demo"
+        case .prepared(.voice): "Offline · Vorbereitet"
+        case .prepared(.tap): "Offline · Vorbereitet · Tippen"
+        case .localModel(let id, .voice): "Offline · \(id.spec.title)"
+        case .localModel(let id, .tap): "Offline · \(id.spec.title) · Tippen"
+        }
+    }
+
+    var isOnline: Bool {
+        switch self {
+        case .live, .unavailable: true
+        case .demo, .prepared, .localModel: false
+        }
+    }
+
+    var usesTapInput: Bool {
+        switch self {
+        case .prepared(.tap), .localModel(_, .tap): true
+        default: false
+        }
     }
 }
 
@@ -51,6 +89,7 @@ final class ConversationModel {
         case listening
         case lumiSpeaking
         case childSpeaking
+        case lumiThinking
     }
 
     struct AlertNotice: Equatable {
@@ -72,6 +111,12 @@ final class ConversationModel {
     private(set) var requestedStory: NestStory?
     private(set) var alertNotice: AlertNotice?
     private(set) var childName = ""
+    /// Das Mikrofon nimmt gerade wirklich auf
+    private(set) var isMicrophoneOpen = false
+    /// Grund für `.failed`, damit die Bühne passend reagieren kann
+    private(set) var failure: RealtimeFailure?
+    /// Zum Antippen, wenn gerade ein Rätsel läuft
+    private(set) var riddleChoices: [String] = []
 
     let timer: SessionTimerManager
 
@@ -81,7 +126,12 @@ final class ConversationModel {
     private let store: LocalMemoryStore
     private let catalog: StoryCatalog
     private let video: LumiVideoEngine
-    private let mode: RealtimeMode
+    let mode: RealtimeMode
+    /// Welt, in der das Gespräch beginnt
+    var startPlace: LumiPlace = .baumhaus
+    private let library: LocalModelLibrary
+    @ObservationIgnored private var askedAt: Date?
+    @ObservationIgnored private var answerSource: AnswerSource = .prepared
     @ObservationIgnored private var session: LumiRealtimeSession?
     @ObservationIgnored private var log: ConversationLog?
     @ObservationIgnored private var child: ChildProfile?
@@ -101,8 +151,10 @@ final class ConversationModel {
         video: LumiVideoEngine,
         mode: RealtimeMode,
         catalog: StoryCatalog = .bundled,
-        timer: SessionTimerManager? = nil
+        timer: SessionTimerManager? = nil,
+        library: LocalModelLibrary = .shared
     ) {
+        self.library = library
         self.store = store
         self.catalog = catalog
         self.video = video
@@ -115,6 +167,7 @@ final class ConversationModel {
     func start(childID: UUID?) async {
         guard !hasLeft, !phase.isActive || phase == .preparing else { return }
         phase = .preparing
+        failure = nil
         self.childID = childID
 
         guard let childID, let child = loadChild(childID) else {
@@ -143,28 +196,27 @@ final class ConversationModel {
         let newSession: LumiRealtimeSession
         switch mode {
         case .unavailable:
-            phase = .failed(RealtimeFailure.notConfigured.childMessage)
+            block(.notConfigured)
             return
         case .demo(let scene):
             newSession = DemoRealtimeSession(scene: scene)
-        case .offline:
-            guard LocalLumiSession.supportsGermanRecognition else {
-                phase = .failed(RealtimeFailure.localSpeechUnavailable.childMessage)
+        case .prepared(let input):
+            guard await isLocalInputReady(input) else { return }
+            newSession = LocalLumiSession(
+                input: input, place: startPlace, firstMessage: openingLine,
+                silenceSeconds: settings.listeningPatienceSeconds, speechRate: settings.speechRate
+            )
+        case .localModel(let modelID, let input):
+            guard let url = library.readyURL(modelID), let prompt = try? LocalPrompt.load() else {
+                block(.localModelMissing)
                 return
             }
-            let granted = await AudioSessionManager.requestMicrophoneAccess()
-            guard !hasLeft else { return }
-            guard granted else {
-                phase = .microphoneDenied
-                return
-            }
-            let authorized = await LocalLumiSession.requestRecognitionAccess()
-            guard !hasLeft else { return }
-            guard authorized else {
-                phase = .failed(RealtimeFailure.localSpeechUnavailable.childMessage)
-                return
-            }
-            newSession = LocalLumiSession(firstMessage: openingLine)
+            guard await isLocalInputReady(input) else { return }
+            let answerer = LocalAnswerer(runtime: LocalModelRuntime.shared, spec: modelID.spec, prompt: prompt, age: child.age)
+            newSession = LocalLumiSession(
+                input: input, model: .init(answerer: answerer, url: url), place: startPlace, firstMessage: openingLine,
+                silenceSeconds: settings.listeningPatienceSeconds, speechRate: settings.speechRate
+            )
         case .live(let configuration):
             let granted = await AudioSessionManager.requestMicrophoneAccess()
             guard !hasLeft else { return }
@@ -223,6 +275,34 @@ final class ConversationModel {
         }
     }
 
+    /// Offline mit Mikrofon braucht die Erlaubnis und Apples deutsche Erkennung auf dem Gerät. Tippen braucht nichts.
+    private func isLocalInputReady(_ input: LocalInput) async -> Bool {
+        guard input == .voice else { return true }
+        guard LocalLumiSession.supportsGermanRecognition else {
+            block(.localSpeechUnavailable)
+            return false
+        }
+        let hasMicrophone = await AudioSessionManager.requestMicrophoneAccess()
+        guard !hasLeft else { return false }
+        guard hasMicrophone else {
+            phase = .microphoneDenied
+            return false
+        }
+        let mayRecognize = await LocalLumiSession.requestRecognitionAccess()
+        guard !hasLeft else { return false }
+        guard mayRecognize else {
+            block(.localSpeechUnavailable)
+            return false
+        }
+        return true
+    }
+
+    /// Das Gespräch kann gar nicht erst beginnen.
+    private func block(_ reason: RealtimeFailure) {
+        failure = reason
+        phase = .failed(reason.childMessage)
+    }
+
     /// Nach einem Fehler erneut verbinden.
     func retry() async {
         guard !phase.isActive else { return }
@@ -231,6 +311,19 @@ final class ConversationModel {
     }
 
     // MARK: - Eingaben
+
+    /// Antippen statt Sprechen, auch für die festen Vergleichssätze. In allen Modi derselbe Weg wie Gesprochenes.
+    func say(_ text: String) {
+        guard phase == .live, let session else { return }
+        timer.noteActivity()
+        askedAt = Date()
+        session.sendChildText(text)
+        refreshRiddle()
+    }
+
+    private func refreshRiddle() {
+        riddleChoices = (session as? LocalLumiSession)?.dialogue.pendingRiddle?.choices ?? []
+    }
 
     func acknowledgeAlert() {
         alertNotice = nil
@@ -257,11 +350,22 @@ final class ConversationModel {
             if phase == .connecting {
                 phase = .live
             }
+        case .lumiThinking:
+            activity = .lumiThinking
+        case .microphone(let isOpen):
+            isMicrophoneOpen = isOpen
+        case .answered(let source):
+            answerSource = source
         case .lumiStartedSpeaking:
             activity = .lumiSpeaking
+            if let askedAt {
+                ComparisonLog.shared.add(mode: mode.badge, source: answerSource, seconds: Date().timeIntervalSince(askedAt))
+            }
+            askedAt = nil
             video.switchLoop(to: .speaking)
         case .lumiFinishedSpeaking:
             activity = .listening
+            refreshRiddle()
             if !hasGreeted {
                 hasGreeted = true
                 flushPendingNotes()
@@ -274,10 +378,12 @@ final class ConversationModel {
             }
         case .childStartedSpeaking:
             activity = .childSpeaking
+            askedAt = nil
             timer.noteActivity()
             video.switchLoop(to: .listening)
         case .childStoppedSpeaking:
             activity = .listening
+            askedAt = Date().addingTimeInterval(-(session?.endOfSpeechDelay ?? 0))
             timer.noteActivity()
         case .lumiText(let text):
             lumiLine = text
@@ -441,9 +547,9 @@ final class ConversationModel {
             beginClosing()
             switch reason {
             case .timeLimit:
-                session?.sendSystemNote("Die Gesprächszeit ist fast vorbei. Verabschiede dich jetzt liebevoll in höchstens zwei kurzen Sätzen und rufe trigger_goodnight auf.")
+                session?.sendSystemNote(LumiNote(text: "Die Gesprächszeit ist fast vorbei. Verabschiede dich jetzt liebevoll in höchstens zwei kurzen Sätzen und rufe trigger_goodnight auf.", kind: .farewell))
             case .silence:
-                session?.sendSystemNote("Das Kind hat lange nichts gesagt. Verabschiede dich leise und liebevoll in einem kurzen Satz und rufe trigger_goodnight auf.")
+                session?.sendSystemNote(LumiNote(text: "Das Kind hat lange nichts gesagt. Verabschiede dich leise und liebevoll in einem kurzen Satz und rufe trigger_goodnight auf.", kind: .farewell))
             }
         case .endNow(let reason):
             end(reason == .goodnight ? closingEndReason : reason)
@@ -480,7 +586,7 @@ final class ConversationModel {
     // MARK: - Hinweise aus Welten und Spielen
 
     /// Hinweise, die erst nach Lumis Begrüßung gesprochen werden sollen (z. B. „Ihr seid im Wolkenland“).
-    private var pendingNotes: [(text: String, spoken: Bool)] = []
+    private var pendingNotes: [(note: LumiNote, spoken: Bool)] = []
     /// Lumis erster Satz statt der üblichen Begrüßung (z. B. beim Ankommen in einer Spielwelt)
     var openingLine: String?
     /// Die KI möchte mit dem Kind in eine Welt fliegen (`lumi_welt`). Liefert die Rückmeldung für die KI.
@@ -490,7 +596,7 @@ final class ConversationModel {
     /// Lumi soll auf etwas reagieren (Welt betreten, Wolke gesammelt, Märchen-Bilder gewählt).
     /// Vor der Begrüßung wird der Hinweis gemerkt und danach gesprochen.
     /// Hinweis an Lumi. `spoken`: Lumi antwortet darauf; sonst nur still als Hintergrund.
-    func tellLumi(_ note: String, spoken: Bool = true) {
+    func tellLumi(_ note: LumiNote, spoken: Bool = true) {
         guard !hasLeft else { return }
         if hasGreeted, phase == .live, let session {
             if spoken {
@@ -505,13 +611,13 @@ final class ConversationModel {
 
     private func flushPendingNotes() {
         guard hasGreeted, phase == .live, let session, !pendingNotes.isEmpty else { return }
-        for note in pendingNotes where !note.spoken {
-            session.sendContext(note.text)
+        for pending in pendingNotes where !pending.spoken {
+            session.sendContext(pending.note)
         }
         // Mehrere Hinweise als einer, damit Lumi nur einmal antwortet
-        let spoken = pendingNotes.filter { $0.spoken }.map { $0.text }
-        if !spoken.isEmpty {
-            session.sendSystemNote(spoken.joined(separator: " "))
+        let spoken = pendingNotes.filter { $0.spoken }.map { $0.note }
+        if let latest = spoken.last {
+            session.sendSystemNote(LumiNote(text: spoken.map(\.text).joined(separator: " "), kind: latest.kind))
         }
         pendingNotes.removeAll()
     }
@@ -527,9 +633,9 @@ final class ConversationModel {
         let quietEnough = lastSpokenTouch.map { now.timeIntervalSince($0) >= Self.spokenTouchInterval } ?? true
         if zone.invitesSpokenReaction, activity == .listening, quietEnough {
             lastSpokenTouch = now
-            session?.sendSystemNote("\(note) Reagiere ganz kurz darauf, höchstens ein fröhlicher halber Satz.")
+            session?.sendSystemNote(LumiNote(text: "\(note) Reagiere ganz kurz darauf, höchstens ein fröhlicher halber Satz.", kind: .touch(zone)))
         } else {
-            session?.sendContext(note)
+            session?.sendContext(LumiNote(text: note, kind: .touch(zone)))
         }
     }
 
@@ -546,7 +652,12 @@ final class ConversationModel {
         video.puppetDirector.onTouch = nil
         video.figure3D?.isInConversation = false
         session?.stop()
+        session?.onUpdate = nil
+        session?.toolHandler = nil
         session = nil
+        isMicrophoneOpen = false
+        askedAt = nil
+        riddleChoices = []
         if let log {
             do {
                 try store.finishConversation(log, reason: reason)
@@ -561,6 +672,7 @@ final class ConversationModel {
     }
 
     private func fail(_ failure: RealtimeFailure) {
+        self.failure = failure
         end(.connectionFailed, finalPhase: .failed(failure.childMessage))
     }
 

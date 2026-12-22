@@ -29,11 +29,13 @@ struct ParentDashboardView: View {
                 VStack(spacing: 20) {
                     LumiScreenHeader(
                         title: "Elternbereich",
-                        subtitle: "Alle Daten bleiben auf diesem Gerät.",
+                        subtitle: "Profile und Einstellungen bleiben auf diesem Gerät.",
                         backTitle: "Elternbereich verlassen"
                     ) {
                         coordinator.leaveParentArea()
                     }
+
+                    TalkModePanel()
 
                     profilesPanel
 
@@ -155,7 +157,7 @@ struct ParentDashboardView: View {
 
     private var privacyPanel: some View {
         LumiPanel(title: "Datenschutz", systemImage: "lock.shield.fill") {
-            Text("Lumi speichert Vorname, Alter, Lieblingsthemen, gemerkte Fakten und den Gesprächsverlauf nur geschützt auf diesem Gerät. Ins Gespräch gehen nur Alter und Lieblingsthemen, nie der Name. Es gibt keinen Cloud-Sync und kein iCloud-Backup dieser Daten.")
+            Text("Lumi speichert Vorname, Alter, Lieblingsthemen, gemerkte Fakten und den Gesprächsverlauf nur geschützt auf diesem Gerät. In den Offline-Modi verlässt nichts das Gerät, auch keine Stimme. Nur im Online-Modus gehen die Stimme sowie Alter und Lieblingsthemen an den Dienst, nie der gespeicherte Name. Es gibt keinen Cloud-Sync und kein iCloud-Backup dieser Daten.")
                 .font(LumiFont.nunito(16, weight: .semibold))
                 .foregroundStyle(LumiColor.textMutedStar)
                 .fixedSize(horizontal: false, vertical: true)

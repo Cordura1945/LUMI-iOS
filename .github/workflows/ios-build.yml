@@ -19,6 +19,9 @@ jobs:
     runs-on: macos-15
     # Kompilieren, Tests, Screenshots und Dauerlauf mit WebGL im Simulator brauchen zusammen gut 40 Minuten
     timeout-minutes: 60
+    env:
+      # Vergleichs- und Testzweige haben eine eigene Bundle-ID in project.yml
+      BUNDLE: de.lumi.app
     steps:
       - uses: actions/checkout@v4
 
@@ -30,6 +33,10 @@ jobs:
 
       - name: Xcode-Projekt erzeugen
         run: xcodegen generate
+
+      - name: Bundle-ID aus project.yml
+        run: |
+          echo "BUNDLE=$(sed -n 's/^ *PRODUCT_BUNDLE_IDENTIFIER: *\(de\.lumi\.app[a-z.]*\)$/\1/p' project.yml | grep -v tests | head -1)" >> "$GITHUB_ENV"
 
       - name: Simulator wählen
         id: sim
@@ -115,25 +122,25 @@ jobs:
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/LUMI.app
-          bereit; xcrun simctl launch "$UDID" de.lumi.app || echo "::warning::Start fehlgeschlagen"
+          bereit; xcrun simctl launch "$UDID" $BUNDLE || echo "::warning::Start fehlgeschlagen"
           sleep 5;  snap screenshots/00_lumi_schlaeft.png
-          xcrun simctl terminate "$UDID" de.lumi.app || true
+          xcrun simctl terminate "$UDID" $BUNDLE || true
           sleep 1
-          bereit; xcrun simctl launch "$UDID" de.lumi.app -LUMIInMemoryStore -LUMISeedDemoProfiles -LUMISkipSleepScreen -LUMIRealtimeDemo greeting || echo "::warning::Start fehlgeschlagen"
+          bereit; xcrun simctl launch "$UDID" $BUNDLE -LUMIInMemoryStore -LUMISeedDemoProfiles -LUMISkipSleepScreen -LUMIRealtimeDemo greeting || echo "::warning::Start fehlgeschlagen"
           sleep 4;  snap screenshots/01_intro_vollbild.png
           sleep 18; snap screenshots/02_gespraech_nach_intro.png
 
           # Aufwach-Sequenz: einzelne Phasen eingefroren …
           for STEP in glowing blooming revealing; do
-            xcrun simctl terminate "$UDID" de.lumi.app || true
+            xcrun simctl terminate "$UDID" $BUNDLE || true
             sleep 1
-            bereit; xcrun simctl launch "$UDID" de.lumi.app -LUMIWakeStep "$STEP" || echo "::warning::Start fehlgeschlagen"
+            bereit; xcrun simctl launch "$UDID" $BUNDLE -LUMIWakeStep "$STEP" || echo "::warning::Start fehlgeschlagen"
             sleep 5; snap "screenshots/00_aufwachen_phase_$STEP.png"
           done
           # … und einmal der echte Ablauf (Lumi wird 1 s nach dem Start geweckt)
-          xcrun simctl terminate "$UDID" de.lumi.app || true
+          xcrun simctl terminate "$UDID" $BUNDLE || true
           sleep 1
-          bereit; xcrun simctl launch "$UDID" de.lumi.app -LUMIInMemoryStore -LUMISeedDemoProfiles -LUMIAutoWake -LUMIRealtimeDemo greeting || echo "::warning::Start fehlgeschlagen"
+          bereit; xcrun simctl launch "$UDID" $BUNDLE -LUMIInMemoryStore -LUMISeedDemoProfiles -LUMIAutoWake -LUMIRealtimeDemo greeting || echo "::warning::Start fehlgeschlagen"
           sleep 2.2; snap screenshots/00_aufwachen_1.png
           sleep 1.3; snap screenshots/00_aufwachen_2.png
           sleep 1.0; snap screenshots/00_aufwachen_3.png
@@ -145,9 +152,9 @@ jobs:
           shot() {
             NAME="$1"; shift
             bereit
-            xcrun simctl terminate "$UDID" de.lumi.app || true
+            xcrun simctl terminate "$UDID" $BUNDLE || true
             sleep 1
-            bereit; xcrun simctl launch "$UDID" de.lumi.app -LUMIInMemoryStore "$@" || echo "::warning::Start fehlgeschlagen"
+            bereit; xcrun simctl launch "$UDID" $BUNDLE -LUMIInMemoryStore "$@" || echo "::warning::Start fehlgeschlagen"
             sleep 6
             snap "screenshots/$NAME.png"
           }
@@ -195,10 +202,10 @@ jobs:
               bis 120 xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/LUMI.app || true
             fi
           }
-          starte() { bereit; bis 30 xcrun simctl terminate "$UDID" de.lumi.app || true; sleep 1; bis 60 xcrun simctl launch "$UDID" de.lumi.app -LUMIInMemoryStore -LUMISeedDemoProfiles -LUMISkipIntro "$@" || echo "::warning::Start fehlgeschlagen"; }
+          starte() { bereit; bis 30 xcrun simctl terminate "$UDID" $BUNDLE || true; sleep 1; bis 60 xcrun simctl launch "$UDID" $BUNDLE -LUMIInMemoryStore -LUMISeedDemoProfiles -LUMISkipIntro "$@" || echo "::warning::Start fehlgeschlagen"; }
           bild() { bis 30 xcrun simctl io "$UDID" screenshot "screenshots/$1.png" || echo "::warning::Screenshot $1 fehlgeschlagen"; }
           laeuft() {
-            if bis 30 xcrun simctl spawn "$UDID" launchctl list | grep -q "UIKitApplication:de.lumi.app"; then
+            if bis 30 xcrun simctl spawn "$UDID" launchctl list | grep -q "UIKitApplication:$BUNDLE"; then
               echo "Dauerlauf $1: App läuft noch"
             else
               echo "::error::Dauerlauf $1: App läuft nicht mehr (abgestürzt?)"

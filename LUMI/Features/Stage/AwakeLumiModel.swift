@@ -27,6 +27,15 @@ final class AwakeLumiModel {
     enum ParentNotice: Equatable {
         case microphoneDenied
         case noChildProfile
+        /// Deutsche Spracherkennung auf dem Gerät fehlt oder ist nicht erlaubt
+        case localSpeechUnavailable
+        /// Modelldatei fehlt
+        case localModelMissing
+        /// Modell ließ sich nicht laden (meist zu wenig Speicher)
+        case localModelFailed
+
+        /// Kann das Kind ohne Erwachsene mit Tippen weitermachen?
+        var allowsTapping: Bool { self != .noChildProfile }
     }
 
     private(set) var mode: Mode = .waiting
@@ -40,7 +49,11 @@ final class AwakeLumiModel {
 
     @ObservationIgnored private let store: LocalMemoryStore
     @ObservationIgnored private let video: LumiVideoEngine
-    @ObservationIgnored private let realtimeMode: RealtimeMode
+    private(set) var realtimeMode: RealtimeMode
+    /// Womit das Gespräch begann, falls es danach mit Tippen weitergeht
+    @ObservationIgnored private var beginning: (opening: String?, note: LumiNote?) = (nil, nil)
+    /// Welt, in der das Gespräch beginnt
+    @ObservationIgnored var place: LumiPlace = .baumhaus
     @ObservationIgnored private let catalog: StoryCatalog
     @ObservationIgnored private let makeNarrator: @MainActor (NestStory) -> StoryNarrator
     @ObservationIgnored private var childID: UUID?
@@ -69,7 +82,7 @@ final class AwakeLumiModel {
     // MARK: - Start & Ende
 
     /// Lumi soll auf etwas reagieren (Welt, Spiel). Läuft noch kein Gespräch, beginnt es damit.
-    func tell(_ note: String) {
+    func tell(_ note: LumiNote) {
         guard !isStopped else { return }
         if let conversation, mode == .talking {
             conversation.tellLumi(note)
@@ -81,8 +94,9 @@ final class AwakeLumiModel {
     /// Sucht das Kind, das gerade zuhört, und beginnt das Gespräch.
     /// `opening` ersetzt Lumis Begrüßung (z. B. „Juhu, wir sind im Wolkenland!“); `note` bekommt Lumi danach:
     /// still als Hintergrund, wenn es einen eigenen ersten Satz gibt, sonst als Hinweis, auf den sie antwortet.
-    func begin(opening: String? = nil, note: String? = nil) async {
+    func begin(opening: String? = nil, note: LumiNote? = nil) async {
         guard mode == .waiting, !isStopped else { return }
+        beginning = (opening, note)
 
         do {
             childID = try ActiveChildResolver(store: store).resolve()
@@ -97,6 +111,7 @@ final class AwakeLumiModel {
 
         let model = ConversationModel(store: store, video: video, mode: realtimeMode, catalog: catalog)
         model.openingLine = opening
+        model.startPlace = place
         model.onTravelRequest = { [weak self] place in
             self?.onTravel?(place) ?? "Verreisen geht gerade nicht, ihr bleibt hier. Sag es dem Kind freundlich und spielt hier weiter."
         }
@@ -109,6 +124,19 @@ final class AwakeLumiModel {
             model.tellLumi(note, spoken: opening == nil)
         }
         await model.start(childID: childID)
+    }
+
+    /// Mikrofon, Erkennung oder Modell fehlen: Das Kind macht mit Tippen weiter, auf dem Gerät und ohne Mikrofon.
+    /// Fehlt das Modell, antwortet Lumi mit den vorbereiteten Sätzen; die Anzeige auf der Bühne sagt das auch.
+    func continueByTapping() async {
+        guard !isStopped, case .parentNeeded(let notice) = mode, notice.allowsTapping else { return }
+        if case .localModel(let id, _) = realtimeMode, notice != .localModelMissing, notice != .localModelFailed {
+            realtimeMode = .localModel(id, .tap)
+        } else {
+            realtimeMode = .prepared(.tap)
+        }
+        mode = .waiting
+        await begin(opening: beginning.opening, note: beginning.note)
     }
 
     /// Bühne wird verlassen (Elternbereich, Lumi schläft ein): alles sofort beenden, ohne Rückmeldung.
@@ -160,6 +188,10 @@ final class AwakeLumiModel {
             }
         case .ended:
             fallAsleep()
+        case .failed where conversation?.failure?.parentNotice != nil:
+            let notice = conversation?.failure?.parentNotice
+            releaseConversation()
+            mode = notice.map(Mode.parentNeeded) ?? .asleep
         case .dailyLimitReached, .failed:
             // Lumi kann gerade nicht live sprechen: Sie erzählt eine Geschichte aus ihrem Nest.
             if let story = catalog.stories.randomElement() {
@@ -186,6 +218,7 @@ final class AwakeLumiModel {
     private func play(_ story: NestStory) {
         releaseConversation()
         video.switchLoop(to: .idleLoop)
+        _ = AudioSessionManager.claim()
         AudioSessionManager.configureForStoryPlayback()
 
         let player = StoryPlayerModel(story: story, narrator: makeNarrator(story))
@@ -227,5 +260,17 @@ final class AwakeLumiModel {
         mode = .asleep
         video.react(with: .fallAsleep, thenLoop: .idleLoop)
         onFallAsleep?()
+    }
+}
+
+private extension RealtimeFailure {
+    /// Offline-Probleme, die ein Erwachsener beheben kann. Bei Online-Problemen erzählt Lumi wie bisher eine Nest-Geschichte.
+    var parentNotice: AwakeLumiModel.ParentNotice? {
+        switch self {
+        case .localSpeechUnavailable: .localSpeechUnavailable
+        case .localModelMissing: .localModelMissing
+        case .localModelFailed: .localModelFailed
+        case .notConfigured, .tokenUnavailable, .microphoneUnavailable, .connectionLost: nil
+        }
     }
 }

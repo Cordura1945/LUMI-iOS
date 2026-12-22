@@ -25,6 +25,20 @@ enum AudioSessionManager {
         }
     }
 
+    @MainActor private static var currentClaim = 0
+
+    /// Übernimmt den Ton für ein Gespräch oder eine Geschichte. Wer danach noch aufräumt, stört nicht mehr.
+    @MainActor static func claim() -> Int {
+        currentClaim += 1
+        return currentClaim
+    }
+
+    /// Wie `endConversation()`, aber nur, wenn der Ton seitdem nicht übernommen wurde.
+    @MainActor static func endConversation(claim: Int) {
+        guard claim == currentClaim else { return }
+        endConversation()
+    }
+
     /// Beendet die Sprach-Session und kehrt zur ruhigen Wiedergabe zurück.
     static func endConversation() {
         let session = AVAudioSession.sharedInstance()

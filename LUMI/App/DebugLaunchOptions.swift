@@ -12,6 +12,8 @@ import SwiftData
 /// - `-LUMISkipIntro`: wach ohne Schlaf-Screen und ohne Lumis Vorstellung, das Gespräch beginnt sofort
 /// - `-LUMIAutoWake`: Lumi wird 1 s nach dem Start automatisch geweckt (Screenshots der Aufwach-Sequenz)
 /// - `-LUMIWakeStep sleeping|glowing|blooming|revealing|awake`: eine Phase der Aufwach-Sequenz einfrieren
+/// - `-LUMITalkMode prepared|local_model|online`: Gesprächsart für diesen Start
+/// - `-LUMITapInput`: offline ohne Mikrofon, das Kind tippt
 /// - `-LUMIDaytime 1|0`: Baumhaus nach dem Aufwachen bei Tag (1) oder Nacht (0), unabhängig von der Uhrzeit
 enum DebugLaunchOptions {
     private static let logger = Logger(subsystem: "de.lumi.app", category: "DebugLaunch")
@@ -44,6 +46,18 @@ enum DebugLaunchOptions {
         case "editor": return [.parentDashboard, .profileEditor(profileID: nil)]
         default: return []
         }
+    }
+
+    static var talkMode: TalkMode? {
+        guard
+            let flagIndex = arguments.firstIndex(of: "-LUMITalkMode"),
+            arguments.indices.contains(flagIndex + 1)
+        else { return nil }
+        return TalkMode(rawValue: arguments[flagIndex + 1])
+    }
+
+    static var usesTapInput: Bool {
+        arguments.contains("-LUMITapInput")
     }
 
     static var skipsSleepScreen: Bool {

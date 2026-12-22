@@ -102,9 +102,9 @@ final class DemoRealtimeSession: LumiRealtimeSession {
     }
 
     /// Die Demo hat keine KI, Hinweise verfallen.
-    func sendContext(_ text: String) {}
+    func sendContext(_ note: LumiNote) {}
 
-    func sendSystemNote(_ text: String) {
+    func sendSystemNote(_ note: LumiNote) {
         run { session in
             await session.say(
                 "Unsere Zeit ist für heute fast um. Das war ein wunderschönes Gespräch mit dir. Schlaf gut und träum etwas Schönes. Bis bald!",

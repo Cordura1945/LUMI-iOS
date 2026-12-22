@@ -15,7 +15,9 @@ struct AwakeLumiOverlays: View {
                 }
                 .transition(.opacity)
             } else if case .parentNeeded(let notice) = model.mode {
-                ParentNoticeOverlay(notice: notice, onOpenParentArea: onOpenParentArea)
+                ParentNoticeOverlay(notice: notice, onOpenParentArea: onOpenParentArea) {
+                    Task { await model.continueByTapping() }
+                }
                     .transition(.opacity)
             }
         }
@@ -48,6 +50,7 @@ private struct ParentAlertOverlay: View {
 private struct ParentNoticeOverlay: View {
     let notice: AwakeLumiModel.ParentNotice
     let onOpenParentArea: () -> Void
+    let onContinueByTapping: () -> Void
 
     @Environment(\.openURL) private var openURL
 
@@ -68,6 +71,33 @@ private struct ParentNoticeOverlay: View {
                         openURL(url)
                     }
                 }
+                tapButton
+            }
+        case .localSpeechUnavailable:
+            LumiNoticeCard(
+                systemImage: "ear.trianglebadge.exclamationmark",
+                title: "Lumi kann offline noch nicht zuhören",
+                message: "Für Erwachsene: In den iPhone-Einstellungen Spracherkennung für Lumi erlauben und unter Allgemein, Tastatur die Diktierfunktion mit Deutsch einschalten."
+            ) {
+                tapButton
+            }
+        case .localModelMissing:
+            LumiNoticeCard(
+                systemImage: "shippingbox.fill",
+                title: "Das lokale Modell fehlt noch",
+                message: "Für Erwachsene: Im Elternbereich unter „Gesprächsart“ ein Modell laden oder aus Dateien übernehmen."
+            ) {
+                tapButton
+                parentButton
+            }
+        case .localModelFailed:
+            LumiNoticeCard(
+                systemImage: "memorychip",
+                title: "Das lokale Modell startet nicht",
+                message: "Für Erwachsene: Vermutlich ist zu wenig Arbeitsspeicher frei. Andere Apps schließen oder ein kleineres Modell wählen."
+            ) {
+                tapButton
+                parentButton
             }
         case .noChildProfile:
             LumiNoticeCard(
@@ -83,6 +113,25 @@ private struct ParentNoticeOverlay: View {
                     onOpenParentArea()
                 }
             }
+        }
+    }
+}
+
+private extension ParentNoticeOverlay {
+    var tapButton: some View {
+        GlowingGlassButton(
+            title: "Mit Tippen weitermachen",
+            systemImage: "hand.tap.fill",
+            size: .secondary,
+            accessibilityHint: "Ohne Mikrofon, alles bleibt auf dem Gerät"
+        ) {
+            onContinueByTapping()
+        }
+    }
+
+    var parentButton: some View {
+        GlowingGlassButton(title: "Zum Elternbereich", systemImage: "lock.fill", size: .secondary) {
+            onOpenParentArea()
         }
     }
 }

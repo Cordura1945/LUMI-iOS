@@ -13,6 +13,9 @@ packages:
   RiveRuntime:
     url: https://github.com/rive-app/rive-ios
     exactVersion: 6.32.0
+  # Lokales Sprachmodell: offizielles llama.cpp-Framework (feste Version, Prüfsumme in Package.swift)
+  LlamaRuntime:
+    path: Packages/LlamaRuntime
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -28,10 +31,12 @@ targets:
         product: ElevenLabs
       - package: RiveRuntime
         product: RiveRuntime
+      - package: LlamaRuntime
+        product: LlamaRuntime
     info:
       path: LUMI/Info.plist
       properties:
-        CFBundleDisplayName: Lumi Offline
+        CFBundleDisplayName: Lumi Test
         CFBundleDevelopmentRegion: de
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -47,14 +52,19 @@ targets:
           - audio
         ITSAppUsesNonExemptEncryption: false
         NSMicrophoneUsageDescription: Lumi hört deinem Kind im Gespräch zu. Es werden keine Aufnahmen gespeichert.
-        NSSpeechRecognitionUsageDescription: Lumi erkennt Sprache in diesem Test nur auf diesem Gerät.
+        NSSpeechRecognitionUsageDescription: Lumi erkennt in den Offline-Modi Sprache nur auf diesem Gerät.
+        # Nur für den bewusst eingeschalteten Online-Modus. Die App-Kennung setzt der CI-Lauf ein; leer = online nicht verfügbar.
+        LUMITokenServerURL: $(LUMI_TOKEN_SERVER_URL)
+        LUMIClientToken: $(LUMI_CLIENT_TOKEN)
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: de.lumi.app.offlinetest
+        PRODUCT_BUNDLE_IDENTIFIER: de.lumi.app.vergleich
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
-        MARKETING_VERSION: 0.12.2
-        CURRENT_PROJECT_VERSION: 21
+        MARKETING_VERSION: 0.13.0
+        CURRENT_PROJECT_VERSION: 22
+        LUMI_TOKEN_SERVER_URL: https://lumi-token-server.text2nym.workers.dev/session
+        LUMI_CLIENT_TOKEN: ""
     scheme:
       testTargets:
         - LUMITests

@@ -121,6 +121,10 @@ struct IntroView: View {
                         .opacity(step.sleepTextOpacity)
                 }
 
+                if let awakeModel, step == .awake, activeFigure3D != nil, !isTraveling {
+                    talkControls(for: awakeModel)
+                }
+
                 if let awakeModel {
                     AwakeLumiOverlays(model: awakeModel) {
                         openParentArea()
@@ -261,6 +265,11 @@ struct IntroView: View {
                     LumiHomeButton {
                         travel(to: .baumhaus)
                     }
+                    if awakeModel == nil, talksOnlyWhenAsked {
+                        LumiTalkButton {
+                            startTalking(opening: place.welcome, note: place.arrival)
+                        }
+                    }
                     Spacer()
                 }
                 Spacer()
@@ -268,6 +277,49 @@ struct IntroView: View {
             .padding(.leading, 16)
             .padding(.top, 8)
         }
+    }
+
+    /// Anzeige der Gesprächsart, Pause, und die Flächen zum Antippen
+    private func talkControls(for model: AwakeLumiModel) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            TalkStatusPill(model: model) {
+                pauseTalking()
+            }
+            .padding(.leading, 16)
+            .padding(.top, place == .baumhaus ? 8 : 80)
+
+            Spacer(minLength: 0)
+
+            if model.mode == .talking, let conversation = model.conversation {
+                VStack(spacing: 10) {
+                    if TalkModeStore.shared.showsTestPhrases {
+                        TestPhraseBar(conversation: conversation)
+                    }
+                    if conversation.mode.usesTapInput, place != .maerchendorf {
+                        TapTalkBar(conversation: conversation)
+                            .padding(.horizontal, 16)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, bottomInsetAboveWorldControls)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    /// Platz über den Knöpfen der jeweiligen Welt
+    private var bottomInsetAboveWorldControls: CGFloat {
+        switch place {
+        case .baumhaus, .geheimesBaumhaus: 112
+        case .maerchendorf: 210
+        case .fluesterwald, .wolkenland: 24
+        }
+    }
+
+    /// Gespräch beenden, Lumi bleibt wach. „Reden“ beginnt ein neues.
+    private func pauseTalking() {
+        stopAwakeModel()
+        keepAwake()
     }
 
     /// Startmenü und Spiele nur, solange weder eine Geschichte läuft noch Lumi einschläft oder Eltern gebraucht werden.
@@ -282,7 +334,7 @@ struct IntroView: View {
     }
 
     /// Gespräch beginnen oder Lumi etwas sagen lassen. `opening` ist Lumis erster Satz, falls das Gespräch erst beginnt.
-    private func startTalking(opening: String? = nil, note: String? = nil) {
+    private func startTalking(opening: String? = nil, note: LumiNote? = nil) {
         idleSleepTask?.cancel()
         guard let model = awakeModel else {
             let model = makeAwakeModel()
@@ -310,7 +362,7 @@ struct IntroView: View {
         case .telescope:
             engine.puppetDirector.behave(.staunen)
         }
-        startTalking(note: event.note)
+        startTalking(note: LumiNote(text: event.note, kind: .world(event)))
     }
 
     /// Lumi fliegt los, die Kulisse wechselt, sie landet in der neuen Welt und sagt, wo ihr seid.
@@ -404,12 +456,12 @@ struct IntroView: View {
     /// Lumi sagt, wo ihr gelandet seid und was man hier machen kann.
     private func arrived(at destination: LumiPlace) {
         if awakeModel?.mode == .talking {
-            awakeModel?.tell(destination.announceNote)
+            awakeModel?.tell(destination.announcement)
         } else if destination == .baumhaus {
             // Zu Hause wartet Lumi auf „Reden“, „Spielen“ oder „Lernen“.
             keepAwake()
         } else {
-            startTalking(opening: destination.welcome, note: destination.arrivalNote)
+            startTalking(opening: destination.welcome, note: destination.arrival)
         }
     }
 
@@ -466,6 +518,7 @@ struct IntroView: View {
             switch conversation.activity {
             case .listening: return .listening
             case .childSpeaking: return .hearingChild
+            case .lumiThinking: return .quiet
             case .lumiSpeaking: return .speaking
             }
         case .story:
@@ -563,7 +616,7 @@ struct IntroView: View {
             if place == .baumhaus {
                 keepAwake()
             } else {
-                startTalking(note: place.arrivalNote)
+                startTalking(note: place.arrival)
             }
             return
         }
@@ -580,6 +633,7 @@ struct IntroView: View {
             video: engine,
             realtimeMode: RealtimeMode.resolve()
         )
+        model.place = place
         model.onFallAsleep = {
             coordinator.isLumiAwake = false
         }

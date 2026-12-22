@@ -49,6 +49,8 @@ final class ElevenLabsLumiSession: LumiRealtimeSession {
 
     private var isStopped = false
     private var isConnected = false
+    /// Diese Sitzung darf den Ton nur zurücksetzen, solange ihn niemand anderes übernommen hat.
+    private var audioClaim = 0
     private var lumiIsSpeaking = false
     private var childIsSpeaking = false
 
@@ -75,6 +77,7 @@ final class ElevenLabsLumiSession: LumiRealtimeSession {
         }
         guard !isStopped else { return }
 
+        audioClaim = AudioSessionManager.claim()
         client.callbacks = makeCallbacks()
         client.addAgentAudioObserver(voiceMonitor)
         observeAgentState()
@@ -106,6 +109,7 @@ final class ElevenLabsLumiSession: LumiRealtimeSession {
         }
         isConnected = true
         onUpdate?(.connected)
+        onUpdate?(.microphone(true))
         startVoiceLevels()
     }
 
@@ -136,17 +140,17 @@ final class ElevenLabsLumiSession: LumiRealtimeSession {
     }
 
     /// Hinweise stehen in eckigen Klammern; der Agenten-Prompt sagt Lumi, sie zu befolgen, ohne sie vorzulesen.
-    func sendSystemNote(_ text: String) {
+    func sendSystemNote(_ note: LumiNote) {
         guard isConnected, !isStopped else { return }
         Task { [client] in
-            try? await client.sendMessage("[\(text)]")
+            try? await client.sendMessage("[\(note.text)]")
         }
     }
 
-    func sendContext(_ text: String) {
+    func sendContext(_ note: LumiNote) {
         guard isConnected, !isStopped else { return }
         Task { [client] in
-            try? await client.updateContext(text)
+            try? await client.updateContext(note.text)
         }
     }
 
@@ -167,9 +171,10 @@ final class ElevenLabsLumiSession: LumiRealtimeSession {
         client.removeAgentAudioObserver(voiceMonitor)
         subscriptions.removeAll()
         client.callbacks = ConversationCallbacks()
-        Task { [client] in
+        Task { [client, audioClaim] in
             await client.endConversation()
-            AudioSessionManager.endConversation()
+            // Das Auflegen dauert etwas; läuft inzwischen schon eine Geschichte oder ein Offline-Gespräch, bleibt deren Ton.
+            AudioSessionManager.endConversation(claim: audioClaim)
         }
     }
 
@@ -223,6 +228,7 @@ final class ElevenLabsLumiSession: LumiRealtimeSession {
         case .speaking:
             guard !lumiIsSpeaking else { return }
             lumiIsSpeaking = true
+            onUpdate?(.answered(.online))
             onUpdate?(.lumiStartedSpeaking)
         case .listening:
             guard lumiIsSpeaking else { return }
@@ -280,6 +286,6 @@ final class ElevenLabsLumiSession: LumiRealtimeSession {
         client.removeAgentAudioObserver(voiceMonitor)
         subscriptions.removeAll()
         await client.endConversation()
-        AudioSessionManager.endConversation()
+        AudioSessionManager.endConversation(claim: audioClaim)
     }
 }

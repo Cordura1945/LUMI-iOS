@@ -1,32 +1,93 @@
 import AVFoundation
 import Foundation
+import OSLog
 import Speech
 
-/// Half-duplex voice comparison. Recognition explicitly refuses a server fallback.
+/// Wie das Kind offline mit Lumi spricht.
+enum LocalInput: Equatable, Sendable {
+    case voice
+    /// Ohne Mikrofon: Antworten und Wünsche werden angetippt.
+    case tap
+}
+
+/// Gespräch komplett auf dem Gerät: Apples Spracherkennung (nur lokal), geprüfte Dialogregeln,
+/// wahlweise ein lokales Sprachmodell für freie Antworten, und die deutsche iPhone-Stimme.
+/// Diese Klasse kennt keine Netzwerkverbindung. Fehlt etwas, meldet sie es, statt online auszuweichen.
+/// Zuhören und Sprechen wechseln sich ab, das Mikrofon ist beim Sprechen und Überlegen zu.
 @MainActor
 final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizerDelegate {
     var onUpdate: ((RealtimeUpdate) -> Void)?
     var toolHandler: ((LumiToolCall) -> String)?
+    /// Die iPhone-Stimme liefert keinen Pegel; Lumis Schnabel plaudert dann von selbst.
     var onVoiceLevel: ((Double) -> Void)?
 
-    private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "de-DE"))
-    private let engine = AVAudioEngine()
-    private let synth = AVSpeechSynthesizer()
+    struct Model {
+        let answerer: LocalAnswerer
+        let url: URL
+    }
+
+    /// Kommt in dieser Zeit kein brauchbarer Satz vom Modell, sagt Lumi den vorbereiteten.
+    static let answerTimeout: Duration = .seconds(12)
+    /// So viele Wechsel behält Lumi im laufenden Gespräch im Kopf (nur im Arbeitsspeicher).
+    static let rememberedTurns = 3
+    private static let logger = Logger(subsystem: "de.lumi.app", category: "LocalSession")
+
+    private let input: LocalInput
+    private let model: Model?
     private let opening: String
+    private let silenceSeconds: TimeInterval
+    private let speechRate: Double
+
+    private(set) var dialogue: LocalLumiDialogue
+    private var history: [LocalPrompt.Turn] = []
+
+    private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "de-DE"))
+    private lazy var engine = AVAudioEngine()
+    private let synth = AVSpeechSynthesizer()
     private var recognition: SFSpeechRecognitionTask?
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var silence: Task<Void, Never>?
-    private var speechID: ObjectIdentifier?
+    private var listenSoon: Task<Void, Never>?
     private var listeningID: UUID?
     private var lastText = ""
-    private var tap = false
+    private var tapInstalled = false
+    private var microphoneIsOpen = false
+    private var quickFailures = 0
+
+    /// Laufende Antwort. Alles, was zu einer anderen Nummer gehört, wird verworfen.
+    private var turnID = UUID()
+    private var answerTask: Task<Void, Never>?
+    private var loadTask: Task<Void, Error>?
+    private var utterances: [AVSpeechUtterance] = []
+    private var turnIsComplete = false
+    private var turnHasStarted = false
+    private var turnText = ""
+
+    private var audioClaim = 0
+    private var observers: [NSObjectProtocol] = []
     private var stopped = false
 
-    init(firstMessage: String?) {
-        opening = firstMessage ?? "Huhu, ich bin Lumi. Möchtest du ein Rätsel, eine Geschichte oder mit mir wegfliegen?"
+    init(
+        input: LocalInput,
+        model: Model? = nil,
+        place: LumiPlace = .baumhaus,
+        firstMessage: String? = nil,
+        silenceSeconds: TimeInterval = 1.8,
+        speechRate: Double = 1
+    ) {
+        self.input = input
+        self.model = model
+        self.silenceSeconds = silenceSeconds
+        self.speechRate = speechRate
+        dialogue = LocalLumiDialogue(place: place, firstRiddle: Int.random(in: 0..<3))
+        opening = firstMessage ?? "Huhu, ich bin Lumi. Schön, dass du da bist. Was möchtest du machen?"
         super.init()
         synth.delegate = self
     }
+
+    var endOfSpeechDelay: TimeInterval { silenceSeconds }
+
+    // MARK: - Voraussetzungen
 
     static var supportsGermanRecognition: Bool {
         SFSpeechRecognizer(locale: Locale(identifier: "de-DE"))?.supportsOnDeviceRecognition == true
@@ -43,145 +104,375 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
         return SFSpeechRecognizer.authorizationStatus() == .authorized
     }
 
+    /// Beste installierte deutsche Stimme (Premium vor Erweitert vor Standard).
+    static func germanVoice() -> AVSpeechSynthesisVoice? {
+        AVSpeechSynthesisVoice.speechVoices()
+            .filter { $0.language == "de-DE" && !$0.voiceTraits.contains(.isNoveltyVoice) && !$0.identifier.contains("eloquence") }
+            .max { $0.quality.rawValue < $1.quality.rawValue }
+            ?? AVSpeechSynthesisVoice(language: "de-DE")
+    }
+
+    // MARK: - LumiRealtimeSession
+
     func start() async throws {
-        guard recognizer?.supportsOnDeviceRecognition == true, recognizer?.isAvailable == true,
-              let voice = AVSpeechSynthesisVoice(language: "de-DE") else {
+        guard !stopped else { return }
+        // `isAvailable` hängt auch vom Netz ab und ist im Flugmodus kein verlässliches Zeichen. Es zählt nur die lokale Erkennung.
+        if input == .voice, recognizer?.supportsOnDeviceRecognition != true {
             throw RealtimeFailure.localSpeechUnavailable
         }
+        audioClaim = AudioSessionManager.claim()
         let audio = AVAudioSession.sharedInstance()
-        try audio.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
-        try audio.setActive(true)
+        do {
+            switch input {
+            case .voice: try audio.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth])
+            case .tap: try audio.setCategory(.playback, mode: .spokenAudio)
+            }
+            try audio.setActive(true)
+        } catch {
+            Self.logger.error("Ton nicht verfügbar: \(error.localizedDescription, privacy: .public)")
+            throw RealtimeFailure.localSpeechUnavailable
+        }
+        observeAudio()
+        startLoadingModel()
         onUpdate?(.connected)
-        speak(opening, voice: voice)
+        speakAll([opening])
     }
 
     func sendChildText(_ text: String) {
         guard !stopped else { return }
-        let reply = LocalLumiDialogue.reply(to: text)
+        let reply = dialogue.respond(to: text)
         var message = reply.text
+        beginTurn()
         for tool in reply.tools {
             let feedback = toolHandler?(tool)
+            guard !stopped else { return }
             if case .travel = tool, feedback?.hasPrefix("Ihr fliegt jetzt") != true {
                 message = feedback?.hasPrefix("Ihr seid schon") == true
                     ? "Da sind wir schon. Schau mal, was du hier entdecken kannst."
                     : "Gerade können wir nicht losfliegen. Wir bleiben noch einen Moment hier."
             }
         }
-        speak(message)
+        if reply.isOpen, let model {
+            answerFreely(child: text, hint: reply.hint, fallback: message, limit: .talk, model: model)
+        } else {
+            onUpdate?(.answered(.prepared))
+            remember(child: text, lumi: message)
+            say(message)
+            completeTurn()
+        }
     }
 
-    // No persistent conversation history or unconstrained tool generation.
-    func sendContext(_ text: String) {}
+    func sendContext(_ note: LumiNote) {
+        if case .arrival(let place) = note.kind {
+            dialogue.place = place
+        }
+    }
 
-    func sendSystemNote(_ text: String) {
+    func sendSystemNote(_ note: LumiNote) {
         guard !stopped else { return }
-        if text.contains("trigger_goodnight") {
+        switch note.kind {
+        case .arrival(let place):
+            dialogue.place = place
+            speakAll([place.welcome])
+        case .touch(let zone):
+            speakAll([zone == .belly ? "Hihi, das kitzelt!" : "Schau mal, da draußen ist es ganz ruhig."])
+        case .farewell:
             _ = toolHandler?(.triggerGoodnight)
-            speak("Unsere Zeit ist für heute um. Bis bald!")
-        } else if let place = LumiPlace.allCases.sorted(by: { $0.title.count > $1.title.count })
-            .first(where: { text.localizedCaseInsensitiveContains($0.title) }) {
-            speak(place.welcome)
+            guard !stopped else { return }
+            speakAll(["Unsere Zeit ist für heute um. Schlaf gut."])
+        case .world(let event):
+            respond(to: event)
+        }
+    }
+
+    private func respond(to event: LumiWorldEvent) {
+        switch event {
+        case .cloudCollected(let count):
+            speakAll([count >= 3 ? "Alle drei Wolken sind da. Die sind ja weich wie Watte." : "Da ist eine Wolke. Ganz weich."])
+        case .leafLifted(let frog):
+            speakAll([frog ? "Oh, ein kleiner Frosch. Quak!" : "Nur ein Wassertropfen. Wie er glitzert."])
+        case .telescope(let animal):
+            speakAll(["Ich sehe eine Wolke. Sie sieht aus wie \(animal). Was siehst du?"])
+        case .fairyTale(let things):
+            let tale = LocalLumiDialogue.fairyTale(with: things)
+            guard let model else {
+                speakAll([tale])
+                return
+            }
+            beginTurn()
+            answerFreely(
+                child: "Erzähl mir ein kleines Märchen mit diesen drei Dingen: \(things.joined(separator: ", ")).",
+                hint: "Erzähle jetzt ein ruhiges, freundliches Märchen mit sechs bis acht kurzen Sätzen. Alle drei Dinge kommen darin vor, und es endet gut.",
+                fallback: tale, limit: .story, model: model
+            )
         }
     }
 
     func interruptLumi() {
-        speechID = nil
-        _ = synth.stopSpeaking(at: .immediate)
+        answerTask?.cancel()
+        answerTask = nil
+        turnID = UUID()
+        utterances.removeAll()
+        turnIsComplete = false
+        turnHasStarted = false
+        if synth.isSpeaking {
+            _ = synth.stopSpeaking(at: .immediate)
+        }
     }
 
     func stop() {
+        guard !stopped else { return }
         stopped = true
         stopListening()
         interruptLumi()
+        loadTask?.cancel()
+        history.removeAll()
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers.removeAll()
+        AudioSessionManager.endConversation(claim: audioClaim)
     }
 
-    private func speak(_ text: String, voice: AVSpeechSynthesisVoice? = nil) {
-        guard !stopped, let voice = voice ?? AVSpeechSynthesisVoice(language: "de-DE") else { return }
+    // MARK: - Lokales Modell
+
+    private func startLoadingModel() {
+        guard let model else { return }
+        loadTask = Task { [weak self] in
+            do {
+                try await model.answerer.runtime.load(model.answerer.spec, from: model.url)
+            } catch {
+                Self.logger.error("Modell nicht geladen: \(String(describing: error), privacy: .public)")
+                if let self, !self.stopped, !Task.isCancelled {
+                    self.onUpdate?(.failed(.localModelFailed))
+                }
+                throw error
+            }
+        }
+    }
+
+    private func answerFreely(child: String, hint: String?, fallback: String, limit: LumiReplyGuard.Limit, model: Model) {
+        onUpdate?(.lumiThinking)
+        let turn = turnID
+        let place = dialogue.place
+        let history = history
+
+        answerTask = Task { [weak self, loadTask] in
+            var sentences: [String] = []
+            let timeout = Task { [weak self] in
+                try? await Task.sleep(for: Self.answerTimeout)
+                guard !Task.isCancelled, let self, self.turnID == turn, !self.turnHasText else { return }
+                self.answerTask?.cancel()
+                self.finishAnswer(turn: turn, child: child, sentences: [], fallback: fallback)
+            }
+            defer { timeout.cancel() }
+            do {
+                try await loadTask?.value
+                for try await event in model.answerer.answer(to: child, hint: hint, place: place, history: history, limit: limit) {
+                    guard let self, self.turnID == turn, !self.stopped else { return }
+                    if case .sentence(let sentence) = event {
+                        if sentences.isEmpty { self.onUpdate?(.answered(.localModel)) }
+                        sentences.append(sentence)
+                        self.say(sentence)
+                    }
+                }
+            } catch {
+                Self.logger.error("Antwort abgebrochen: \(String(describing: error), privacy: .public)")
+            }
+            guard !Task.isCancelled else { return }
+            self?.finishAnswer(turn: turn, child: child, sentences: sentences, fallback: fallback)
+        }
+    }
+
+    private var turnHasText: Bool { !turnText.isEmpty }
+
+    private func finishAnswer(turn: UUID, child: String, sentences: [String], fallback: String) {
+        guard turnID == turn, !stopped else { return }
+        if sentences.isEmpty {
+            onUpdate?(.answered(.fallback))
+            say(fallback)
+        }
+        let spoken = sentences.isEmpty ? [fallback] : sentences
+        dialogue.noteSpoken(sentences.isEmpty ? LocalLumiSession.sentences(in: fallback) : sentences)
+        remember(child: child, lumi: spoken.joined(separator: " "))
+        completeTurn()
+    }
+
+    private static func sentences(in text: String) -> [String] {
+        var splitter = SentenceSplitter()
+        let complete = splitter.feed(text)
+        return (complete + [splitter.finish(keepFragment: true)].compactMap { $0 }).map(LumiReplyGuard.clean)
+    }
+
+    private func remember(child: String, lumi: String) {
+        history.append(LocalPrompt.Turn(child: String(child.prefix(LocalAnswerer.maxChildCharacters)), lumi: String(lumi.prefix(400))))
+        history = Array(history.suffix(Self.rememberedTurns))
+    }
+
+    // MARK: - Sprechen
+
+    private func beginTurn() {
         stopListening()
         interruptLumi()
+        turnText = ""
+    }
+
+    private func speakAll(_ texts: [String]) {
+        guard !stopped else { return }
+        beginTurn()
+        texts.forEach(say)
+        completeTurn()
+    }
+
+    /// Hängt einen Satz an die laufende Antwort an.
+    private func say(_ text: String) {
+        guard !stopped else { return }
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = voice
-        utterance.rate = AVSpeechUtteranceDefaultSpeechRate * 0.9
-        speechID = ObjectIdentifier(utterance)
-        onUpdate?(.lumiStartedSpeaking)
-        onUpdate?(.lumiText(text))
+        utterance.voice = Self.germanVoice()
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate * Float(0.9 * speechRate)
+        utterance.pitchMultiplier = 1.08
+        utterances.append(utterance)
+        turnText = turnText.isEmpty ? text : "\(turnText) \(text)"
+        onUpdate?(.lumiText(turnText))
         synth.speak(utterance)
     }
 
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+    private func completeTurn() {
+        turnIsComplete = true
+        finishTurnIfQuiet()
+    }
+
+    private func finishTurnIfQuiet() {
+        guard !stopped, turnIsComplete, utterances.isEmpty else { return }
+        let turn = turnID
+        turnIsComplete = false
+        turnHasStarted = false
+        onUpdate?(.lumiFinishedSpeaking)
+        // Die Meldung kann das Gespräch beenden oder gleich den nächsten Satz auslösen.
+        guard !stopped, turnID == turn, input == .voice else { return }
+        listenAfterPause()
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
         let id = ObjectIdentifier(utterance)
         Task { @MainActor [weak self] in
-            guard let self, !self.stopped, self.speechID == id else { return }
-            self.speechID = nil
-            self.onUpdate?(.lumiFinishedSpeaking)
-            // Handling a finished utterance can synchronously queue a new one or end the session.
-            guard !self.stopped, self.speechID == nil else { return }
-            self.listen()
+            guard let self, !self.stopped, !self.turnHasStarted,
+                  self.utterances.contains(where: { ObjectIdentifier($0) == id }) else { return }
+            self.turnHasStarted = true
+            self.onUpdate?(.lumiStartedSpeaking)
+        }
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        utteranceEnded(ObjectIdentifier(utterance))
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        utteranceEnded(ObjectIdentifier(utterance))
+    }
+
+    private nonisolated func utteranceEnded(_ id: ObjectIdentifier) {
+        Task { @MainActor [weak self] in
+            guard let self, !self.stopped,
+                  let index = self.utterances.firstIndex(where: { ObjectIdentifier($0) == id }) else { return }
+            self.utterances.remove(at: index)
+            self.finishTurnIfQuiet()
+        }
+    }
+
+    // MARK: - Zuhören
+
+    /// Kurz warten, damit Lumi nicht den Nachhall ihrer eigenen Stimme hört.
+    private func listenAfterPause(_ pause: Duration = .milliseconds(200)) {
+        listenSoon?.cancel()
+        listenSoon = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: pause)
+            guard !Task.isCancelled else { return }
+            self?.listen()
         }
     }
 
     private func listen() {
-        guard !stopped, let recognizer, recognizer.supportsOnDeviceRecognition, recognizer.isAvailable else {
+        guard !stopped, input == .voice, listeningID == nil, utterances.isEmpty else { return }
+        guard let recognizer, recognizer.supportsOnDeviceRecognition else {
             onUpdate?(.failed(.localSpeechUnavailable))
             return
         }
-        let input = engine.inputNode
-        let format = input.outputFormat(forBus: 0)
+        let node = engine.inputNode
+        let format = node.outputFormat(forBus: 0)
         guard format.channelCount > 0, format.sampleRate > 0 else {
-            onUpdate?(.failed(.microphoneUnavailable))
+            onUpdate?(.failed(.localSpeechUnavailable))
             return
         }
         let request = SFSpeechAudioBufferRecognitionRequest()
+        // Verbindlich: Apple darf die Aufnahme nicht an einen Server schicken.
         request.requiresOnDeviceRecognition = true
         request.shouldReportPartialResults = true
-        request.contextualStrings = ["Lumi", "Flüsterwald", "Wolkenland", "Märchendorf", "Baumhaus"]
+        request.contextualStrings = ["Lumi", "Flüsterwald", "Wolkenland", "Märchendorf", "Baumhaus", "Laterne", "Rätsel"]
         let id = UUID()
+        let startedAt = ContinuousClock.now
         self.request = request
         listeningID = id
         lastText = ""
-        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
-            request.append(buffer)
-        }
-        tap = true
+        Self.installTap(on: node, format: format, request: request)
+        tapInstalled = true
         recognition = recognizer.recognitionTask(with: request) { [weak self] result, error in
             let words = result?.bestTranscription.formattedString
-            let finished = result?.isFinal == true
-            let failed = error != nil
+            let isFinal = result?.isFinal == true
+            let failure = error.map { $0 as NSError }
+            let domain = failure?.domain
             Task { @MainActor [weak self] in
-                self?.heard(words, finished: finished, failed: failed, id: id)
+                self?.heard(words, isFinal: isFinal, errorDomain: domain, id: id, startedAt: startedAt)
             }
         }
         do {
             try engine.start()
+            setMicrophone(open: true)
         } catch {
             stopListening()
-            onUpdate?(.failed(.microphoneUnavailable))
+            onUpdate?(.failed(.localSpeechUnavailable))
         }
     }
 
-    private func heard(_ text: String?, finished: Bool, failed: Bool, id: UUID) {
+    /// Außerhalb des Main-Actors, weil der Block auf dem Audio-Thread läuft.
+    private nonisolated static func installTap(on node: AVAudioInputNode, format: AVAudioFormat, request: SFSpeechAudioBufferRecognitionRequest) {
+        node.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
+            request.append(buffer)
+        }
+    }
+
+    private func heard(_ text: String?, isFinal: Bool, errorDomain: String?, id: UUID, startedAt: ContinuousClock.Instant) {
         guard listeningID == id, !stopped else { return }
         if let text, !text.isEmpty, text != lastText {
             if lastText.isEmpty { onUpdate?(.childStartedSpeaking) }
             lastText = text
+            quickFailures = 0
             silence?.cancel()
-            silence = Task { @MainActor [weak self] in
-                try? await Task.sleep(for: .milliseconds(1300))
+            silence = Task { @MainActor [weak self, silenceSeconds] in
+                try? await Task.sleep(for: .seconds(silenceSeconds))
                 guard !Task.isCancelled else { return }
-                self?.finishTurn(id)
+                self?.finishListening(id)
             }
         }
-        if finished || failed {
-            if lastText.isEmpty {
-                stopListening()
-                onUpdate?(.failed(.localSpeechUnavailable))
-            } else {
-                finishTurn(id)
-            }
+        guard isFinal || errorDomain != nil else { return }
+        if !lastText.isEmpty {
+            finishListening(id)
+            return
+        }
+        stopListening()
+        // „kLSRErrorDomain“: Diktierfunktion aus oder deutsches Sprachpaket fehlt. Das ändert sich nicht von selbst.
+        if errorDomain == "kLSRErrorDomain" {
+            onUpdate?(.failed(.localSpeechUnavailable))
+            return
+        }
+        // Sonst hat nur niemand etwas gesagt: ruhig weiter zuhören. Scheitert es sofort und mehrfach, ist wirklich etwas kaputt.
+        quickFailures = startedAt.duration(to: .now) < .seconds(1) ? quickFailures + 1 : 0
+        if quickFailures >= 3 {
+            onUpdate?(.failed(.localSpeechUnavailable))
+        } else {
+            listenAfterPause(.milliseconds(400))
         }
     }
 
-    private func finishTurn(_ id: UUID) {
+    private func finishListening(_ id: UUID) {
         guard listeningID == id, !lastText.isEmpty else { return }
         let text = lastText
         stopListening()
@@ -190,18 +481,58 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
     }
 
     private func stopListening() {
+        listenSoon?.cancel()
+        listenSoon = nil
         listeningID = nil
         lastText = ""
         silence?.cancel()
         silence = nil
-        if engine.isRunning { engine.stop() }
-        if tap {
+        if tapInstalled {
+            engine.stop()
             engine.inputNode.removeTap(onBus: 0)
-            tap = false
+            tapInstalled = false
         }
         request?.endAudio()
         recognition?.cancel()
         recognition = nil
         request = nil
+        setMicrophone(open: false)
+    }
+
+    private func setMicrophone(open: Bool) {
+        guard open != microphoneIsOpen else { return }
+        microphoneIsOpen = open
+        onUpdate?(.microphone(open))
+    }
+
+    // MARK: - Anruf, Siri, Kopfhörer
+
+    private func observeAudio() {
+        let center = NotificationCenter.default
+        observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] notification in
+            let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            let began = raw == AVAudioSession.InterruptionType.began.rawValue
+            Task { @MainActor [weak self] in self?.audioInterrupted(began: began) }
+        })
+        guard input == .voice else { return }
+        observers.append(center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, self.listeningID != nil else { return }
+                self.stopListening()
+                self.listenAfterPause(.milliseconds(400))
+            }
+        })
+    }
+
+    private func audioInterrupted(began: Bool) {
+        guard !stopped else { return }
+        if began {
+            stopListening()
+            interruptLumi()
+            onUpdate?(.lumiFinishedSpeaking)
+        } else if input == .voice {
+            try? AVAudioSession.sharedInstance().setActive(true)
+            listenAfterPause(.milliseconds(400))
+        }
     }
 }

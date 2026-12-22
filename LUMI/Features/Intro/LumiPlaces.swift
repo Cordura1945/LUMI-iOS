@@ -133,6 +133,10 @@ enum LumiPlace: String, CaseIterable, Identifiable, Sendable {
             + arrivalNote
     }
 
+    /// Dieselben Hinweise mit dem Ort als Angabe für die Offline-Lumi
+    var arrival: LumiNote { LumiNote(text: arrivalNote, kind: .arrival(self)) }
+    var announcement: LumiNote { LumiNote(text: announceNote, kind: .arrival(self)) }
+
     var arrivalNote: String {
         switch self {
         case .baumhaus:
@@ -269,6 +273,24 @@ struct LumiWorldPicker: View {
             }
             .padding(.horizontal, 28)
         }
+    }
+}
+
+/// „Reden“ in einer Welt, nachdem das Gespräch pausiert wurde.
+struct LumiTalkButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "mic.fill")
+                .font(.system(size: 24, weight: .semibold))
+                .foregroundStyle(LumiColor.lumiGold)
+                .frame(width: 64, height: 64)
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().stroke(LumiColor.lumiGold.opacity(0.6), lineWidth: 1.5))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Mit Lumi reden")
     }
 }
 

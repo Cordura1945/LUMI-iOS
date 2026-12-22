@@ -25,6 +25,12 @@ struct LUMIApp: App {
         // Schon beim Start laden, nicht erst wenn der Schlafbildschirm erscheint
         figure.prepare()
         _videoEngine = State(initialValue: engine)
+
+        // Bei jedem Wechsel der Gesprächsart: laufende Antworten abbrechen und das alte Modell aus dem Speicher nehmen.
+        TalkModeStore.shared.onChange = { LocalModelRuntime.shared.unload() }
+        if let mode = DebugLaunchOptions.talkMode {
+            TalkModeStore.shared.select(mode)
+        }
     }
 
     var body: some Scene {
@@ -59,6 +65,8 @@ struct RootView: View {
             // Elternbereich schließt sich, sobald die App in den Hintergrund geht.
             if newPhase == .background {
                 coordinator.leaveParentArea()
+                // Im Hintergrund darf nicht gerechnet werden, und iOS braucht den Speicher.
+                LocalModelRuntime.shared.unload()
             }
         }
     }

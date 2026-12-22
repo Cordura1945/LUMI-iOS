@@ -303,7 +303,7 @@ private struct Heard {
         return ["was", "wer", "wie", "wo", "warum", "wieso", "weshalb", "wann", "gibt", "ist"].contains(first)
     }
     var isYes: Bool { !isNegated && words.count <= 5 && has("ja", "jaa", "jaaa", "jo", "gerne", "gern", "okay", "ok", "klar", "bitte", "au", "genau") }
-    var isNo: Bool { words.count <= 5 && has("nein", "ne", "nee", "no", "nicht", "lieber") }
+    var isNo: Bool { words.count <= 5 && has("nein", "ne", "nee", "no", "nicht", "lieber") && destination == nil }
 
     /// Auch getrennt verstandene Namen wie „Flüster Wald“
     var destination: LumiPlace? {
