@@ -39,7 +39,7 @@ Vergleich auf einem Linux-Rechner (22.12.2026, je Satz drei Versuche, Skript `to
 
 ## Erster Test auf dem iPhone
 
-1. IPA mit Sideloadly oder AltStore installieren, App einmal öffnen. Im Elternbereich (oben rechts 3 Sekunden halten) ein erfundenes Testkind anlegen.
+1. `Lumi-Test-0.13.0-22-run7.ipa` aus dem Release `vergleich-ipa-run7` laden. IPA mit Sideloadly oder AltStore installieren, App einmal öffnen. Im Elternbereich (oben rechts 3 Sekunden halten) ein erfundenes Testkind anlegen.
 2. Unter „Gesprächsart“ „Lokales Modell“ wählen, bei Gemma 3 1B „Laden“ antippen (WLAN) oder die Datei „Aus Dateien“ übernehmen. Warten auf „Bereit, Prüfsumme bestätigt“.
 3. „Offline still durchspielen“ antippen. Danach „Ergebnis kopieren“ und aufheben: Das sind die ersten echten iPhone-Zeiten.
 4. Mit WLAN einmal „Reden“ antippen und Mikrofon und Spracherkennung erlauben.

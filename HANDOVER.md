@@ -21,6 +21,30 @@ Einträge anderer nie löschen oder umschreiben; Erledigtes in der Aufgabenliste
 
 ## Einträge
 
+### 22.12.2026 – Claude – 0.13.0: Offline-/Online-Vergleich mit lokalem Sprachmodell, Branch `lumi-offline-ki-vergleich`
+
+Auftrag von Hans. Basis: `lumi-offline-dialog-test` @ `a59a7f8` (enthält `lumi-animation-v2` @ `c9ff448`). Eigene Bundle-ID `de.lumi.app.vergleich`, Name „Lumi Test“. Nichts nach `main` oder `lumi-animation-v2` gemergt, kein Deployment, ElevenLabs-Agent und Token-Server unverändert. Anleitung und Tabelle zum Ausfüllen: `OFFLINE-TEST.md`.
+
+- **Umschalter im Elternbereich** (`TalkModePanel`, `TalkModeStore`): vorbereitet, lokales Modell, online. Online mit Rückfrage und nur bis zum nächsten App-Start. Beim Wechsel wird das Modell entladen; Gespräche enden schon beim Öffnen des Elternbereichs.
+- **Lokales Modell** (`LUMI/Core/LocalAI/`, `Packages/LlamaRuntime`): llama.cpp b13368, Gemma 3 1B, Qwen3 1.7B, Qwen3 0.6B. Import aus „Dateien“ oder Download, beides mit SHA-256-Prüfung. Immer nur ein Modell im Speicher.
+- **Grenzen:** `LocalLumiDialogue` löst als Einziges App-Aktionen aus, das Modell liefert nur Text, `LumiReplyGuard` prüft jeden Satz vor dem Sprechen. Schmerz, Gefahr und große Angst beantwortet nie das Modell; sie lösen offline jetzt ebenfalls den Eltern-Hinweis aus.
+- **Gemeinsame Schnittstelle:** Hinweise an Lumi sind jetzt `LumiNote` (Text für online, Art für offline). Online bekommt unveränderte Texte.
+- **Gefundene Fehler im ersten Offline-Build:** Beim Ankommen im geheimen Baumhaus sagte Lumi den Wolkenland-Satz; Fernrohr und Märchen-Auswahl blieben stumm; nach einer Stille endete das Gespräch mit Fehler; der Flugmodus konnte die Erkennung unnötig sperren. Behoben.
+- **Gefundener Fehler online:** Das verzögerte Auflegen von ElevenLabs konnte den Ton einer gerade gestarteten Nest-Geschichte zurücksetzen (`AudioSessionManager.claim`). Behoben, auf dem iPhone noch zu prüfen.
+- **Bühne:** Anzeige der Gesprächsart, Mikrofonzustand und „Pause“; „Mit Tippen weitermachen“, wenn Mikrofon, Erkennung oder Modell fehlen.
+
+**Tests:** Test-IPA: Release `vergleich-ipa-run7` (Commit `f2a8eba`, Lauf 51113776337, 37 MB, unsigniert, SHA-256 `9967338e…2cf072`).
+- 175 Unit-Tests, 0 Fehler (Simulator).
+- Echte Modelle in der App-Laufzeit (Simulator, nur CPU): Import, Prüfsumme, Laden, Antworten für alle drei bestanden; Qwen3 1.7B mit einem Satz, die anderen beiden mit den drei Sätzen, die das Modell erreichen. Abbruch und Entladen mitten in der Antwort bestanden. Zeiten dort sind unbrauchbar (Minuten je Satz auf Intel).
+- Rundflug durch alle Welten und Nest-Geschichte im Demo-Modus: kein Absturz. Screenshots: `vergleich-screens-run7`, Elternbereich in allen drei Modi: `vergleich-panel-run1`.
+- Token-Server: HTTP 200, Gesprächstoken kommt. Ein echtes Online-Gespräch mit Ton wurde **nicht** geführt.
+- **Kein iPhone-Test.** Mikrofon, Spracherkennung, Metal-Tempo, Speicher und Flugmodus sind ungeprüft.
+
+**Offen:** Test auf Hans' iPhone (Antwortzeit, Speicher, Stimme, Flugmodus, deutsche Offline-Erkennung). `LUMI_CLIENT_TOKEN` steht seit Längerem lesbar in `backend/token-server/wrangler.toml` und in der Git-Geschichte des öffentlichen Repos: Hans sollte die Kennung tauschen. `ios-build.yml` liest die Bundle-ID jetzt aus `project.yml`; auf diesem Branch noch nicht gelaufen. Vergleichslauf nutzt `macos-15-intel`, weil `macos-15` am 22.12. nicht vergeben wurde.
+
+**Ideen, nicht gebaut:** echte Waldgeräusche fürs Hörrätsel; freundlichere lokale Stimme; Märchen im Regal speichern; Wissenskarten erweitern.
+
+
 ### 20.12.2026, 18:25 – Claude – Dauerlauf grün, Menü während Geschichten aus
 
 - CI-Dauerlauf (0.12.2): Rundflug durch alle Welten, 90 s Baumhaus, 60 s Geschichte – App lief jeweils weiter, keine Absturzberichte. Märchendorf-Kacheln flach unten, Lumi sichtbar.
