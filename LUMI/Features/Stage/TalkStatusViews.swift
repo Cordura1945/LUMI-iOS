@@ -47,6 +47,7 @@ struct TalkStatusPill: View {
         case .lumiSpeaking: return "Lumi spricht"
         case .childSpeaking, .listening:
             if conversation.mode.usesTapInput { return "Tipp etwas an" }
+            if case .demo = conversation.mode { return "Demo ohne Mikrofon" }
             return conversation.isMicrophoneOpen ? "Lumi hört zu" : "Gleich"
         }
     }
@@ -93,18 +94,27 @@ struct TapTalkBar: View {
     }
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+        // Eine flache Reihe, damit Blatt, Bach und Lumi sichtbar und antippbar bleiben
+        HStack(spacing: 8) {
             ForEach(choices) { choice in
                 Button {
                     conversation.say(choice.sentence)
                 } label: {
-                    Label(choice.title, systemImage: choice.systemImage)
-                        .font(LumiFont.nunito(18, weight: .heavy))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: LumiMetrics.minTouchTarget)
-                        .background(LumiColor.nightSkyDeep.opacity(0.66), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(LumiColor.lumiGold.opacity(0.5), lineWidth: 1.5))
-                        .contentShape(Rectangle())
+                    VStack(spacing: 4) {
+                        Image(systemName: choice.systemImage)
+                            .font(.system(size: 22, weight: .bold))
+                            .foregroundStyle(LumiColor.lumiGold)
+                        Text(choice.title)
+                            .font(LumiFont.nunito(14, weight: .heavy))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+                    .padding(.horizontal, 4)
+                    .frame(maxWidth: .infinity, minHeight: 66)
+                    .background(LumiColor.nightSkyDeep.opacity(0.66), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(LumiColor.lumiGold.opacity(0.5), lineWidth: 1.5))
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }

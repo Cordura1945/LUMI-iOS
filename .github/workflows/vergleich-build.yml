@@ -98,10 +98,10 @@ jobs:
             sleep "$WAIT"
             xcrun simctl io "$UDID" screenshot "shots/$NAME.png" || true
           }
-          shot 0_warmlauf 15 -LUMISkipIntro -LUMIDaytime 1
-          shot 1_schlaf 8
-          shot 2_elternbereich_vorbereitet 7 -LUMIStartScreen parents -LUMITalkMode prepared
-          shot 3_elternbereich_modell 7 -LUMIStartScreen parents -LUMITalkMode local_model
+          shot 0_warmlauf 40 -LUMISkipIntro -LUMIDaytime 1
+          shot 1_schlaf 20
+          shot 2_elternbereich_vorbereitet 20 -LUMIStartScreen parents -LUMITalkMode prepared
+          shot 3_elternbereich_modell 20 -LUMIStartScreen parents -LUMITalkMode local_model
           shot 4_elternbereich_online 7 -LUMIStartScreen parents -LUMITalkMode online
           shot 5_wald_tippen 12 -LUMISkipIntro -LUMIPlace fluesterwald -LUMITalkMode prepared -LUMITapInput
           shot 6_wald_modell_fehlt 12 -LUMISkipIntro -LUMIPlace fluesterwald -LUMITalkMode local_model
@@ -130,6 +130,8 @@ jobs:
         timeout-minutes: 35
         env:
           TEST_RUNNER_LUMI_MODEL_DIR: ${{ runner.temp }}/modelle
+          # Auf dem Intel-Simulator dauert jeder Satz Minuten. Gemma und Qwen3 0.6B liefen vollständig in Lauf 6.
+          TEST_RUNNER_LUMI_MODEL_ONLY: qwen3-1.7b
         run: |
           set -o pipefail
           xcodebuild -project LUMI.xcodeproj -scheme LUMI -configuration Debug \

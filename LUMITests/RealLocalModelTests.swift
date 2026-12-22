@@ -20,7 +20,9 @@ final class RealLocalModelTests: XCTestCase {
         let prompt = try LocalPrompt.load()
 
         // Kleinstes zuerst
-        for id in [LocalModelID.qwen3_0_6b, .gemma3_1b, .qwen3_1_7b] {
+        let only = ProcessInfo.processInfo.environment["LUMI_MODEL_ONLY"].flatMap(LocalModelID.init(rawValue:))
+        let phrases = only == nil ? ComparisonPhrases.all + ["Mein Turm ist umgefallen"] : ["Mein Turm ist umgefallen"]
+        for id in only.map({ [$0] }) ?? [.qwen3_0_6b, .gemma3_1b, .qwen3_1_7b] {
             await library.importFile(try source(id))
             XCTAssertNil(library.importError)
             let url = try XCTUnwrap(library.readyURL(id))
@@ -31,7 +33,7 @@ final class RealLocalModelTests: XCTestCase {
 
             let answerer = LocalAnswerer(runtime: runtime, spec: id.spec, prompt: prompt, age: 4)
             var reused: [Int] = []
-            for phrase in ComparisonPhrases.all + ["Mein Turm ist umgefallen"] {
+            for phrase in phrases {
                 let reply = LocalLumiDialogue.reply(to: phrase)
                 guard reply.isOpen else { continue }
                 var sentences: [String] = []
