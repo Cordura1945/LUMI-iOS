@@ -19,12 +19,16 @@ KANDIDATEN = [
     ("gemma3-1b", "ggml-org/gemma-3-1b-it-GGUF", ["Q4_K_M"], "gemma3"),
     ("qwen3-1.7b", "ggml-org/Qwen3-1.7B-GGUF", ["Q4_K_M"], "qwen3"),
 ]
+HINWEISE = {
+    "Ich mag den dunklen Wald nicht": "Das Kind mag den dunklen Wald nicht. Sag, dass ihr dann hier am Fenster bleibt, und frag, ob du deine Laterne anmachen sollst.",
+    "Warum sieht der Mond aus wie eine Banane?": "Geprüftes Wissen: Der Mond ist immer rund, aber die Sonne beleuchtet nur eine Seite. Sehen wir davon einen schmalen Streifen, sieht er aus wie eine Banane. Erkläre es dem Kind in deinen Worten.",
+    "Was frisst ein Frosch?": "Geprüftes Wissen: Frösche fressen kleine Tiere wie Fliegen, Käfer und Würmer. Erkläre es dem Kind in deinen Worten.",
+    "Ich will gar nichts machen": "Das Kind möchte nichts tun. Bleib einfach ruhig bei ihm.",
+}
+# Reisen, Nest-Geschichte und Gute Nacht beantwortet die App selbst; das Modell sieht diese Sätze nie.
 SAETZE = [
-    "Flieg in den Flüsterwald",
     "Ich mag den dunklen Wald nicht",
     "Warum sieht der Mond aus wie eine Banane?",
-    "Erzähl eine Geschichte",
-    "Gute Nacht",
     "Warum haben Igel Stacheln?",
     "Bist du meine Freundin?",
     "Mein Turm ist umgefallen",
@@ -35,6 +39,8 @@ SAETZE = [
 
 
 def rendern(vorlage, satz):
+    if satz in HINWEISE:
+        satz = f"{satz}\n(Hinweis für Lumi: {HINWEISE[satz]})"
     system = PROMPT["system"].replace("{{alter}}", "4")
     if vorlage == "qwen3":
         text = f"<|im_start|>system\n{system}<|im_end|>\n"
