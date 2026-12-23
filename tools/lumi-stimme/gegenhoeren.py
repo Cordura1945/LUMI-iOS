@@ -7,7 +7,7 @@ import subprocess
 import numpy
 from faster_whisper import WhisperModel
 
-from zeilen import ORDNER, alle_saetze, dateiname
+from zeilen import ORDNER, alle_saetze, dateiname, namenssaetze
 
 
 def glatt(text):
@@ -16,7 +16,8 @@ def glatt(text):
 
 modell = WhisperModel("small", device="cpu", compute_type="int8")
 werte, laengen = [], []
-for satz in alle_saetze():
+namen = set(namenssaetze())
+for satz in alle_saetze() + namenssaetze():
     datei = ORDNER / dateiname(satz)
     dauer = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", datei]))
     roh = subprocess.check_output(["ffmpeg", "-loglevel", "error", "-i", datei, "-f", "s16le", "-ar", "16000", "-ac", "1", "-"])
@@ -27,6 +28,7 @@ for satz in alle_saetze():
     werte.append(aehnlich)
     laengen.append(dauer)
     tempo = len(satz) / dauer
-    if aehnlich < 0.8 or not 6 < tempo < 26:
+    # Vornamen schreibt die Erkennung oft anders, dort zählt nur grobe Ähnlichkeit.
+    if aehnlich < (0.6 if satz in namen else 0.8) or not (4 if satz in namen else 6) < tempo < 26:
         print(f"AUFFÄLLIG {aehnlich:.2f} {dauer:.1f}s {tempo:.0f} Z/s {datei.name}\n   soll: {satz}\n   ist:  {gehoert}")
 print(f"{len(werte)} Aufnahmen, mittlere Übereinstimmung {sum(werte) / len(werte):.2f}, gesamt {sum(laengen):.0f} s, längste {max(laengen):.1f} s")

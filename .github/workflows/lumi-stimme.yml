@@ -7,6 +7,7 @@ on:
     branches: [lumi-offline-ki-vergleich]
     paths:
       - "LUMI/Resources/Stimme/lumi_stimme.json"
+      - "LUMI/Resources/Stimme/lumi_namen.json"
       - "tools/lumi-stimme/**"
       - ".github/workflows/lumi-stimme.yml"
   workflow_dispatch:
@@ -25,7 +26,7 @@ concurrency:
 jobs:
   aufnehmen:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)

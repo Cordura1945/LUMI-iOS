@@ -2,7 +2,7 @@
 """Nimmt alle festen Sätze der Offline-Lumi einmalig mit ihrer Originalstimme (Mini) auf.
 
 Läuft nur im Workflow „Lumis Offline-Stimme aufnehmen“. Verschickt werden ausschließlich die Texte aus
-LUMI/Resources/Stimme/lumi_stimme.json, nie Kinderdaten. Vorhandene Aufnahmen werden nicht neu erzeugt.
+LUMI/Resources/Stimme/lumi_stimme.json und eine Liste häufiger Vornamen (lumi_namen.json), nie Kinderdaten. Vorhandene Aufnahmen werden nicht neu erzeugt.
 Kostenbremse: Braucht ein Lauf mehr als 30 % des Restguthabens, bricht er vorher ab. Lässt sich das Guthaben
 nicht lesen (dem Schlüssel fehlt das Recht user_read), bricht er ebenfalls ab. Dann muss Hans die Zeichenzahl
 ausdrücklich freigeben: Workflow von Hand starten und „freigegebene_zeichen“ ausfüllen.
@@ -18,9 +18,10 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from zeilen import ORDNER, WURZEL, alle_saetze, dateiname  # noqa: E402
+from zeilen import ORDNER, WURZEL, alle_saetze, dateiname, namenssaetze  # noqa: E402
 
 AGENT = json.loads((WURZEL / "tools/elevenlabs/agent.json").read_text())
 STIMME = AGENT["voice_id"]
@@ -88,7 +89,7 @@ def speichern(pcm, ziel):
 
 
 def main():
-    saetze = alle_saetze()
+    saetze = alle_saetze() + namenssaetze()
     fehlend = [s for s in saetze if not (ORDNER / dateiname(s)).exists()]
     zeichen = sum(map(len, fehlend))
     print(f"{len(saetze)} Sätze, davon {len(fehlend)} neu ({zeichen} Zeichen)")
@@ -114,10 +115,12 @@ def main():
             print(f"::warning::{modell} geht hier nicht ({fehler}), nehme {ERSATZMODELL}")
             modell = ERSATZMODELL
         print("Modell:", modell)
-        for nummer, satz in enumerate(fehlend, 1):
-            speichern(aufbereiten(sprechen(satz, modell)), ORDNER / dateiname(satz))
-            if nummer % 25 == 0:
-                print(f"  {nummer}/{len(fehlend)}", flush=True)
+        # Zwei Aufnahmen gleichzeitig, das erlaubt jeder Tarif. Jede ist sofort gespeichert und wird nie doppelt bezahlt.
+        with ThreadPoolExecutor(2) as helfer:
+            laeufe = helfer.map(lambda satz: speichern(aufbereiten(sprechen(satz, modell)), ORDNER / dateiname(satz)), fehlend)
+            for nummer, _ in enumerate(laeufe, 1):
+                if nummer % 50 == 0:
+                    print(f"  {nummer}/{len(fehlend)}", flush=True)
     gueltig = {dateiname(s) for s in saetze}
     for alt in ORDNER.glob("lumi_*.m4a"):
         if alt.name not in gueltig:

@@ -6,6 +6,7 @@ from pathlib import Path
 WURZEL = Path(__file__).resolve().parents[2]
 ORDNER = WURZEL / "LUMI" / "Resources" / "Stimme"
 DREHBUCH = ORDNER / "lumi_stimme.json"
+NAMEN = ORDNER / "lumi_namen.json"
 
 
 def alle_saetze() -> list[str]:
@@ -22,10 +23,16 @@ def alle_saetze() -> list[str]:
     return list(dict.fromkeys(saetze))
 
 
+def namenssaetze() -> list[str]:
+    """„Huhu, Mia!“ usw. für einen Vorrat häufiger Vornamen (kein Bezug zu einzelnen Kindern)"""
+    d = json.loads(NAMEN.read_text(encoding="utf-8"))
+    return [d["ohne_namen"]] + [satz.replace("{}", name) for satz in d["saetze"].values() for name in d["namen"]]
+
+
 def dateiname(satz: str) -> str:
     return "lumi_" + hashlib.sha256(satz.encode("utf-8")).hexdigest()[:16] + ".m4a"
 
 
 if __name__ == "__main__":
-    s = alle_saetze()
+    s = alle_saetze() + namenssaetze()
     print(len(s), "Sätze,", sum(map(len, s)), "Zeichen, längster", max(map(len, s)))
