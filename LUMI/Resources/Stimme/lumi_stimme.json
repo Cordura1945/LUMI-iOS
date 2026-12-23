@@ -168,6 +168,268 @@
   ],
   "raetsel_wiederholen_ende": [
    "Das war ein schönes Rätsel. Magst du noch eins?"
+  ],
+  "fest_weihnachten": [
+   "Frohe Weihnachten! Schau mal, ich hab heute eine ganz besondere Mütze auf.",
+   "Fröhliche Weihnachten! Bei mir im Baumhaus leuchtet heute alles."
+  ],
+  "fest_advent": [
+   "Bald ist Weihnachten! Siehst du die Lichter am Fenster?"
+  ],
+  "fest_silvester": [
+   "Ein neues Jahr fängt an! Schau, da draußen funkelt es ganz leise."
+  ],
+  "fest_fasching": [
+   "Heute darf jeder sein, was er mag. Ich bin eine kunterbunte Eule!"
+  ],
+  "fest_ostern": [
+   "Frohe Ostern! Ich glaub, hier hat jemand Eier versteckt."
+  ],
+  "fest_fruehling": [
+   "Riechst du das? Die ersten Blumen sind da!"
+  ],
+  "fest_sommer": [
+   "Ist das schön warm! Heute Abend kommen bestimmt die Glühwürmchen."
+  ],
+  "fest_herbst": [
+   "Die Blätter tanzen! Schau, wie bunt alles ist."
+  ],
+  "fest_halloween": [
+   "Schau mal, der Kürbis lacht! Der ist ganz lieb."
+  ],
+  "fest_laternentag": [
+   "Heute ist Laternentag! Meine Laterne hab ich ja immer dabei."
+  ],
+  "fest_winter": [
+   "Brrr, ist das kalt da draußen! Gut, dass ich so dicke Federn hab."
+  ],
+  "baum_schmuck": [
+   "Pling! Hör mal, die Kugeln können klingen.",
+   "Die kleinen Lichter sehen aus wie Sterne, oder?"
+  ],
+  "geschenk_glocke": [
+   "Ein Glöckchen! Hör mal, wie hell das klingt."
+  ],
+  "geschenk_lebkuchen": [
+   "Ein Lebkuchenherz! Das duftet bis unter meine Mütze."
+  ],
+  "geschenk_stern": [
+   "Ein kleiner Stern! Der leuchtet ganz von allein."
+  ],
+  "geschenk_schal": [
+   "Ein Schal! Den schenken wir dem Schneemann."
+  ],
+  "strumpf_maus": [
+   "Hihi, in dem Strumpf wohnt ja eine Maus! Frohe Weihnachten, kleine Maus!"
+  ],
+  "schneemann": [
+   "Da draußen steht ein Schneemann! Dem ist bestimmt nie zu warm."
+  ],
+  "osterei": [
+   "Da ist ja eins! So schön bunt.",
+   "Noch ein Ei! Du hast aber gute Augen."
+  ],
+  "maus": [
+   "Huch! Da wohnt ja eine Maus. Hallo, kleine Maus!"
+  ],
+  "kissen": [
+   "Plumps! Mein Kissen ist so schön weich."
+  ],
+  "regal_leer": [
+   "Das ist mein Regal. Wenn wir unterwegs was Schönes finden, kommt es hier hin."
+  ],
+  "andenken_neu": [
+   "Oh, das nehmen wir mit nach Hause! Das kommt in mein Regal."
+  ],
+  "andenken_feder": [
+   "Die Feder ist aus dem Wolkenland. Sie ist so leicht, sie will immer wegfliegen."
+  ],
+  "andenken_kiesel": [
+   "Der Stein ist aus dem Bach im Flüsterwald. Der ist ganz glatt!"
+  ],
+  "andenken_schluessel": [
+   "Ein Schlüssel aus dem Märchendorf. Zu welcher Tür der wohl gehört?"
+  ],
+  "andenken_sternglas": [
+   "Da ist ein bisschen Sternenlicht drin, vom geheimen Baumhaus."
+  ],
+  "regenbogen_start": [
+   "Der Regenbogen hat seine Farben verloren. Tipp die Tropfen an, dann malen wir ihn wieder bunt!"
+  ],
+  "regenbogen_fertig": [
+   "Oh, ist der schön! Rot, Orange, Gelb, Grün, Blau und Lila."
+  ],
+  "klang_start": [
+   "Diese Wolken können singen. Tipp mal eine an!"
+  ],
+  "klang_vor": [
+   "Hör mal, ich spiel dir was vor."
+  ],
+  "klang_du": [
+   "Jetzt du! Es klingt immer schön, egal welche du nimmst."
+  ],
+  "malweg_start": [
+   "Mal mir mit dem Finger einen Weg in den Himmel. Ich flieg ihn nach!"
+  ],
+  "malweg_fertig": [
+   "Huiii! Das war ein toller Weg.",
+   "Hui, mir ist ganz schwindlig! Das war lustig."
+  ],
+  "nach_start": [
+   "Mach's mir nach! Ich zeig dir was, und du machst mit."
+  ],
+  "nach_flattern": [
+   "Flatter mit den Flügeln, ganz schnell!"
+  ],
+  "nach_huepfen": [
+   "Hüpf in die Luft, so wie ich!"
+  ],
+  "nach_drehen": [
+   "Dreh dich einmal im Kreis!"
+  ],
+  "nach_winken": [
+   "Wink mir mal zu!"
+  ],
+  "nach_lauschen": [
+   "Jetzt ganz still sein und lauschen. Pssst."
+  ],
+  "nach_schuetteln": [
+   "Schüttel den Kopf, dass die Mütze wackelt!"
+  ],
+  "nach_ende": [
+   "Puh, das hat Spaß gemacht! Jetzt ruh ich mich kurz aus."
+  ],
+  "sonne": [
+   "Hihi, die Sonne hat geblinzelt! Hast du das gesehen?"
+  ],
+  "ballon": [
+   "Schau, ein Ballon! Huhu, ihr da oben!"
+  ],
+  "geraeusch_start": [
+   "Pssst. Hör mal genau hin. Was war das?",
+   "Und das? Mach mal die Augen zu und lausch."
+  ],
+  "geraeusch_bach": [
+   "Genau, das war der Bach! Der plätschert den ganzen Tag."
+  ],
+  "geraeusch_wind": [
+   "Ja, der Wind! Der flüstert in den Bäumen."
+  ],
+  "geraeusch_frosch": [
+   "Quak! Richtig, das war der Frosch."
+  ],
+  "geraeusch_specht": [
+   "Genau, der Specht! Der klopft an den Baum."
+  ],
+  "geraeusch_regen": [
+   "Ja, das war der Regen! Tropf, tropf, tropf."
+  ],
+  "geraeusch_kuckuck": [
+   "Der Kuckuck! Der ruft seinen eigenen Namen."
+  ],
+  "geraeusch_grille": [
+   "Richtig, eine Grille! Die macht Musik mit ihren Flügeln."
+  ],
+  "geraeusch_anders": [
+   "Hör, so klingt das! Und jetzt noch mal das andere.",
+   "Das klingt so. Hör ruhig noch mal hin."
+  ],
+  "gluehwurm_start": [
+   "Glühwürmchen! Beweg deinen Finger ganz langsam, dann kommen sie mit."
+  ],
+  "gluehwurm_fertig": [
+   "Schau, sie leuchten nur für dich. Ist das schön ruhig."
+  ],
+  "spur_start": [
+   "Da sind kleine Spuren! Wollen wir schauen, wohin sie gehen?"
+  ],
+  "spur_igel": [
+   "Ein Igel! Der hat sich ein Bett aus Blättern gebaut."
+  ],
+  "spur_reh": [
+   "Ein Reh! Ganz leise, dann bleibt es noch ein bisschen."
+  ],
+  "spur_hase": [
+   "Ein Hase! Schau, wie seine Ohren wackeln."
+  ],
+  "spur_fuchs": [
+   "Ein kleiner Fuchs! Der gähnt ja. Schlaf schön, kleiner Fuchs."
+  ],
+  "blatt_schnecke": [
+   "Eine Schnecke! Die hat es gar nicht eilig."
+  ],
+  "blatt_kaefer": [
+   "Ein Marienkäfer! Der hat lauter kleine Punkte."
+  ],
+  "blatt_pilz": [
+   "Ein Pilz! Der sieht aus wie ein kleiner Regenschirm."
+  ],
+  "fisch": [
+   "Platsch! Da ist ein Fisch gesprungen!"
+  ],
+  "dorf_start": [
+   "Tipp mal die Fenster an. Mal sehen, wer zu Hause ist!"
+  ],
+  "dorf_katze": [
+   "Da wohnt eine Katze. Die schaut gern aus dem Fenster."
+  ],
+  "dorf_baecker": [
+   "Beim Bäcker duftet es nach frischem Brot. Hmmm!"
+  ],
+  "dorf_oma": [
+   "Da trinkt jemand Tee. Guten Abend!"
+  ],
+  "dorf_kind": [
+   "Da winkt ein Kind! Huhu!"
+  ],
+  "dorf_schlaf": [
+   "Da schläft schon jemand. Pssst!"
+  ],
+  "dorf_laterne": [
+   "Klick! Jetzt leuchtet die Laterne auf der Straße."
+  ],
+  "paare_start": [
+   "Immer zwei Bilder gehören zusammen. Lass dir ruhig Zeit."
+  ],
+  "paare_paar": [
+   "Ein Paar! Gut hingeschaut.",
+   "Die zwei gehören zusammen!"
+  ],
+  "paare_fertig": [
+   "Alle Bilder haben ihren Freund gefunden. Schön!"
+  ],
+  "sterne_start": [
+   "Tipp die Sterne an. Da versteckt sich ein Bild!"
+  ],
+  "sterne_fisch": [
+   "Das ist ja ein Fisch! Der schwimmt durch den Himmel."
+  ],
+  "sterne_krone": [
+   "Eine Krone! Vielleicht gehört die dem Mond."
+  ],
+  "sterne_haus": [
+   "Ein Haus mitten in den Sternen! Wer da wohl wohnt?"
+  ],
+  "sterne_herz": [
+   "Ein Herz! Das leuchtet ganz warm."
+  ],
+  "sterne_boot": [
+   "Ein Boot! Damit segeln wir durch die Nacht."
+  ],
+  "truhe_karte": [
+   "Eine Schatzkarte! Da ist ja mein Baumhaus drauf."
+  ],
+  "truhe_wolle": [
+   "Ein Wollknäuel! Daraus wird vielleicht eine zweite Mütze."
+  ],
+  "truhe_blasen": [
+   "Seifenblasen! Tipp sie an, dann machen sie plopp."
+  ],
+  "truhe_kerze": [
+   "Ein Glas voll Glühwürmchenlicht. Das wärmt richtig!"
+  ],
+  "sternschnuppe": [
+   "Eine Sternschnuppe! Wünsch dir was. Ich verrat es keinem."
   ]
  },
  "themen": [
