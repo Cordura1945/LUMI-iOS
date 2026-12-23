@@ -15,7 +15,8 @@ final class Lumi3DFigure: LumiPuppetControlling {
     static let resourceName = "Lumi"
     static let resourceExtension = "html"
     /// Ohne `ready` nach so vielen Sekunden gilt die 3D-Figur als nicht darstellbar (Rückfall auf Rive/Video).
-    static let readyTimeoutSeconds: TimeInterval = 12
+    /// Großzügig: Bis dahin zeigt die Bühne den Startfilm oder das Schlafbild. Lieber kurz warten als die Ersatzfigur zeigen.
+    static let readyTimeoutSeconds: TimeInterval = 45
     /// Beim Start schläft Lumi schneller ein und wird erst danach eingeblendet.
     static let fallAsleepSpeed = 1.6
     /// So lange wartet das Standbild höchstens auf das erste wirklich gezeichnete Bild der Figur.
@@ -481,7 +482,8 @@ final class Lumi3DFigure: LumiPuppetControlling {
                 run([.sleep])
             }
             revealTask?.cancel()
-            revealTask = Task { [weak self] in await self?.showOnceDrawn(asleep: false) }
+            let isAsleep = isAsleep
+            revealTask = Task { [weak self] in await self?.showOnceDrawn(asleep: isAsleep) }
         }
         let queued = pending
         pending.removeAll()

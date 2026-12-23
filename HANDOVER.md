@@ -21,7 +21,7 @@ Einträge anderer nie löschen oder umschreiben; Erledigtes in der Aufgabenliste
 
 ## Einträge
 
-### 23.12.2026 – Claude – 0.16.0: Lumi versteht Kinder, Startfilm, Kindername, Branch `lumi-offline-ki-vergleich`
+### 23.12.2026 – Claude – 0.16.1: Lumi versteht Kinder, Startfilm, Kindername, Branch `lumi-offline-ki-vergleich`
 
 Rückmeldung von Hans zu 0.14.3: deutlich besser, aber Lumi reagiert nur auf genaue Befehle. Flugwünsche und „Kannst du …?“ gingen ins Leere. Dazu Wünsche: Startfilm mit Melodie, Lumi stellt sich vor und nennt das Kind beim Namen.
 
@@ -31,6 +31,8 @@ Rückmeldung von Hans zu 0.14.3: deutlich besser, aber Lumi reagiert nur auf gen
 - **Vorstellung:** beim ersten Start und ohne Kinderprofil die lange Fassung, sonst „Huhu, Mia!“ und danach jedes Mal ein anderer Satz über sich.
 - **Name** (`LumiNames.swift`, `lumi_namen.json`): 453 häufige Vornamen auf Vorrat aufgenommen, je „Huhu“, „Na klar“ und „Gute Nacht“. Der Name des Kindes wird nur auf dem Gerät mit der Liste verglichen und nie übertragen. Unbekannte Namen: Begrüßung ohne Namen, Hinweis im Profil.
 - **Kosten:** 20.806 Zeichen bei ElevenLabs, von Hans vorher freigegeben (ca. 21.000).
+
+- **0.16.1:** Lädt die 3D-Lumi sehr langsam, wartet die App bis 45 s (vorher 12 s, dann erschien die Ersatzfigur). Nach dem Startfilm schläft sie solange als Standbild.
 
 **Tests:** ERGEBNIS_016
 
