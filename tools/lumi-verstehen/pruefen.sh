@@ -26,7 +26,7 @@ for datei in (wurzel / "LUMI/Core/Puppet").glob("*.swift"):
 (paket / "Sources/LUMI/LumiPuppetTypes.swift").write_text(puppen)
 places = (wurzel / "LUMI/Features/Intro/LumiPlaces.swift").read_text()
 cases = re.search(r"enum LumiPlace:.*?var id", places, re.S).group(0).rsplit("var id", 1)[0]
-(paket / "Sources/LUMI/LumiPlace.swift").write_text("import Foundation\n\n" + cases.replace(", Identifiable", "") + "}\n")
+(paket / "Sources/LUMI/LumiPlace.swift").write_text("import Foundation\n\n" + cases.replace(", Identifiable", "") + "\n    init?(spoken: String) { self.init(rawValue: spoken) }\n}\n")
 PY
 cp "$WURZEL"/LUMITests/{ChildWishTests,LocalLumiDialogueTests}.swift "$PAKET/Tests/LUMITests/"
 cat > "$PAKET/Package.swift" <<'SWIFT'
