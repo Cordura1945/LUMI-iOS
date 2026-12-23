@@ -1,0 +1,46 @@
+name: App-Start prüfen
+on:
+  push:
+    branches: [lumi-offline-ki-vergleich]
+    paths: [".github/workflows/start-pruefen.yml"]
+permissions:
+  contents: write
+jobs:
+  start:
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    env:
+      BUNDLE: de.lumi.app.vergleich
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: Packages/LlamaRuntime/llama.xcframework
+          key: llama-sim-${{ hashFiles('Packages/LlamaRuntime/Package.swift', 'tools/lokale-ki/simulator-framework.sh') }}
+      - run: tools/lokale-ki/simulator-framework.sh && brew install xcodegen && xcodegen generate
+      - name: Bauen und filmen
+        run: |
+          UDID=$(xcrun simctl list devices available | grep -E "^ +iPhone 1[67]" | head -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$UDID" || true
+          xcodebuild -project LUMI.xcodeproj -scheme LUMI -configuration Debug -destination "id=$UDID" -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep error: build.log; exit 1; }
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/LUMI.app
+          mkdir -p shots
+          shot() {
+            xcrun simctl terminate "$UDID" $BUNDLE >/dev/null 2>&1 || true
+            N=$1; W=$2; shift 2
+            xcrun simctl launch "$UDID" $BUNDLE -LUMIInMemoryStore -LUMISeedDemoProfiles "$@"
+            sleep $W
+            xcrun simctl io "$UDID" screenshot shots/$N.png
+          }
+          shot warm 40
+          python3 tools/lumi-stimme/start_filmen.py "$UDID" $BUNDLE shots
+          shot tippen 25 -LUMISkipIntro -LUMIPlace fluesterwald -LUMITapInput
+          shot eltern 20 -LUMIStartScreen parents
+          ls -l shots
+      - if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd shots && zip -q ../start.zip *)
+          gh release create "vergleich-start-run${{ github.run_number }}" start.zip --prerelease --target "$GITHUB_SHA" --title "App-Start im Simulator" --notes "Kein iPhone-Test."
