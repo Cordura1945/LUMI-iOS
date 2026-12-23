@@ -55,8 +55,8 @@ def film(name, *extra):
 
 
 sim("ui", udid, "appearance", "light")
-foto("1_warmlauf", 60)
-film("2_start_ruhig")
-film("3_start_wecken", "-LUMIAutoWake")
+foto("1_warmlauf", 60, "-LUMISkipOpening")
+film("2_startfilm_nacht", "-LUMIDaytime", "0")
+film("3_startfilm_tag", "-LUMIDaytime", "1")
 foto("4_wald_tippen", 25, "-LUMISkipIntro", "-LUMIPlace", "fluesterwald", "-LUMITapInput")
 foto("5_eltern", 20, "-LUMIStartScreen", "parents")

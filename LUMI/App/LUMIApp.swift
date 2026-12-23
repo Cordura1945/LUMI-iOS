@@ -15,12 +15,14 @@ struct LUMIApp: App {
         DebugLaunchOptions.prepare(container.mainContext)
         modelContainer = container
         let startCoordinator = AppCoordinator(path: DebugLaunchOptions.startPath)
-        startCoordinator.isLumiAwake = DebugLaunchOptions.skipsSleepScreen
+        startCoordinator.opening = DebugLaunchOptions.playsOpening ? LumiOpening(daytime: TreeHouse.isDaytimeNow) : nil
+        let startsAwake = DebugLaunchOptions.skipsSleepScreen || startCoordinator.opening != nil
+        startCoordinator.isLumiAwake = startsAwake
         _coordinator = State(initialValue: startCoordinator)
 
         // Lumi als 3D-Figur (`Lumi.html`, Lumi V8). Rückfall: Rive-Figur, sonst Video.
         let engine = LumiVideoEngine()
-        let figure = Lumi3DFigure(startsAsleep: !DebugLaunchOptions.skipsSleepScreen)
+        let figure = Lumi3DFigure(startsAsleep: !startsAwake)
         engine.attach(figure: figure)
         // Schon beim Start laden, nicht erst wenn der Schlafbildschirm erscheint
         figure.prepare()

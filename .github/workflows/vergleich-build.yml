@@ -99,7 +99,7 @@ jobs:
             xcrun simctl io "$UDID" screenshot "shots/$NAME.png" || true
           }
           shot 0_warmlauf 40 -LUMISkipIntro -LUMIDaytime 1
-          shot 1_schlaf 20
+          shot 1_schlaf 20 -LUMISkipOpening
           shot 2_elternbereich_vorbereitet 20 -LUMIStartScreen parents -LUMITalkMode prepared
           shot 3_elternbereich_modell 20 -LUMIStartScreen parents -LUMITalkMode local_model
           shot 4_elternbereich_online 7 -LUMIStartScreen parents -LUMITalkMode online
@@ -159,7 +159,9 @@ jobs:
           [ -d shots ] || exit 0
           ls shots/*.png >/dev/null 2>&1 || exit 0
           (cd shots && zip -q ../shots.zip *.png $(ls *.mp4 2>/dev/null))
-          gh release create "vergleich-screens-run${{ github.run_number }}" shots.zip --prerelease --target "$GITHUB_SHA" \
+          TAG="vergleich-screens-run${{ github.run_number }}"
+          # Beim Wiederholen eines Laufs gibt es das Release schon.
+          gh release upload "$TAG" shots.zip --clobber 2>/dev/null || gh release create "$TAG" shots.zip --prerelease --target "$GITHUB_SHA" \
             --title "Vergleich: Screenshots Lauf ${{ github.run_number }}" --notes "Simulator-Screenshots, kein iPhone-Test."
 
   ipa:

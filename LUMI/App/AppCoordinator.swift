@@ -16,8 +16,10 @@ final class AppCoordinator {
     }
 
     var path: [Route]
-    /// Lumi schläft bei jedem App-Start, bis das Kind sie antippt.
+    /// Nach dem Startfilm ist Lumi wach. Ohne Film und nach „Gute Nacht“ schläft sie, bis das Kind sie antippt.
     var isLumiAwake = false
+    /// Startfilm dieses App-Starts (danach `nil`)
+    var opening: LumiOpening?
 
     init(path: [Route] = []) {
         self.path = path

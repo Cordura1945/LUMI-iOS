@@ -8,6 +8,7 @@ import SwiftData
 /// - `-LUMISeedDemoProfiles`: drei Beispielkinder anlegen
 /// - `-LUMIStartScreen gate|parents|editor`: direkt im Elternbereich starten
 /// - `-LUMIRealtimeDemo [greeting|riddle|story|alert|goodnight]`: Offline-Lumi statt echter Verbindung
+/// - `-LUMISkipOpening`: ohne Startfilm, Lumi schläft beim Start
 /// - `-LUMISkipSleepScreen`: ohne „Lumi schläft“ direkt wach starten
 /// - `-LUMISkipIntro`: wach ohne Schlaf-Screen und ohne Lumis Vorstellung, das Gespräch beginnt sofort
 /// - `-LUMIAutoWake`: Lumi wird 1 s nach dem Start automatisch geweckt (Screenshots der Aufwach-Sequenz)
@@ -58,6 +59,20 @@ enum DebugLaunchOptions {
 
     static var usesTapInput: Bool {
         arguments.contains("-LUMITapInput")
+    }
+
+    /// Startfilm: immer, außer die Startoptionen zeigen etwas anderes.
+    static var playsOpening: Bool {
+        !arguments.contains("-LUMISkipOpening") && !skipsSleepScreen && !autoWake && frozenWakeStep == nil && startPath.isEmpty
+            && realtimeDemoScene == nil && tourInterval == nil && forcedPlace == nil && !isRunningTests
+    }
+
+    private static var isRunningTests: Bool {
+        #if DEBUG
+        return ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        #else
+        return false
+        #endif
     }
 
     static var skipsSleepScreen: Bool {

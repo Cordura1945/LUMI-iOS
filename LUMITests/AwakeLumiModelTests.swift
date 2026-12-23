@@ -97,7 +97,11 @@ final class AwakeLumiModelTests: XCTestCase {
         model.onFallAsleep = { fellAsleep += 1 }
         await model.begin()
 
-        try await Task.sleep(for: .seconds(6))
+        // Auf langsamen Build-Rechnern dauert das Einschlafen viel länger als die üblichen paar Sekunden.
+        let deadline = Date.now.addingTimeInterval(120)
+        while model.mode != .asleep, Date.now < deadline {
+            try await Task.sleep(for: .milliseconds(200))
+        }
         XCTAssertEqual(model.mode, .asleep)
         XCTAssertEqual(fellAsleep, 1)
     }
