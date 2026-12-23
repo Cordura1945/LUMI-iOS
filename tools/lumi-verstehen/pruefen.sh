@@ -17,6 +17,13 @@ text = re.sub(r"Bundle\.main\.url\(forResource: fileName, withExtension: \"json\
               f'Optional(URL(fileURLWithPath: "{wurzel}/LUMI/Resources/Stimme/lumi_stimme.json"))', text)
 text = re.sub(r"bundle\.url\(forResource: recordingName\(for: sentence\), withExtension: \"m4a\"\)", 'URL(string: "file:///aufnahme")', text)
 (paket / "Sources/LUMI/LumiScript.swift").write_text(text)
+# Zwei Aufzählungen aus Dateien, die sonst Apple-Frameworks brauchen
+puppen = "import Foundation\n"
+for datei in (wurzel / "LUMI/Core/Puppet").glob("*.swift"):
+    for name in ("LumiPuppetMood", "LumiPuppetTrigger"):
+        if fund := re.search(rf"^enum {name}\b.*?^}}", datei.read_text(), re.S | re.M):
+            puppen += "\n" + fund.group(0) + "\n"
+(paket / "Sources/LUMI/LumiPuppetTypes.swift").write_text(puppen)
 places = (wurzel / "LUMI/Features/Intro/LumiPlaces.swift").read_text()
 cases = re.search(r"enum LumiPlace:.*?var id", places, re.S).group(0).rsplit("var id", 1)[0]
 (paket / "Sources/LUMI/LumiPlace.swift").write_text("import Foundation\n\n" + cases.replace(", Identifiable", "") + "}\n")
@@ -27,5 +34,5 @@ cat > "$PAKET/Package.swift" <<'SWIFT'
 import PackageDescription
 let package = Package(name: "LUMI", targets: [.target(name: "LUMI"), .testTarget(name: "LUMITests", dependencies: ["LUMI"])])
 SWIFT
-swift test --package-path "$PAKET" 2>&1 | grep -E "error:|warning: var|Executed|Compiling|failed" | sort -u | tail -80
+swift test --package-path "$PAKET" 2>&1 | sed "s/\x1b\[[0-9;]*m//g" | grep -E "error:|Executed|failed" | sort -u | tail -80
 exit "${PIPESTATUS[0]}"
