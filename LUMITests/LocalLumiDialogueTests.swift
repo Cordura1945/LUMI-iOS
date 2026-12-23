@@ -151,6 +151,16 @@ final class LocalLumiDialogueTests: XCTestCase {
         }
     }
 
+    func testSadNewsNeverGetsACheerfulAnswer() {
+        for sentence in ["Meine Oma ist gestorben", "Mein Hund ist tot", "Papa ist ausgezogen", "Keiner spielt mit mir", "Ich habe keine Freunde", "Ich vermisse Mama"] {
+            let reply = LocalLumiDialogue.reply(to: sentence)
+            XCTAssertTrue(reply.text.contains("tut mir leid"), "\(sentence) → \(reply.text)")
+            XCTAssertFalse(reply.isOpen, sentence)
+        }
+        XCTAssertTrue(LocalLumiDialogue.reply(to: "Oma ist krank").text.contains("kümmern sich"))
+        XCTAssertTrue(LocalLumiDialogue.reply(to: "Mama hat geschimpft").text.contains("streiten"))
+    }
+
     func testLumiListensAndThenSuggestsSomething() {
         var dialogue = LocalLumiDialogue()
         let first = dialogue.respond(to: "Da war so ein komisches Dings")

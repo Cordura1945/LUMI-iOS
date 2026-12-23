@@ -1,4 +1,25 @@
-# Lumi Test: Offline-/Online-Vergleich
+# Lumi Test: offline mit Originalstimme (0.14.0)
+
+**Neu seit 0.13:** Offline spricht Lumi mit Aufnahmen ihrer Originalstimme Mini (gleiche Stimme und gleiches Sprachmodell wie online) und antwortet ohne Rechenpause.
+
+- Alle Sätze stehen im Drehbuch `LUMI/Resources/Stimme/lumi_stimme.json`: 244 Sätze, rund 75 Themen, 10 Rätsel, Märchen aus Bausteinen. Neue Sätze dort ergänzen; der Workflow „Lumis Offline-Stimme aufnehmen“ nimmt nur Fehlendes auf.
+- Kosten: Der ElevenLabs-Schlüssel darf das Guthaben nicht lesen (Recht `user_read` fehlt). Ohne dieses Recht nimmt der Workflow nichts Neues auf, außer er wird von Hand mit freigegebener Zeichenzahl gestartet.
+- Wartezeit nach dem letzten Wort: 0,8 s, wenn Lumi verstanden hat; 1,3 s sonst; bei abgebrochenen Sätzen („und dann …“) die eingestellte Zuhör-Geduld.
+- Grenze: Lumi kann offline nur sagen, was im Drehbuch steht. Kennt sie etwas nicht, hört sie zu, fragt nach oder schlägt etwas vor.
+- Milly gibt es offline nicht, nur Mini.
+- Das lokale Sprachmodell ist nur noch ein Experiment im Elternbereich (langsam, iPhone-Stimme). Nach dem Update ist automatisch wieder „Lumi offline“ gewählt.
+
+## Test auf dem iPhone
+
+1. IPA über die alte „Lumi Test“ installieren.
+2. App öffnen: kein weißes Aufblitzen, weicher Übergang. Lumi gleich antippen, während sie noch lädt: Sie soll ohne Sprung aufwachen.
+3. Flugmodus an, „Reden“: Klingt sie wie die Online-Lumi? Kommt die Antwort etwa eine Sekunde nach dem letzten Wort?
+4. Frei erzählen (Tiere, Kindergarten, Weihnachten), ein Rätsel, „Erzähl einen Witz“, „Flieg in den Flüsterwald“.
+5. Aufschreiben, was Lumi falsch verstanden hat oder wo ihr etwas fehlt. Das ergänzt das Drehbuch.
+
+---
+
+# Stand 0.13: Vergleich der drei Modi
 
 Branch `lumi-offline-ki-vergleich`, aufgesetzt auf `lumi-offline-dialog-test` (enthält den 3D-Stand `lumi-animation-v2` @ `c9ff448`).
 App **Lumi Test**, Bundle-ID `de.lumi.app.vergleich`. Sie lässt sich neben Lumi (`de.lumi.app`) und Lumi Offline (`de.lumi.app.offlinetest`) installieren.

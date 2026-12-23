@@ -21,6 +21,20 @@ Einträge anderer nie löschen oder umschreiben; Erledigtes in der Aufgabenliste
 
 ## Einträge
 
+### 23.12.2026 – Claude – 0.14.0: Offline mit Lumis Originalstimme, Branch `lumi-offline-ki-vergleich`
+
+Rückmeldung von Hans zu 0.13: iPhone-Stimme schreckt Kinder ab, Antworten dauern ewig (Aufnahme: rund 9 s „Lumi überlegt“ mit Gemma 3 1B), App-Start unsauber.
+
+- **Stimme:** 244 feste Sätze einmalig mit Mini aufgenommen (`eleven_v4_turbo`, wie der Live-Agent). `LumiScript` lädt das Drehbuch, `LumiVoicePlayer` spielt ab und liefert den echten Pegel für den Schnabel.
+- **Gespräch:** `LocalLumiDialogue` versteht Themen aus dem Drehbuch, wiederholt sich nicht, fragt nach, lobt Ideen und schlägt nach drei offenen Sätzen etwas vor.
+- **Tempo:** 0,8 s Pause bei Verstandenem, 1,3 s sonst, volle Geduld bei abgebrochenen Sätzen.
+- **Sprachmodell:** nur noch „Experiment“. Gespeicherte Wahl aus 0.13 wird verworfen.
+- **App-Start:** `UILaunchScreen` war leer und blitzte im hellen Systemdesign weiß auf, jetzt Nachtblau mit weichem Übergang. Tippt das Kind vor dem Laden der 3D-Figur, wartet das Aufwachen, bis sie da ist.
+- **Kosten:** 14.947 Zeichen bei ElevenLabs. Die geplante Grenze (30 % des Restguthabens) hat nicht gegriffen, weil dem Schlüssel `user_read` fehlt und das Skript nur warnte. Seitdem bricht es in diesem Fall ab.
+
+**Tests:** ERGEBNIS_014
+
+
 ### 22.12.2026 – Claude – 0.13.0: Offline-/Online-Vergleich mit lokalem Sprachmodell, Branch `lumi-offline-ki-vergleich`
 
 Auftrag von Hans. Basis: `lumi-offline-dialog-test` @ `a59a7f8` (enthält `lumi-animation-v2` @ `c9ff448`). Eigene Bundle-ID `de.lumi.app.vergleich`, Name „Lumi Test“. Nichts nach `main` oder `lumi-animation-v2` gemergt, kein Deployment, ElevenLabs-Agent und Token-Server unverändert. Anleitung und Tabelle zum Ausfüllen: `OFFLINE-TEST.md`.

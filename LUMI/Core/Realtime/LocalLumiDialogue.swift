@@ -102,6 +102,14 @@ struct LocalLumiDialogue {
             return comfort()
         }
 
+        // Abschied, Tod, Trennung, Einsamkeit: nie mit einer fröhlichen Themen-Antwort übergehen
+        let isLoss = heard.hasStem("gestorben", "verstorben", "beerdig", "ausgezogen", "geschieden", "getrennt", "vermiss", "weggelaufen")
+            || heard.has("tot", "tod", "sterben", "stirbt")
+        let isLonely = heard.has("niemand", "keiner") || (heard.isNegated && heard.hasStem("freund"))
+        if isLoss || isLonely, !heard.contains("bist du"), let topic = script.themen.first(where: { $0.id == "traurig" }) {
+            return Reply(text: pick("thema_traurig", from: topic.antworten), tools: [.behave(.mitgefuehl)])
+        }
+
         // 2. Antwort auf ein Angebot
         if let offer {
             if heard.isYes { return accept(offer) }
@@ -203,18 +211,24 @@ struct LocalLumiDialogue {
     /// Themen, deren Antwort mit einem Vorschlag endet: Ein „Ja“ löst ihn dann ein.
     private static let offers: [String: Offer] = ["muede": .story, "langweilig": .riddle]
 
-    /// Das Thema mit den meisten passenden Wörtern; bei Gleichstand das genauere (mit Zusatzwort), dann das frühere.
+    /// Gefühle gehen vor: „Oma ist krank“ handelt vom Kranksein, nicht vom Besuch bei Oma.
+    private static let feelings: Set<String> = ["traurig", "wuetend", "krank", "streit", "umgefallen"]
+
+    /// Das Thema mit den meisten passenden Wörtern. Bei Gleichstand zählt, was das Kind zuerst nennt:
+    /// „Warum sieht der Mond aus wie eine Banane?“ handelt vom Mond.
     private func bestTopic(for heard: Heard) -> LumiScript.Topic? {
-        var best: (score: Int, topic: LumiScript.Topic)?
+        var best: (score: Int, position: Int, topic: LumiScript.Topic)?
         for topic in script.themen {
             let hits = topic.worte.filter(heard.hasWord).count
             guard hits > 0 else { continue }
-            var score = hits * 2
+            var score = hits * 2 + (Self.feelings.contains(topic.id) ? 5 : 0)
             if let extra = topic.mit {
                 guard extra.contains(where: heard.hasWord) || extra.contains(where: { $0.contains(" ") && heard.contains($0) }) else { continue }
                 score += 3
             }
-            if score > best?.score ?? 0 { best = (score, topic) }
+            let position = heard.words.firstIndex { word in topic.worte.contains { heard.matches(word, $0) } } ?? .max
+            if let current = best, (score, -position) <= (current.score, -current.position) { continue }
+            best = (score, position, topic)
         }
         return best?.topic
     }
@@ -327,7 +341,11 @@ private struct Heard {
 
     /// Ganzes Wort, bei längeren Wörtern auch als Anfang („Schneemänner“ → „schnee“)
     func hasWord(_ value: String) -> Bool {
-        wordSet.contains(value) || (value.count >= 5 && words.contains { $0.hasPrefix(value) })
+        words.contains { matches($0, value) }
+    }
+
+    func matches(_ word: String, _ value: String) -> Bool {
+        word == value || (value.count >= 5 && word.hasPrefix(value))
     }
 
     /// Der Satz bricht hörbar ab: Das Kind denkt noch nach.
