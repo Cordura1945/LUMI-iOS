@@ -1,0 +1,25 @@
+name: Lumi versteht Kinder
+# Schneller Test der Offline-Dialogregeln unter Linux (Minuten statt Stunden, kein Mac nötig).
+on:
+  workflow_dispatch:
+  push:
+    branches: ["lumi-offline-ki-vergleich*"]
+    paths:
+      - "LUMI/Core/Realtime/Heard.swift"
+      - "LUMI/Core/Realtime/LocalLumiDialogue.swift"
+      - "LUMI/Core/Realtime/LumiScript.swift"
+      - "LUMI/Resources/Stimme/lumi_stimme.json"
+      - "LUMITests/ChildWishTests.swift"
+      - "LUMITests/LocalLumiDialogueTests.swift"
+      - "tools/lumi-verstehen/**"
+      - ".github/workflows/lumi-verstehen.yml"
+permissions:
+  contents: read
+jobs:
+  verstehen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift --version
+      - run: tools/lumi-verstehen/pruefen.sh

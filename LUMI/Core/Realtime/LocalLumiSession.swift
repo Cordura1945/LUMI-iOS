@@ -56,6 +56,8 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
     private var listenSoon: Task<Void, Never>?
     private var listeningID: UUID?
     private var lastText = ""
+    /// Lesarten der Spracherkennung für das zuletzt Gehörte, die wahrscheinlichste zuerst
+    private var hearings: [String] = []
     private var tapInstalled = false
     private var microphoneIsOpen = false
     private var quickFailures = 0
@@ -103,6 +105,16 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
         player.onLevel = { [weak self] level in self?.onVoiceLevel?(level) }
         return player
     }
+
+    /// Hilft der Spracherkennung bei Lumis eigenen Wörtern und typischen Kinderwünschen.
+    static let expectedPhrases = [
+        "Lumi", "Flüsterwald", "Wolkenland", "Märchendorf", "Märchenwelt", "Märchenland", "geheimes Baumhaus", "Baumhaus", "Laterne", "Rätsel",
+        "flieg in den Flüsterwald", "flieg ins Wolkenland", "flieg ins Märchendorf", "flieg nach Hause",
+        "können wir wegfliegen", "können wir irgendwo hinfliegen", "können wir in den Flüsterwald", "können wir ins Wolkenland", "können wir ins Märchendorf",
+        "kannst du hüpfen", "kannst du fliegen", "kannst du dich drehen", "kannst du winken", "hüpf mal", "dreh dich", "flieg mal",
+        "mach dein Licht aus", "mach dein Licht an", "kannst du dein Licht ausmachen", "kannst du dein Licht anmachen", "Licht aus", "Licht an",
+        "erzähl mir eine Geschichte", "erzähl einen Witz", "Gute Nacht"
+    ]
 
     // MARK: - Voraussetzungen
 
@@ -442,7 +454,7 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
         // Verbindlich: Apple darf die Aufnahme nicht an einen Server schicken.
         request.requiresOnDeviceRecognition = true
         request.shouldReportPartialResults = true
-        request.contextualStrings = ["Lumi", "Flüsterwald", "Wolkenland", "Märchendorf", "Baumhaus", "Laterne", "Rätsel"]
+        request.contextualStrings = Self.expectedPhrases
         let id = UUID()
         let startedAt = ContinuousClock.now
         self.request = request
@@ -451,7 +463,7 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
         Self.installTap(on: node, format: format, request: request)
         tapInstalled = true
         recognition = recognizer.recognitionTask(with: request) { [weak self] result, error in
-            let words = result?.bestTranscription.formattedString
+            let words = result.map { [$0.bestTranscription.formattedString] + $0.transcriptions.map(\.formattedString) } ?? []
             let isFinal = result?.isFinal == true
             let failure = error.map { $0 as NSError }
             let domain = failure?.domain
@@ -475,14 +487,15 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
         }
     }
 
-    private func heard(_ text: String?, isFinal: Bool, errorDomain: String?, id: UUID, startedAt: ContinuousClock.Instant) {
+    private func heard(_ candidates: [String], isFinal: Bool, errorDomain: String?, id: UUID, startedAt: ContinuousClock.Instant) {
         guard listeningID == id, !stopped else { return }
-        if let text, !text.isEmpty, text != lastText {
+        if let text = candidates.first, !text.isEmpty, text != lastText {
             if lastText.isEmpty { onUpdate?(.childStartedSpeaking) }
             lastText = text
+            hearings = candidates
             quickFailures = 0
             silence?.cancel()
-            let pause = dialogue.pause(after: text, patience: silenceSeconds)
+            let pause = dialogue.pause(after: dialogue.bestHearing(of: hearings), patience: silenceSeconds)
             endOfSpeechDelay = pause
             silence = Task { @MainActor [weak self] in
                 try? await Task.sleep(for: .seconds(pause))
@@ -512,7 +525,7 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
 
     private func finishListening(_ id: UUID) {
         guard listeningID == id, !lastText.isEmpty else { return }
-        let text = lastText
+        let text = dialogue.bestHearing(of: hearings)
         stopListening()
         onUpdate?(.childStoppedSpeaking)
         sendChildText(text)
@@ -523,6 +536,7 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
         listenSoon = nil
         listeningID = nil
         lastText = ""
+        hearings = []
         silence?.cancel()
         silence = nil
         if tapInstalled {

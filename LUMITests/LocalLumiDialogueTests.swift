@@ -144,7 +144,7 @@ final class LocalLumiDialogueTests: XCTestCase {
     func testTopicsAnswerDirectly() {
         for (sentence, word) in [("Ich habe einen Hund", "Wuff"), ("Meine Lieblingsfarbe ist blau", "Mütze"), ("Wir haben einen Schneemann gebaut", "Schnee"),
                                  ("Warum ist der Himmel blau?", "Sonnenlicht"), ("Morgen ist Weihnachten", "Weihnachten"), ("Wie heißt du?", "Lumi"),
-                                 ("Kannst du fliegen?", "fliegen"), ("Wie geht es dir?", "prima")] {
+                                 ("Wie geht es dir?", "prima")] {
             let reply = LocalLumiDialogue.reply(to: sentence)
             XCTAssertTrue(reply.text.contains(word), "\(sentence) → \(reply.text)")
             XCTAssertTrue(reply.isUnderstood, sentence)
