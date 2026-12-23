@@ -194,9 +194,12 @@ struct IntroView: View {
                 // Erst die weiche Überblendung vom Standbild abwarten, dann öffnet Lumi die Augen.
                 try? await Task.sleep(for: .milliseconds(700))
                 guard wakeIsWaiting else { return }
-                wakeIsWaiting = false
                 wake()
             }
+        }
+        .onChange(of: step) { _, newStep in
+            // Erst jetzt, sonst blinkt „Pssst … Lumi schläft“ beim Aufwachen noch einmal auf.
+            if newStep != .sleeping { wakeIsWaiting = false }
         }
         .onChange(of: isReadyToTalk) { _, _ in
             beginTalkingIfReady()
@@ -604,7 +607,6 @@ struct IntroView: View {
     /// wenn das Licht sich gelegt hat (siehe `WakeTimeline.eyesClosedHoldInClip`).
     private func wake() {
         guard step == .sleeping else { return }
-        wakeIsWaiting = false
         wokeInDaylight = TreeHouse.isDaytimeNow
         coordinator.isLumiAwake = true
         engine.wakeUp()
