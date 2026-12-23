@@ -2,7 +2,7 @@
 """Lumis Startmelodie: eigene, kleine Komposition (F-Dur, 3/4), vollständig hier erzeugt, ohne fremde Klänge.
 
 Spieluhr und Celesta tragen die Melodie, darunter weiche Streicherflächen und eine gezupfte Begleitung.
-Aufruf: melodie.py <Ausgabe.wav>
+Aufruf: melodie.py <Ausgabe.wav> [--lang]     --lang: 3 s länger, für die Vorstellung
 """
 import sys
 import wave
@@ -11,7 +11,8 @@ import numpy as np
 from scipy.signal import butter, fftconvolve, sosfilt
 
 RATE = 44100
-DAUER = 14.0
+LANG = "--lang" in sys.argv
+DAUER = 17.0 if LANG else 14.0
 SCHLAG = 0.5  # Viertel; der Schriftzug erscheint bei 4,0 s auf Takt 3, das Fenster leuchtet ab 8,3 s
 spur = np.zeros((int(RATE * (DAUER + 1)), 2))
 zufall = np.random.default_rng(3)
@@ -67,6 +68,8 @@ melodie = [
     (8, C5, .7), (8.5, F5, .75), (9, A5, .85), (10, C6, .95), (11.5, B5, .6), (12, A5, .75), (13, G5, .7), (14, D5, .55), (14.5, F5, .6), (15, A5, .75),
     (16, G5, .65), (16.5, A5, .65), (17, B5, .75), (18, G5, .6), (18.5, E5, .55), (19, F5, .85), (20.5, A5, .5), (21, C6, .6), (22, F6, .5),
 ]
+if LANG:  # sechs Schläge F und B mehr, während Lumi spricht
+    melodie = [(s + 6 * (s >= 14), n, v) for s, n, v in melodie] + [(14, A5, .6), (15, C6, .6), (16, A5, .55), (17, B5, .6), (18, D6, .5), (18.5, B5, .5), (19, G5, .55)]
 for schlag, note, laut in melodie:
     beginn = schlag * SCHLAG + zufall.uniform(-.008, .008)
     lege(spieluhr(note), beginn, .20 * laut, .15)
@@ -75,8 +78,11 @@ for schlag, note, laut in melodie:
 
 # Harmonie: F, Dm, C, F, B, C7, Dm, C7, F
 akkorde = [(1, 53, (57, 60, 65)), (4, 50, (57, 62, 65)), (7, 48, (55, 60, 64)), (9, 53, (57, 60, 65)), (11.5, 46, (58, 62, 65)), (13, 48, (58, 60, 64)), (14, 50, (57, 62, 65)), (16, 48, (58, 60, 64)), (19, 53, (57, 60, 65))]
+if LANG:
+    akkorde = [(s + 6 * (s >= 14), b, t) for s, b, t in akkorde] + [(14, 53, (57, 60, 65)), (17, 46, (58, 62, 65))]
+    akkorde.sort()
 for nummer, (schlag, bass, toene) in enumerate(akkorde):
-    ende = akkorde[nummer + 1][0] if nummer + 1 < len(akkorde) else 25
+    ende = akkorde[nummer + 1][0] if nummer + 1 < len(akkorde) else (31 if LANG else 25)
     laenge = (ende - schlag) * SCHLAG + 1.0
     kraft = .5 + .5 * min(1, schlag / 9)
     for note in toene:
@@ -90,9 +96,9 @@ for nummer, (schlag, bass, toene) in enumerate(akkorde):
                 lege(zupfen(note), zeit * SCHLAG, .055 * kraft, -.3 + i * .25)
 
 # Flügelwind beim Heranfliegen und beim Abflug, ein Glitzern zum Schriftzug und beim Fenster
-for beginn, laenge, mitte, laut in ((2.4, 1.6, 620, .05), (3.2, 1.2, 800, .06), (6.0, 1.7, 700, .06)):
+for beginn, laenge, mitte, laut in ((2.4, 1.6, 620, .05), (3.2, 1.2, 800, .06), (9.0 if LANG else 6.0, 1.7, 700, .06)):
     lege(hauch(laenge, mitte), beginn, laut, zufall.uniform(-.4, .4))
-for start, noten in ((3.92, (C6, F6, 93, 96)), (8.25, (C6, 88, 91, C6 + 12))):
+for start, noten in ((3.92, (C6, F6, 93, 96)), (11.25 if LANG else 8.25, (C6, 88, 91, C6 + 12))):
     for i, note in enumerate(noten):
         lege(spieluhr(note, 1.4), start + i * .075, .030, -.4 + i * .25)
 

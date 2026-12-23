@@ -4,6 +4,10 @@
 'use strict';
 const W = 1080, H = 2340, TAU = Math.PI * 2;
 const tag = window.__tag === true;
+// Vorstellung: Lumi bleibt ab HALT so viele Sekunden länger vor ihrem Schriftzug und spricht. `ablauf` ist die Zeit im
+// kurzen Film; nur Sterne, Wolken, Staub und das Schweben laufen mit der echten Zeit weiter.
+const HALT = 5.2, LAENGER = window.__laenger || 0;
+const ablauf = t => t < HALT ? t : t < HALT + LAENGER ? HALT : t - LAENGER;
 const F = tag ? {
   himmel: ['#7fa3a8', '#b9c9b4', '#ecdcae', '#f0d9a0'], berg: '#a9b999', fern: '#93aa8b', mitte: '#74967a', nah: '#527a62', wiese: '#e6d9a4', boden: '#3f6a53', vorn: '#2b4c3d',
   stamm: ['#7a5640', '#5c3e30'], stammLinie: '#a67c58', laub: ['#4f7a5f', '#6b9470', '#86a87c'], wand: ['#a8734c', '#8a5a3c'], dach: '#5f3f34', rahmen: '#4a2f26', ring: '#e2b27c',
@@ -128,23 +132,24 @@ function bahn(t) {
 }
 // Goldener Staub hinter der Laterne
 const staub = [];
-for (let t = 1.1; t < 8; t += .022) { if (t > 4.3 && t < 6.2 && zufall() > .22) continue; const [x, y, s] = bahn(t); staub.push({ t, x: x + (zufall() - .5) * 200 * s, y: y + 90 * s + (zufall() - .5) * 120 * s, r: (2.6 + zufall() * 4.6) * (.6 + s * .8), dx: (zufall() - .5) * 26, d: 1.1 + zufall() * 1.1 }); }
+for (let t = 1.1; t < 8 + LAENGER; t += .022) { const a = ablauf(t); if (a > 4.3 && a < 6.2 && zufall() > .22) continue; const [x, y, s] = bahn(a); staub.push({ t, x: x + (zufall() - .5) * 200 * s, y: y + 90 * s + (zufall() - .5) * 120 * s, r: (2.6 + zufall() * 4.6) * (.6 + s * .8), dx: (zufall() - .5) * 26, d: 1.1 + zufall() * 1.1 }); }
 
 function schein(x, y, r, a) { const v = g.createRadialGradient(x, y, 0, x, y, r); v.addColorStop(0, F.leuchten + a + ')'); v.addColorStop(.45, F.leuchten + a * .32 + ')'); v.addColorStop(1, F.leuchten + '0)'); g.fillStyle = v; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
 
-window.bild = (t, anker) => {
+window.bild = (echt, anker) => {
+  const t = ablauf(echt);
   // Kamera: ruhig nach unten, dann hinüber zur Eiche und ins Fenster hinein
   const senken = weich(t, 0, 4.2), schwenk = weich(t, 5.7, 7.5), zoom = 1 + 11 * Math.pow(weich(t, 7.35, 9.1), 2.2);
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.drawImage(himmel, 0, 0);
   const hinab = (1 - senken) * 260;
   g.save(); g.translate(540, 1010); g.scale(zoom, zoom); g.translate(-540, -1010);
-  if (!tag) for (const s of sterne) { g.globalAlpha = .35 + .55 * (.5 + .5 * Math.sin(t * s.v * 1.7 + s.p)); g.fillStyle = '#f4ecd2'; g.beginPath(); g.arc(s.x - schwenk * 30, s.y + hinab * .12, s.r, 0, TAU); g.fill(); }
+  if (!tag) for (const s of sterne) { g.globalAlpha = .35 + .55 * (.5 + .5 * Math.sin(echt * s.v * 1.7 + s.p)); g.fillStyle = '#f4ecd2'; g.beginPath(); g.arc(s.x - schwenk * 30, s.y + hinab * .12, s.r, 0, TAU); g.fill(); }
   g.globalAlpha = 1;
   const mx = 760 - schwenk * 60, my = 470 + hinab * .16;
   schein(mx, my, 420, tag ? .75 : .30);
   if (tag) { g.fillStyle = '#fbe6b0'; g.beginPath(); g.arc(mx, my, 104, 0, TAU); g.fill(); }
   else { g.fillStyle = '#f6e7b8'; g.beginPath(); g.arc(mx, my, 92, .22 * Math.PI, 1.42 * Math.PI); g.arc(mx + 36, my - 26, 88, 1.33 * Math.PI, .31 * Math.PI, true); g.fill(); }
-  wolken.forEach(([x, y, s, b, v]) => { g.globalAlpha = tag ? .9 : 1; g.drawImage(wolkenBilder[b], x + t * v - schwenk * 110, y + hinab * .3, 620 * s, 220 * s); }); g.globalAlpha = 1;
+  wolken.forEach(([x, y, s, b, v]) => { g.globalAlpha = tag ? .9 : 1; g.drawImage(wolkenBilder[b], x + echt * v - schwenk * 110, y + hinab * .3, 620 * s, 220 * s); }); g.globalAlpha = 1;
   g.drawImage(berge, -200 - schwenk * 160, 1180 + hinab * .4);
   g.drawImage(waldFern, -260 - schwenk * 260, 1080 + hinab * .55);
   g.drawImage(waldMitte, -300 - schwenk * 420, 1190 + hinab * .8);
@@ -153,7 +158,7 @@ window.bild = (t, anker) => {
   const ox = 540 - FX * .9 + (1 - schwenk) * 1250, oy = 1010 - FY * .9;
   if (schwenk > 0) {
     g.save(); g.translate(ox, oy); g.scale(.9, .9);
-    schein(FX, FY, 620, .42 + .04 * Math.sin(t * 2)); g.drawImage(eiche, 0, 0);
+    schein(FX, FY, 620, .42 + .04 * Math.sin(echt * 2)); g.drawImage(eiche, 0, 0);
     const v = g.createRadialGradient(FX, FY + 20, 10, FX, FY, FR); F.fenster.forEach((f, i) => v.addColorStop(i / 2, f)); g.fillStyle = v; g.beginPath(); g.arc(FX, FY, FR, 0, TAU); g.fill();
     schein(FX, FY, 330, .34); g.restore();
   }
@@ -161,7 +166,7 @@ window.bild = (t, anker) => {
   g.drawImage(blaetter, 0, 1860 + hinab * 1.8 + schwenk * 520);
 
   // Staub, Lumi, Schriftzug
-  for (const p of staub) { const k = (t - p.t) / p.d; if (k < 0 || k > 1) continue; g.fillStyle = `rgba(${F.funke},${(.95 * Math.sin(Math.PI * Math.min(1, k * 1.3 + .12)) * (1 - k * .55)).toFixed(3)})`; g.beginPath(); g.arc(p.x + p.dx * k, p.y + 70 * k, p.r * (1 - .4 * k), 0, TAU); g.fill(); }
+  for (const p of staub) { const k = (echt - p.t) / p.d; if (k < 0 || k > 1) continue; g.fillStyle = `rgba(${F.funke},${(.95 * Math.sin(Math.PI * Math.min(1, k * 1.3 + .12)) * (1 - k * .55)).toFixed(3)})`; g.beginPath(); g.arc(p.x + p.dx * k, p.y + 70 * k, p.r * (1 - .4 * k), 0, TAU); g.fill(); }
   const schrift = weich(t, 4.0, 5.0) * (1 - weich(t, 5.85, 6.45));
   if (schrift > 0) {
     if (!tag) schein(540, 1590, 560, .13 * schrift); else { g.globalAlpha = schrift; schein(540, 1590, 620, .8); }
@@ -170,7 +175,7 @@ window.bild = (t, anker) => {
     g.globalAlpha = 1;
   }
   if (t >= .9 && t < 8.3) {
-    const [x, y, s, w] = bahn(t), da = weich(t, .9, 1.3) * (1 - weich(t, 8.0, 8.28)), yy = y + 14 * s * Math.sin(t * 2.4);
+    const [x, y, s, w] = bahn(t), da = weich(t, .9, 1.3) * (1 - weich(t, 8.0, 8.28)), yy = y + 14 * s * Math.sin(echt * 2.4);
     if (!tag) schein(x, y + 70 * s, 620 * s + 40, .34 * da);
     g.save(); g.globalAlpha = da; g.translate(x, yy); g.rotate(w); const f = s * 1.0; g.scale(f, f); g.imageSmoothingQuality = 'high'; g.drawImage(lumi, -anker[0], -anker[1], anker[2], anker[3]); g.restore();
   }
