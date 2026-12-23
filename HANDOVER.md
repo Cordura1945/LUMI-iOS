@@ -21,6 +21,23 @@ Einträge anderer nie löschen oder umschreiben; Erledigtes in der Aufgabenliste
 
 ## Einträge
 
+### 23.12.2026 – Claude – 0.16.0: Lumi versteht Kinder, Startfilm, Kindername, Branch `lumi-offline-ki-vergleich`
+
+Rückmeldung von Hans zu 0.14.3: deutlich besser, aber Lumi reagiert nur auf genaue Befehle. Flugwünsche und „Kannst du …?“ gingen ins Leere. Dazu Wünsche: Startfilm mit Melodie, Lumi stellt sich vor und nennt das Kind beim Namen.
+
+- **Verstehen** (`Heard.swift`, neu): Wünsche als Frage, Umschreibung oder höfliche Verneinung („Können wir nicht mal wegfliegen?“), Orte in Kinderworten („Märchenwelt“, „Düsterwald“), „irgendwohin“ fliegt reihum in eine andere Welt. Versteht Lumi die erste Lesart der Spracherkennung nicht, prüft sie die weiteren (`bestHearing`). Elternhinweise nur aus der ersten Lesart.
+- **Schnelltest ohne Mac:** Workflow „Lumi versteht Kinder“ (`tools/lumi-verstehen/pruefen.sh`), Linux, rund 2 Minuten. Neue Kindersätze in `ChildWishTests.swift` ergänzen.
+- **Startfilm** (`LumiOpening.swift`, `tools/intro/`): Nacht und Morgen, gerendert mit der echten `Lumi.html`, eigene Melodie. Währenddessen lädt die 3D-Lumi, danach fliegt sie durchs Fenster herein. Antippen überspringt. „Bewegung reduzieren“: ruhiger Start wie bisher. ChatGPT-Dateien unverändert.
+- **Vorstellung:** beim ersten Start und ohne Kinderprofil die lange Fassung, sonst „Huhu, Mia!“ und danach jedes Mal ein anderer Satz über sich.
+- **Name** (`LumiNames.swift`, `lumi_namen.json`): 453 häufige Vornamen auf Vorrat aufgenommen, je „Huhu“, „Na klar“ und „Gute Nacht“. Der Name des Kindes wird nur auf dem Gerät mit der Liste verglichen und nie übertragen. Unbekannte Namen: Begrüßung ohne Namen, Hinweis im Profil.
+- **Kosten:** 20.806 Zeichen bei ElevenLabs, von Hans vorher freigegeben (ca. 21.000).
+
+**Tests:** ERGEBNIS_016
+
+**Offen:**
+- Claude: App stürzt auf iOS 18 und älter beim Start ab (siehe 0.14.3).
+- Hans: `LUMI_CLIENT_TOKEN` tauschen (siehe 0.14.3).
+
 ### 23.12.2026 – Claude – 0.14.3: Offline mit Lumis Originalstimme, Branch `lumi-offline-ki-vergleich`
 
 Rückmeldung von Hans zu 0.13: iPhone-Stimme schreckt Kinder ab, Antworten dauern ewig (Aufnahme: rund 9 s „Lumi überlegt“ mit Gemma 3 1B), App-Start unsauber.

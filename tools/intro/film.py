@@ -93,7 +93,7 @@ def main():
             ordner.mkdir(parents=True, exist_ok=True)
         else:
             ausgabe = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "image2pipe", "-framerate", str(BILDER_JE_SEKUNDE), "-c:v", "mjpeg", "-i", "-",
-                                        "-c:v", "libx264", "-preset", "slow", "-crf", "21", "-pix_fmt", "yuv420p", "-profile:v", "high", "-color_primaries", "bt709", "-color_trc", "bt709",
+                                        "-c:v", "libx264", "-preset", "slow", "-crf", "21", "-tune", "fastdecode", "-bf", "0", "-g", "30", "-pix_fmt", "yuv420p", "-profile:v", "high", "-color_primaries", "bt709", "-color_trc", "bt709",
                                         "-colorspace", "bt709", "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-movflags", "+faststart", "-an", ziel], stdin=subprocess.PIPE)
         ablauf = [(t + (laenger if t > HALT else 0), befehl) for t, befehl in ABLAUF]
         for bild in range(round((DAUER + laenger) * BILDER_JE_SEKUNDE)):

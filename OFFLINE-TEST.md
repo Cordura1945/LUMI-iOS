@@ -1,3 +1,14 @@
+# Lumi Test 0.16.0: Verstehen, Startfilm, Name
+
+IPA: `IPA_016`
+
+1. Über die alte „Lumi Test“ installieren. Beim ersten Start stellt Lumi sich im Film vor. App ganz schließen und neu öffnen: Jetzt begrüßt sie das Kind mit Namen.
+2. Im Kinderprofil steht unter dem Namen, ob Lumi ihn sagen kann.
+3. „Reden“, dann frei fragen: „Können wir irgendwo hinfliegen?“, „Können wir in die Märchenwelt?“, „Kannst du hüpfen?“, „Kannst du dein Licht ausmachen?“
+4. Aufschreiben, welcher Satz nicht klappt, möglichst wörtlich. Er kommt in `LUMITests/ChildWishTests.swift`.
+
+---
+
 # Lumi Test: offline mit Originalstimme (0.14.3)
 
 **Neu seit 0.13:** Offline spricht Lumi mit Aufnahmen ihrer Originalstimme Mini (gleiche Stimme und gleiches Sprachmodell wie online) und antwortet ohne Rechenpause.

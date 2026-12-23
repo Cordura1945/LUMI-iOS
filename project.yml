@@ -63,8 +63,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: de.lumi.app.vergleich
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
-        MARKETING_VERSION: 0.15.0
-        CURRENT_PROJECT_VERSION: 27
+        MARKETING_VERSION: 0.16.0
+        CURRENT_PROJECT_VERSION: 28
         LUMI_TOKEN_SERVER_URL: https://lumi-token-server.text2nym.workers.dev/session
         LUMI_CLIENT_TOKEN: ""
     scheme:
