@@ -1,4 +1,4 @@
-# Lumi Test: offline mit Originalstimme (0.14.0)
+# Lumi Test: offline mit Originalstimme (0.14.3)
 
 **Neu seit 0.13:** Offline spricht Lumi mit Aufnahmen ihrer Originalstimme Mini (gleiche Stimme und gleiches Sprachmodell wie online) und antwortet ohne Rechenpause.
 
@@ -11,7 +11,7 @@
 
 ## Test auf dem iPhone
 
-1. IPA über die alte „Lumi Test“ installieren.
+1. `Lumi-Test-0.14.3-26-run15.ipa` (Release `vergleich-ipa-run15`) über die alte „Lumi Test“ installieren.
 2. App öffnen: kein weißes Aufblitzen, weicher Übergang. Lumi gleich antippen, während sie noch lädt: Sie soll ohne Sprung aufwachen.
 3. Flugmodus an, „Reden“: Klingt sie wie die Online-Lumi? Kommt die Antwort etwa eine Sekunde nach dem letzten Wort?
 4. Frei erzählen (Tiere, Kindergarten, Weihnachten), ein Rätsel, „Erzähl einen Witz“, „Flieg in den Flüsterwald“.

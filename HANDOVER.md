@@ -21,7 +21,7 @@ Einträge anderer nie löschen oder umschreiben; Erledigtes in der Aufgabenliste
 
 ## Einträge
 
-### 23.12.2026 – Claude – 0.14.0: Offline mit Lumis Originalstimme, Branch `lumi-offline-ki-vergleich`
+### 23.12.2026 – Claude – 0.14.3: Offline mit Lumis Originalstimme, Branch `lumi-offline-ki-vergleich`
 
 Rückmeldung von Hans zu 0.13: iPhone-Stimme schreckt Kinder ab, Antworten dauern ewig (Aufnahme: rund 9 s „Lumi überlegt“ mit Gemma 3 1B), App-Start unsauber.
 
@@ -30,9 +30,22 @@ Rückmeldung von Hans zu 0.13: iPhone-Stimme schreckt Kinder ab, Antworten dauer
 - **Tempo:** 0,8 s Pause bei Verstandenem, 1,3 s sonst, volle Geduld bei abgebrochenen Sätzen.
 - **Sprachmodell:** nur noch „Experiment“. Gespeicherte Wahl aus 0.13 wird verworfen.
 - **App-Start:** `UILaunchScreen` war leer und blitzte im hellen Systemdesign weiß auf, jetzt Nachtblau mit weichem Übergang. Tippt das Kind vor dem Laden der 3D-Figur, wartet das Aufwachen, bis sie da ist.
+- **Leeres Baumhaus (0.14.1–0.14.3):** Das Standbild verschwand schon bei `ready`, das erste 3D-Bild kam aber später; Lumi war so lange weg. Jetzt wartet `showOnceDrawn(asleep:)` auf wirklich gezeichnete Bilder und auf ganz geschlossene Augen (vorher kurz grimmiger Blick). Der Schlaf-Hinweis blinkt beim Aufwachen nicht mehr auf.
 - **Kosten:** 14.947 Zeichen bei ElevenLabs. Die geplante Grenze (30 % des Restguthabens) hat nicht gegriffen, weil dem Schlüssel `user_read` fehlt und das Skript nur warnte. Seitdem bricht es in diesem Fall ab.
 
-**Tests:** ERGEBNIS_014
+**Tests:** 0.14.3 (26), Commit `c440bc3`.
+- Unit-Tests: 184 von 184 bestanden im zweiten Anlauf (Lauf 51395594943). Im ersten fiel `testGoodnightLetsLumiFallAsleep` durch: Der Test wartet fest 6 s, der überlastete Runner brauchte 87 s.
+- Der Lauf ist trotzdem rot: Beim Wiederholen gab es das Release `vergleich-screens-run15` schon. Rundflug ohne Absturz.
+- Startfilm im iOS-26-Simulator (Release `vergleich-start-macos-15-intel-run8`): kein weißes Aufblitzen, Lumi durchgehend sichtbar, Aufwachen ohne Sprung.
+- Aufnahmen: 244 von 244 in der IPA, maschinell gegengehört (Übereinstimmung 0,98). „Muuuh! Richtig, die Kuh!“ evtl. undeutlich.
+- IPA: Release `vergleich-ipa-run15`, SHA-256 `b3d3b99a0e99c62bedce74953d3082a8d78d614f8feee41e210a022b5065d74e`.
+- **Nicht geprüft:** echtes iPhone, Antwortzeit und Spracherkennung am Gerät, Online-Gespräch.
+
+**Offen:**
+- Claude: App stürzt auf iOS 18 und älter beim Start ab (dyld: `/usr/lib/swift/libswiftWebKit.dylib` fehlt), obwohl `project.yml` iOS 17 erlaubt.
+- Claude: `testGoodnightLetsLumiFallAsleep` auf Warten mit Obergrenze umstellen; Screenshot-Release bei Wiederholung überschreiben.
+- Hans: `LUMI_CLIENT_TOKEN` steht lesbar in `backend/token-server/wrangler.toml` (öffentliches Repo), bitte tauschen. ElevenLabs-Schlüssel ggf. Recht `user_read` geben.
+- Startfilm wiederholen: Workflow „App-Start prüfen“ (`start-pruefen.yml`) per Dispatch.
 
 
 ### 22.12.2026 – Claude – 0.13.0: Offline-/Online-Vergleich mit lokalem Sprachmodell, Branch `lumi-offline-ki-vergleich`
