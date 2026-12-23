@@ -2,59 +2,52 @@ name: App-Start prüfen
 on:
   push:
     branches: [lumi-offline-ki-vergleich]
-    paths: [".github/workflows/start-pruefen.yml"]
+    paths: [".github/workflows/start-pruefen.yml", "tools/lumi-stimme/start_filmen.py"]
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
   start:
-    runs-on: macos-15-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
       BUNDLE: de.lumi.app.vergleich
+      GH_TOKEN: ${{ github.token }}
+      TAG: vergleich-start-${{ matrix.os }}-run${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache/restore@v4
         with:
           path: Packages/LlamaRuntime/llama.xcframework
           key: llama-sim-${{ hashFiles('Packages/LlamaRuntime/Package.swift', 'tools/lokale-ki/simulator-framework.sh') }}
-      - run: tools/lokale-ki/simulator-framework.sh && brew install xcodegen && xcodegen generate
-      - name: Bauen und filmen
+      - run: xcodebuild -version && tools/lokale-ki/simulator-framework.sh && brew install xcodegen && xcodegen generate
+      - name: Simulator starten
+        timeout-minutes: 12
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print([x["udid"] for k in sorted(d) if "iOS-26" in k for x in d[k] if x["name"].startswith("iPhone 1")][-1])')
-          xcrun simctl boot "$UDID" || true
-          xcodebuild -project LUMI.xcodeproj -scheme LUMI -configuration Debug -destination "id=$UDID" -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep error: build.log; exit 1; }
-          xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/LUMI.app
-          mkdir -p shots
-          shot() {
-            xcrun simctl terminate "$UDID" $BUNDLE >/dev/null 2>&1 || true
-            N=$1; W=$2; shift 2
-            xcrun simctl launch "$UDID" $BUNDLE -LUMIInMemoryStore -LUMISeedDemoProfiles "$@"
-            sleep $W
-            xcrun simctl io "$UDID" screenshot shots/$N.png
-          }
-          xcrun simctl list devices booted
-          shot warm 40
-          sleep 20
-          for f in $(ls -t ~/Library/Logs/DiagnosticReports/LUMI*.ips 2>/dev/null | head -1); do
-            cp "$f" shots/absturz.ips
-            python3 - "$f" <<'PY'
-          import json, sys
-          t = open(sys.argv[1]).read(); d = json.loads(t[t.index("\n"):])
-          print("ABSTURZ", d.get("osVersion"), d.get("exception"), d.get("termination"), d.get("asi"))
-          b = d["usedImages"]
-          th = d["threads"][d.get("faultingThread", 0)]
-          for f in th["frames"][:45]:
-              print("ABSTURZ ", b[f["imageIndex"]].get("name"), f.get("symbol"), f.get("sourceFile"), f.get("sourceLine"))
-          PY
-          done
-          python3 tools/lumi-stimme/start_filmen.py "$UDID" $BUNDLE shots
-          shot tippen 25 -LUMISkipIntro -LUMIPlace fluesterwald -LUMITapInput
-          shot eltern 20 -LUMIStartScreen parents
-          ls -l shots
-      - if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b | tail -3
+          xcrun simctl list devices | grep -B0 "$UDID"
+      - name: Bauen
         run: |
-          (cd shots && zip -q ../start.zip *)
-          gh release create "vergleich-start-run${{ github.run_number }}" start.zip --prerelease --target "$GITHUB_SHA" --title "App-Start im Simulator" --notes "Kein iPhone-Test."
+          xcodebuild -project LUMI.xcodeproj -scheme LUMI -configuration Debug -destination "id=$UDID" -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep error: build.log; exit 1; }
+      - name: Filmen
+        timeout-minutes: 20
+        run: |
+          gh release create "$TAG" --prerelease --target "$GITHUB_SHA" --title "App-Start im Simulator ($TAG)" --notes "Kein iPhone-Test."
+          python3 - <<'PY'
+          import os, subprocess
+          u = os.environ["UDID"]
+          for versuch in range(3):
+              try:
+                  subprocess.run(["xcrun", "simctl", "install", u, "build/Build/Products/Debug-iphonesimulator/LUMI.app"], timeout=180, check=True)
+                  break
+              except Exception as fehler:
+                  print("Installation:", fehler, flush=True)
+          PY
+          python3 -u tools/lumi-stimme/start_filmen.py "$UDID" $BUNDLE shots "$TAG"
