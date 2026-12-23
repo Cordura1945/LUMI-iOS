@@ -18,7 +18,6 @@ final class Lumi3DFigure: LumiPuppetControlling {
     static let readyTimeoutSeconds: TimeInterval = 12
     /// Beim Start schläft Lumi schneller ein und wird erst danach eingeblendet.
     static let fallAsleepSpeed = 1.6
-    static let fallAsleepRevealSeconds: TimeInterval = 1.5
     /// So lange wartet das Standbild höchstens auf das erste wirklich gezeichnete Bild der Figur.
     static let firstFrameTimeoutSeconds: TimeInterval = 25
 
@@ -473,10 +472,8 @@ final class Lumi3DFigure: LumiPuppetControlling {
             run([.sleep])
             revealTask?.cancel()
             revealTask = Task { [weak self] in
-                try? await Task.sleep(for: .seconds(Self.fallAsleepRevealSeconds))
-                guard !Task.isCancelled, let self else { return }
-                self.call(.speed, [1])
-                await self.showOnceDrawn()
+                await self?.showOnceDrawn(asleep: true)
+                self?.call(.speed, [1])
             }
         } else {
             startsAsleep = false
@@ -484,7 +481,7 @@ final class Lumi3DFigure: LumiPuppetControlling {
                 run([.sleep])
             }
             revealTask?.cancel()
-            revealTask = Task { [weak self] in await self?.showOnceDrawn() }
+            revealTask = Task { [weak self] in await self?.showOnceDrawn(asleep: false) }
         }
         let queued = pending
         pending.removeAll()
@@ -495,11 +492,12 @@ final class Lumi3DFigure: LumiPuppetControlling {
 
     /// `ready` heißt nur, dass das Modell geladen ist. Das erste Bild dauert länger, weil die Grafikprogramme erst
     /// übersetzt werden. Hier wird gewartet, bis mehrere Bilder nachweislich fertig gezeichnet sind.
-    private func showOnceDrawn() async {
+    /// Schlafend heißt: Die Augen sind ganz zu. Sonst blickt Lumi beim Überblenden kurz mit halb offenen Augen grimmig.
+    private func showOnceDrawn(asleep: Bool) async {
         guard let webView = webViewStorage else { return }
         let hasDrawn = OnceFlag()
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            webView.callAsyncJavaScript(Self.waitForFramesScript, arguments: [:], in: nil, in: .page) { _ in
+            webView.callAsyncJavaScript(Self.waitForFramesScript, arguments: ["asleep": asleep], in: nil, in: .page) { _ in
                 if hasDrawn.set() { continuation.resume() }
             }
             Task { @MainActor in
@@ -516,9 +514,12 @@ final class Lumi3DFigure: LumiPuppetControlling {
         const canvas = document.querySelector('canvas');
         const gl = canvas && (canvas.getContext('webgl2') || canvas.getContext('webgl'));
         const pixel = new Uint8Array(4);
+        const limit = performance.now() + 15000;
         for (let frame = 0; frame < 4; frame++) {
             await new Promise(resolve => requestAnimationFrame(resolve));
             if (gl) { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); }
+            const state = window.Lumi.status();
+            if (asleep && !(state.asleep && !state.busy) && performance.now() < limit) { frame = 0; }
         }
         return true;
         """
