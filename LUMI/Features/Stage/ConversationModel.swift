@@ -203,7 +203,7 @@ final class ConversationModel {
         case .prepared(let input):
             guard await isLocalInputReady(input) else { return }
             newSession = LocalLumiSession(
-                input: input, place: startPlace, firstMessage: openingLine,
+                input: input, place: startPlace, childName: child.name, firstMessage: openingLine,
                 silenceSeconds: settings.listeningPatienceSeconds, speechRate: settings.speechRate
             )
         case .localModel(let modelID, let input):
@@ -214,7 +214,7 @@ final class ConversationModel {
             guard await isLocalInputReady(input) else { return }
             let answerer = LocalAnswerer(runtime: LocalModelRuntime.shared, spec: modelID.spec, prompt: prompt, age: child.age)
             newSession = LocalLumiSession(
-                input: input, model: .init(answerer: answerer, url: url), place: startPlace, firstMessage: openingLine,
+                input: input, model: .init(answerer: answerer, url: url), place: startPlace, childName: child.name, firstMessage: openingLine,
                 silenceSeconds: settings.listeningPatienceSeconds, speechRate: settings.speechRate,
                 usesVerbatimKnowledge: TalkModeStore.shared.usesVerbatimKnowledge
             )

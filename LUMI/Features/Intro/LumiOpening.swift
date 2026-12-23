@@ -8,6 +8,8 @@ import UIKit
 /// Fenster ihres Baumhauses. Drinnen übernimmt die echte 3D-Lumi (siehe `IntroView`), die währenddessen lädt.
 /// Nur beim Kaltstart, antippen überspringt. Der Ton respektiert den Stummschalter.
 /// Film und Melodie entstehen in `tools/intro`.
+///
+/// Beim allerersten Start (und solange kein Kind angelegt ist) stellt Lumi sich vor, danach begrüßt sie das Kind mit Namen.
 @MainActor
 @Observable
 final class LumiOpening {
@@ -20,29 +22,59 @@ final class LumiOpening {
     }
 
     private(set) var phase: Phase = .playing
+    private(set) var wasSkipped = false
+    let daytime: Bool
+    /// Lumi stellt sich vor (längerer Film)
+    let introduces: Bool
+    /// Vorname des Kindes, bleibt auf dem Gerät
+    let childName: String?
     let player: AVPlayer
     @ObservationIgnored private var music: AVAudioPlayer?
+    @ObservationIgnored private let voice = LumiVoicePlayer(speechRate: ParentSettingsLimits.defaultSpeechRate)
+    @ObservationIgnored private var voiceTask: Task<Void, Never>?
     @ObservationIgnored private var endTask: Task<Void, Never>?
     @ObservationIgnored private var hasStarted = false
 
-    static let musicName = "LumiStartMelodie"
     /// Länge des Films. Sollte er hängen bleiben, geht es danach trotzdem weiter.
-    static let filmSeconds: TimeInterval = 9.2
+    static func filmSeconds(introduces: Bool) -> TimeInterval { introduces ? 12.2 : 9.2 }
+    /// Dann ist Lumi groß im Bild und ihr Schnabel bewegt sich (passend zu tools/intro/film.py).
+    static let voiceSeconds: TimeInterval = 4.2
+    private static let musicVolumeWhileSpeaking: Float = 0.45
     /// So lange blendet das Baumhaus auf.
     static let revealSeconds: TimeInterval = 0.9
     private static let logger = Logger(subsystem: "de.lumi.app", category: "Opening")
 
-    static func filmName(daytime: Bool) -> String { daytime ? "LumiStartTag" : "LumiStartNacht" }
+    static func filmName(daytime: Bool, introduces: Bool) -> String {
+        (daytime ? "LumiStartTag" : "LumiStartNacht") + (introduces ? "Vorstellung" : "")
+    }
+
+    static func musicName(introduces: Bool) -> String { introduces ? "LumiStartMelodieLang" : "LumiStartMelodie" }
+
+    /// Was Lumi im Film sagt
+    static func filmSentence(introduces: Bool, childName: String?) -> String {
+        introduces ? LumiScript.bundled.topicSentence("name") ?? LumiNames.bundled.ohneNamen : LumiNames.bundled.hello(childName)
+    }
 
     /// `nil`, wenn der Film fehlt oder das Kind „Bewegung reduzieren“ braucht: Dann schläft Lumi beim Start wie bisher.
-    init?(daytime: Bool, reduceMotion: Bool = UIAccessibility.isReduceMotionEnabled, bundle: Bundle = .main) {
-        guard !reduceMotion, let film = bundle.url(forResource: Self.filmName(daytime: daytime), withExtension: "mp4") else { return nil }
+    init?(
+        daytime: Bool,
+        introduces: Bool,
+        childName: String?,
+        reduceMotion: Bool = UIAccessibility.isReduceMotionEnabled,
+        bundle: Bundle = .main
+    ) {
+        guard !reduceMotion,
+              let film = bundle.url(forResource: Self.filmName(daytime: daytime, introduces: introduces), withExtension: "mp4")
+        else { return nil }
+        self.daytime = daytime
+        self.introduces = introduces
+        self.childName = childName
         player = AVPlayer(url: film)
         player.isMuted = true
         player.actionAtItemEnd = .pause
         player.automaticallyWaitsToMinimizeStalling = false
         player.preventsDisplaySleepDuringVideoPlayback = false
-        if let url = bundle.url(forResource: Self.musicName, withExtension: "m4a") {
+        if let url = bundle.url(forResource: Self.musicName(introduces: introduces), withExtension: "m4a") {
             music = try? AVAudioPlayer(contentsOf: url)
             music?.prepareToPlay()
         }
@@ -55,8 +87,14 @@ final class LumiOpening {
         if music?.play() != true {
             Self.logger.notice("Startmelodie nicht abspielbar")
         }
+        voiceTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.voiceSeconds))
+            guard !Task.isCancelled else { return }
+            self?.speak()
+        }
+        let seconds = Self.filmSeconds(introduces: introduces)
         endTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(Self.filmSeconds))
+            try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled else { return }
             self?.finishFilm()
         }
@@ -65,8 +103,20 @@ final class LumiOpening {
     /// Das Kind tippt, oder die App geht in den Hintergrund.
     func skip() {
         guard phase == .playing else { return }
+        wasSkipped = true
+        voiceTask?.cancel()
+        voice.stop()
         music?.setVolume(0, fadeDuration: 0.8)
         finishFilm()
+    }
+
+    private func speak() {
+        guard let url = LumiScript.recording(for: Self.filmSentence(introduces: introduces, childName: childName)) else { return }
+        music?.setVolume(Self.musicVolumeWhileSpeaking, fadeDuration: 0.3)
+        voice.onEmpty = { [weak self] in
+            self?.music?.setVolume(1, fadeDuration: 0.8)
+        }
+        if !voice.enqueue(url) { music?.setVolume(1, fadeDuration: 0.3) }
     }
 
     private func finishFilm() {
@@ -80,7 +130,12 @@ final class LumiOpening {
         phase = .revealing
     }
 
-    /// Bevor Lumi spricht oder zuhört, ist die Melodie zu Ende.
+    /// Lumi erzählt nach der Landung noch etwas, während die Melodie ausklingt.
+    func lowerMusic() {
+        music?.setVolume(Self.musicVolumeWhileSpeaking * 0.6, fadeDuration: 0.5)
+    }
+
+    /// Bevor Lumi zuhört, ist die Melodie zu Ende.
     func fadeOutMusic() {
         music?.setVolume(0, fadeDuration: 0.4)
     }
@@ -89,11 +144,10 @@ final class LumiOpening {
 /// Der Film über den ganzen Bildschirm.
 struct LumiOpeningView: View {
     let opening: LumiOpening
-    let daytime: Bool
 
     /// Farbe des letzten Filmbilds (Licht aus dem Fenster)
     private var windowLight: Color {
-        daytime ? Color(red: 250 / 255, green: 226 / 255, blue: 176 / 255) : Color(red: 246 / 255, green: 196 / 255, blue: 112 / 255)
+        opening.daytime ? Color(red: 250 / 255, green: 226 / 255, blue: 176 / 255) : Color(red: 246 / 255, green: 196 / 255, blue: 112 / 255)
     }
 
     var body: some View {
@@ -115,5 +169,66 @@ struct LumiOpeningView: View {
         .accessibilityHint("Doppelt tippen zum Überspringen.")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { opening.skip() }
+    }
+}
+
+/// Lumi sagt außerhalb des Gesprächs ein paar fertige Sätze, mit bewegtem Schnabel. Ohne Mikrofon, Stummschalter gilt.
+@MainActor
+final class LumiNarrator {
+    private let player = LumiVoicePlayer(speechRate: ParentSettingsLimits.defaultSpeechRate)
+    private let director: LumiPuppetDirector
+
+    init(director: LumiPuppetDirector) {
+        self.director = director
+        player.onStart = { [weak director] in director?.loop(.speaking) }
+        player.onLevel = { [weak director] level in director?.voice(level) }
+        player.onEmpty = { [weak director] in director?.loop(.idleLoop) }
+    }
+
+    func say(_ sentences: [String]) {
+        for sentence in sentences {
+            guard let url = LumiScript.recording(for: sentence) else { continue }
+            _ = player.enqueue(url)
+        }
+    }
+
+    func stop() {
+        guard !player.isEmpty else { return }
+        player.stop()
+        director.loop(.idleLoop)
+    }
+}
+
+/// Was Lumi beim Start zu wem sagt.
+@MainActor
+enum LumiStartGreeting {
+    static let introducedKey = "lumi.hasIntroducedHerself"
+    static let factKey = "lumi.startFactIndex"
+
+    /// Vorname des Kindes, das gerade mit Lumi spielt (nur vom Gerät gelesen)
+    static func childName(in store: LocalMemoryStore) -> String? {
+        guard let id = try? ActiveChildResolver(store: store).resolve() else { return nil }
+        return try? store.profile(id: id)?.name
+    }
+
+    static func makeOpening(store: LocalMemoryStore, defaults: UserDefaults = .standard) -> LumiOpening? {
+        let name = childName(in: store)
+        let introduces = DebugLaunchOptions.forcedIntroduction ?? (name == nil || !defaults.bool(forKey: introducedKey))
+        return LumiOpening(daytime: TreeHouse.isDaytimeNow, introduces: introduces, childName: name)
+    }
+
+    /// Was Lumi nach der Landung erzählt: bei der Vorstellung etwas mehr, sonst jedes Mal etwas anderes über sich.
+    static func sentencesAfterLanding(_ opening: LumiOpening, script: LumiScript = .bundled, defaults: UserDefaults = .standard) -> [String] {
+        if opening.wasSkipped { return [LumiNames.bundled.hello(opening.childName)] }
+        if opening.introduces {
+            defaults.set(true, forKey: introducedKey)
+            let hello = opening.childName.map { LumiNames.bundled.hello($0) }
+            return [hello, script.topicSentence("wohnen"), script.topicSentence("muetze")].compactMap { $0 }
+        }
+        let facts = script.aboutLumi
+        guard !facts.isEmpty else { return [] }
+        let index = defaults.integer(forKey: factKey)
+        defaults.set(index + 1, forKey: factKey)
+        return [facts[index % facts.count]]
     }
 }

@@ -13,6 +13,8 @@ struct LocalLumiDialogue {
 
     struct Reply: Equatable {
         var text: String
+        /// Kommt davor, mit dem Namen des Kindes („Na klar, Mia!“)
+        var address: String?
         var tools: [LumiToolCall] = []
         var isOpen = false
         /// Geprüftes Wissen, das das Modell zu dieser Frage mitbekommt
@@ -21,6 +23,8 @@ struct LocalLumiDialogue {
         var isUnderstood = true
         /// Verstanden, aber es kann noch etwas kommen („Können wir fliegen … in den Flüsterwald“)
         var mayContinue = false
+        /// Das Kind hat sich etwas gewünscht, und Lumi tut es
+        var fulfillsWish = false
     }
 
     typealias Riddle = LumiScript.Riddle
@@ -31,6 +35,10 @@ struct LocalLumiDialogue {
     /// Lumi hat „Was glaubst du?“ gefragt: Der nächste Satz ist eine Idee des Kindes.
     private(set) var awaitsIdea = false
     private let script: LumiScript
+    /// Vorname des Kindes; bleibt auf dem Gerät und wählt nur passende Aufnahmen aus.
+    private let childName: String?
+    /// Erfüllte Wünsche seit der letzten Anrede
+    private var wishesSinceName = 0
     private var riddleMisses = 0
     private var riddleIndex: Int
     /// Wie oft hintereinander Lumi nur zugehört hat
@@ -39,8 +47,9 @@ struct LocalLumiDialogue {
     private var usedVariants: [String: Int] = [:]
     private var suggestionIndex = 0
 
-    init(place: LumiPlace = .baumhaus, firstRiddle: Int = 0, script: LumiScript = .bundled) {
+    init(place: LumiPlace = .baumhaus, firstRiddle: Int = 0, childName: String? = nil, script: LumiScript = .bundled) {
         self.place = place
+        self.childName = childName
         self.script = script
         riddleIndex = firstRiddle
         suggestionIndex = firstRiddle
@@ -101,7 +110,21 @@ struct LocalLumiDialogue {
         return variants[index]
     }
 
+    /// Antwort mit gelegentlicher Anrede. Beim ersten erfüllten Wunsch und dann bei jedem dritten nennt Lumi den Namen,
+    /// öfter klänge es unnatürlich.
     mutating func respond(to utterance: String) -> Reply {
+        var reply = answer(to: utterance)
+        guard let childName else { return reply }
+        if reply.tools == [.triggerGoodnight], script.variants(.goodnight).contains(reply.text) {
+            reply.text = LumiNames.bundled.sentence(.goodnight, for: childName) ?? reply.text
+        } else if reply.fulfillsWish {
+            if wishesSinceName % 3 == 0 { reply.address = LumiNames.bundled.sentence(.sure, for: childName) }
+            wishesSinceName += 1
+        }
+        return reply
+    }
+
+    private mutating func answer(to utterance: String) -> Reply {
         let heard = Heard(utterance)
         let offer = pendingOffer
         let wasAwaitingIdea = awaitsIdea
@@ -148,7 +171,7 @@ struct LocalLumiDialogue {
             return Reply(text: line(.goodnight), tools: [.triggerGoodnight])
         }
         if case .lantern(let on) = wish {
-            return Reply(text: line(on ? .lightOn : .lightOff), tools: [.move(on ? .licht_an : .licht_aus)])
+            return Reply(text: line(on ? .lightOn : .lightOff), tools: [.move(on ? .licht_an : .licht_aus)], fulfillsWish: true)
         }
         if heard.has("aufhoren", "stopp", "stop") || heard.contains("hor auf") || heard.contains("nicht mehr reden") {
             return Reply(text: line(.stop), tools: [.triggerGoodnight])
@@ -157,10 +180,10 @@ struct LocalLumiDialogue {
         // 4. Reisen: mit Ziel oder einfach los
         switch wish {
         case .travel(let destination):
-            return Reply(text: script.departure(to: destination), tools: [.travel(destination)])
+            return Reply(text: script.departure(to: destination), tools: [.travel(destination)], fulfillsWish: true)
         case .travelAnywhere:
             let destination = nextPlace()
-            return Reply(text: script.departure(to: destination), tools: [.travel(destination)], mayContinue: true)
+            return Reply(text: script.departure(to: destination), tools: [.travel(destination)], mayContinue: true, fulfillsWish: true)
         case .lantern, .move, nil:
             break
         }
@@ -177,17 +200,19 @@ struct LocalLumiDialogue {
 
         // 6. Bewegungen, Rätsel, Geschichten, Quatsch
         if case .move(let move) = wish {
-            return Reply(text: line(move == .kuscheln ? .stroke : .move), tools: [.move(move)], mayContinue: move == .fliegen)
+            return Reply(text: line(move == .kuscheln ? .stroke : .move), tools: [.move(move)], mayContinue: move == .fliegen, fulfillsWish: true)
         }
         if heard.has("ratsel", "raten", "ratselraten"), !heard.isNegated {
-            return askRiddle()
+            var riddle = askRiddle()
+            riddle.fulfillsWish = true
+            return riddle
         }
         if heard.namedPlace == nil, heard.hasStem("geschichte", "marchen", "vorles") || (heard.has("erzahl", "erzahle") && heard.words.count <= 4 && !heard.has("witz")), !heard.isNegated {
             return tellStory()
         }
-        if heard.has("witz", "witze") { return Reply(text: line(.joke), tools: [.behave(.kichern)]) }
-        if heard.has("sing", "singen", "lied") { return Reply(text: line(.song), tools: [.setMood(.happy)]) }
-        if heard.has("zahl", "zahle", "zahlen") { return Reply(text: line(.counting)) }
+        if heard.has("witz", "witze") { return Reply(text: line(.joke), tools: [.behave(.kichern)], fulfillsWish: true) }
+        if heard.has("sing", "singen", "lied") { return Reply(text: line(.song), tools: [.setMood(.happy)], fulfillsWish: true) }
+        if heard.has("zahl", "zahle", "zahlen") { return Reply(text: line(.counting), fulfillsWish: true) }
 
         if heard.contains("was machen wir") || heard.contains("was konnen wir") || heard.contains("was wollen wir") {
             return Reply(text: line(.justYes))

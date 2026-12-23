@@ -39,6 +39,8 @@ struct IntroView: View {
     /// Der Startfilm; seine Melodie klingt noch nach, während Lumi schon landet.
     @State private var startMusic: LumiOpening?
     @State private var openingTask: Task<Void, Never>?
+    /// Lumi begrüßt das Kind und erzählt etwas von sich, ohne dass ein Gespräch läuft.
+    @State private var narrator: LumiNarrator?
 
     /// Lumi ist wach und hat sich fertig vorgestellt: Jetzt darf das Gespräch beginnen.
     private var isReadyToTalk: Bool {
@@ -159,7 +161,7 @@ struct IntroView: View {
             }
             .overlay {
                 if let opening = coordinator.opening {
-                    LumiOpeningView(opening: opening, daytime: wokeInDaylight)
+                    LumiOpeningView(opening: opening)
                 }
             }
         }
@@ -217,6 +219,7 @@ struct IntroView: View {
         .onChange(of: coordinator.isLumiAwake) { _, isAwake in
             // Gute Nacht, Geschichte zu Ende oder Elternbereich: Lumi schläft wieder ein.
             guard !isAwake else { return }
+            endGreeting()
             // Die Figur schläft mit ein (schläft sie schon, passiert nichts). Geschlafen wird zu Hause.
             travelTask?.cancel()
             idleSleepTask?.cancel()
@@ -235,6 +238,7 @@ struct IntroView: View {
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .background {
                 coordinator.opening?.skip()
+                endGreeting()
                 awakeModel?.appWentToBackground()
             }
         }
@@ -367,8 +371,7 @@ struct IntroView: View {
 
     /// Gespräch beginnen oder Lumi etwas sagen lassen. `opening` ist Lumis erster Satz, falls das Gespräch erst beginnt.
     private func startTalking(opening: String? = nil, note: LumiNote? = nil) {
-        startMusic?.fadeOutMusic()
-        startMusic = nil
+        endGreeting()
         idleSleepTask?.cancel()
         guard let model = awakeModel else {
             let model = makeAwakeModel()
@@ -403,6 +406,7 @@ struct IntroView: View {
     /// Im Baumhaus fliegt sie durch das runde Fenster hinaus in die Ferne (und kommt dort auch wieder herein).
     private func travel(to destination: LumiPlace) {
         guard destination != place, !isTraveling else { return }
+        endGreeting()
         travelTask?.cancel()
         idleSleepTask?.cancel()
         let origin = place
@@ -487,7 +491,7 @@ struct IntroView: View {
         openingTask = Task { @MainActor in
             opening.start()
             // Schon während des Films abheben, damit sie am Ende fliegend hereinkommt
-            let deadline = Date.now.addingTimeInterval(LumiOpening.filmSeconds + Self.openingPatienceSeconds)
+            let deadline = Date.now.addingTimeInterval(LumiOpening.filmSeconds(introduces: opening.introduces) + Self.openingPatienceSeconds)
             while activeFigure3D?.isShown == false, Date.now < deadline {
                 try? await Task.sleep(for: .milliseconds(100))
             }
@@ -519,11 +523,34 @@ struct IntroView: View {
             isTraveling = false
             figure.setAllowsTouches(true)
             keepAwake()
-            // Erst landen, dann winken
+            // Erst landen, dann winken und etwas erzählen
             try? await Task.sleep(for: .seconds(1.3))
-            guard coordinator.isLumiAwake, awakeModel == nil, !isTraveling else { return }
+            guard coordinator.isLumiAwake, awakeModel == nil, !isTraveling, scenePhase == .active else { return }
             engine.puppetDirector.wakeUp()
+            opening.lowerMusic()
+            narrate(LumiStartGreeting.sentencesAfterLanding(opening))
         }
+    }
+
+    private func narrate(_ sentences: [String]) {
+        narrator?.stop()
+        let narrator = LumiNarrator(director: engine.puppetDirector)
+        self.narrator = narrator
+        narrator.say(sentences)
+    }
+
+    /// Gespräch, Reise, Elternbereich oder Schlaf: Begrüßung und Melodie enden.
+    private func endGreeting() {
+        narrator?.stop()
+        narrator = nil
+        startMusic?.fadeOutMusic()
+        startMusic = nil
+    }
+
+    /// Lumi wurde geweckt: „Huhu, Mia!“
+    private func greetAfterWaking() {
+        guard talksOnlyWhenAsked, awakeModel == nil, coordinator.isLumiAwake else { return }
+        narrate([LumiNames.bundled.hello(LumiStartGreeting.childName(in: LocalMemoryStore(context: modelContext)))])
     }
 
     /// So lange bleibt nach dem Film das warme Licht stehen, falls die 3D-Lumi noch lädt.
@@ -703,6 +730,7 @@ struct IntroView: View {
             guard !Task.isCancelled else { return }
             step = .awake
             wakeTask = nil
+            greetAfterWaking()
         }
     }
 
@@ -749,6 +777,7 @@ struct IntroView: View {
     /// Unsichtbares Eltern-Feld: Gespräch oder Geschichte enden, Lumi schläft, dann kommt die Rechenaufgabe.
     private func openParentArea() {
         wakeIsWaiting = false
+        endGreeting()
         stopAwakeModel()
         coordinator.isLumiAwake = false
         coordinator.open(.parentalGate)

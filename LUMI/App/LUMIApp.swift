@@ -15,7 +15,7 @@ struct LUMIApp: App {
         DebugLaunchOptions.prepare(container.mainContext)
         modelContainer = container
         let startCoordinator = AppCoordinator(path: DebugLaunchOptions.startPath)
-        startCoordinator.opening = DebugLaunchOptions.playsOpening ? LumiOpening(daytime: TreeHouse.isDaytimeNow) : nil
+        startCoordinator.opening = DebugLaunchOptions.playsOpening ? LumiStartGreeting.makeOpening(store: LocalMemoryStore(context: container.mainContext)) : nil
         let startsAwake = DebugLaunchOptions.skipsSleepScreen || startCoordinator.opening != nil
         startCoordinator.isLumiAwake = startsAwake
         _coordinator = State(initialValue: startCoordinator)

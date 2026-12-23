@@ -130,6 +130,17 @@ struct ProfileEditorView: View {
                     }
                 }
 
+            if !draft.normalizedName.isEmpty {
+                let isKnown = LumiNames.bundled.recorded(draft.normalizedName) != nil
+                Label(
+                    isKnown ? "Lumi kann diesen Namen sagen." : "Diesen Namen kann Lumi offline noch nicht sagen. Sie begrüßt dein Kind dann ohne Namen.",
+                    systemImage: isKnown ? "checkmark.circle.fill" : "info.circle"
+                )
+                .font(LumiFont.nunito(15, weight: .semibold))
+                .foregroundStyle(isKnown ? LumiColor.lumiGold : LumiColor.textMutedStar)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+
             Text("\(draft.normalizedName.count) / \(ChildProfileDraft.maxNameLength) Zeichen")
                 .font(LumiFont.nunito(14, weight: .semibold))
                 .foregroundStyle(

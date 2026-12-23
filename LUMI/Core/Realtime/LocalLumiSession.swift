@@ -79,6 +79,7 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
         input: LocalInput,
         model: Model? = nil,
         place: LumiPlace = .baumhaus,
+        childName: String? = nil,
         firstMessage: String? = nil,
         silenceSeconds: TimeInterval = 1.8,
         speechRate: Double = 1,
@@ -89,7 +90,7 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
         self.model = model
         self.silenceSeconds = silenceSeconds
         self.speechRate = speechRate
-        dialogue = LocalLumiDialogue(place: place, firstRiddle: Int.random(in: 0..<3))
+        dialogue = LocalLumiDialogue(place: place, firstRiddle: Int.random(in: 0..<3), childName: childName)
         opening = firstMessage
         super.init()
         synth.delegate = self
@@ -179,11 +180,14 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
         guard !stopped else { return }
         let reply = dialogue.respond(to: text)
         var message = reply.text
+        // Die iPhone-Stimme im Experiment redet das Kind nicht an, es gibt nur Aufnahmen mit Lumis Stimme.
+        var address = model == nil ? reply.address : nil
         beginTurn()
         for tool in reply.tools {
             let feedback = toolHandler?(tool)
             guard !stopped else { return }
             if case .travel = tool, feedback?.hasPrefix("Ihr fliegt jetzt") != true {
+                address = nil
                 message = feedback?.hasPrefix("Ihr seid schon") == true
                     ? dialogue.line(.alreadyThere)
                     : dialogue.line(.cannotFly)
@@ -194,6 +198,7 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
         } else {
             onUpdate?(.answered(.prepared))
             remember(child: text, lumi: message)
+            if let address { say(address) }
             say(message)
             completeTurn()
         }

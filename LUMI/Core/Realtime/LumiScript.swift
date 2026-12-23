@@ -82,6 +82,15 @@ struct LumiScript: Decodable, Sendable {
     func departure(to place: LumiPlace) -> String { zeilen["flug_\(place.rawValue)"]?.first ?? "" }
     func telescope(_ animal: String) -> String { fernrohr.satz.replacingOccurrences(of: "{}", with: animal) }
 
+    /// Kleine Sätze, in denen Lumi von sich erzählt (ohne Fragen, denn beim Start hört sie noch nicht zu)
+    var aboutLumi: [String] {
+        ["wohnen", "muetze", "alter", "was_machst", "eule"]
+            .flatMap { id in themen.first { $0.id == id }?.antworten ?? [] }
+            .filter { !$0.contains("?") }
+    }
+
+    func topicSentence(_ id: String) -> String? { themen.first { $0.id == id }?.antworten.first }
+
     /// Märchen aus drei gewählten Dingen, Satz für Satz.
     func fairyTale(with things: [String]) -> [String] {
         guard things.count == maerchen.teile.count, things.allSatisfy(maerchen.dinge.contains) else { return [maerchen.fehlt] }

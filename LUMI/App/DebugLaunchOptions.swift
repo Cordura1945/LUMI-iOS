@@ -67,6 +67,15 @@ enum DebugLaunchOptions {
             && realtimeDemoScene == nil && tourInterval == nil && forcedPlace == nil && !isRunningTests
     }
 
+    /// Startfilm mit Vorstellung (1) oder Begrüßung (0): `-LUMIIntroduction 1|0`.
+    static var forcedIntroduction: Bool? {
+        guard
+            let flagIndex = arguments.firstIndex(of: "-LUMIIntroduction"),
+            arguments.indices.contains(flagIndex + 1)
+        else { return nil }
+        return arguments[flagIndex + 1] == "1"
+    }
+
     private static var isRunningTests: Bool {
         #if DEBUG
         return ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
