@@ -63,6 +63,8 @@ final class Lumi3DFigure: LumiPuppetControlling {
     @ObservationIgnored private(set) var isTraveling = false
     private var isBusy: Bool { isPerforming || isTraveling }
     @ObservationIgnored private(set) var lighting: LumiLighting
+    /// Aktuelle Festmütze; wird auch nach einem Neuladen der Figur wieder aufgesetzt.
+    @ObservationIgnored private var hat: String?
     /// Lumi darf berührt werden (nur wach im Baumhaus oder in einer Welt, nicht auf Reisen)
     private(set) var allowsTouches = false
     /// Zeitpunkt der letzten Bewegung, Stimme oder Berührung (für Lumis eigene Gewohnheiten)
@@ -292,7 +294,8 @@ final class Lumi3DFigure: LumiPuppetControlling {
 
     /// Festmütze (`weihnacht`, `silvester`, `fasching`, `fruehling`), `nil`: die blaue
     func wear(hat: String?) {
-        call(.hat, [hat ?? ""])
+        self.hat = hat
+        if isReady { call(.hat, [hat ?? ""]) }
     }
 
     /// Dreht Lumi in der Luft (π: Rücken zum Kind, z. B. beim Wegfliegen).
@@ -469,6 +472,7 @@ final class Lumi3DFigure: LumiPuppetControlling {
         isReady = true
         call(.shadow, [true])
         call(.interactive, [allowsTouches])
+        if let hat { call(.hat, [hat]) }
         applyLighting()
         isPerforming = false
         if startsAsleep, isAsleep {
