@@ -33,7 +33,21 @@ jobs:
             sleep $W
             xcrun simctl io "$UDID" screenshot shots/$N.png
           }
+          xcrun simctl list devices booted
           shot warm 40
+          sleep 20
+          for f in $(ls -t ~/Library/Logs/DiagnosticReports/LUMI*.ips 2>/dev/null | head -1); do
+            cp "$f" shots/absturz.ips
+            python3 - "$f" <<'PY'
+          import json, sys
+          t = open(sys.argv[1]).read(); d = json.loads(t[t.index("\n"):])
+          print("ABSTURZ", d.get("osVersion"), d.get("exception"), d.get("termination"), d.get("asi"))
+          b = d["usedImages"]
+          th = d["threads"][d.get("faultingThread", 0)]
+          for f in th["frames"][:45]:
+              print("ABSTURZ ", b[f["imageIndex"]].get("name"), f.get("symbol"), f.get("sourceFile"), f.get("sourceLine"))
+          PY
+          done
           python3 tools/lumi-stimme/start_filmen.py "$UDID" $BUNDLE shots
           shot tippen 25 -LUMISkipIntro -LUMIPlace fluesterwald -LUMITapInput
           shot eltern 20 -LUMIStartScreen parents
