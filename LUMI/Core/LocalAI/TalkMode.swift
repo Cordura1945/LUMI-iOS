@@ -3,7 +3,7 @@ import Observation
 
 /// Die drei Gesprächsarten des Vergleichs. Umgeschaltet wird nur im Elternbereich.
 enum TalkMode: String, CaseIterable, Identifiable, Sendable {
-    /// Geprüfte, fest vorbereitete Antworten. Vergleichsbasis, komplett auf dem Gerät.
+    /// Lumis Drehbuch mit Aufnahmen ihrer Originalstimme, komplett auf dem Gerät. Standard.
     case prepared
     /// Lokales Sprachmodell formuliert freie Antworten, komplett auf dem Gerät.
     case localModel = "local_model"
@@ -14,24 +14,24 @@ enum TalkMode: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .prepared: "Vorbereitete Antworten"
-        case .localModel: "Lokales Modell"
+        case .prepared: "Lumi offline"
+        case .localModel: "Experiment: Sprachmodell"
         case .online: "Online (ElevenLabs)"
         }
     }
 
     var detail: String {
         switch self {
-        case .prepared: "Offline. Feste, geprüfte Sätze mit der Stimme des iPhones."
-        case .localModel: "Offline. Lumi formuliert selbst, mit der Stimme des iPhones."
+        case .prepared: "Ohne Internet, mit Lumis Originalstimme. Antwortet sofort."
+        case .localModel: "Nur zum Ausprobieren für Erwachsene: langsam und mit iPhone-Stimme."
         case .online: "Stimme geht ins Internet. Nur Erwachsene, nur erfundene Dialoge."
         }
     }
 
     var systemImage: String {
         switch self {
-        case .prepared: "text.book.closed.fill"
-        case .localModel: "iphone"
+        case .prepared: "moon.stars.fill"
+        case .localModel: "testtube.2"
         case .online: "wifi"
         }
     }
@@ -46,7 +46,8 @@ enum TalkMode: String, CaseIterable, Identifiable, Sendable {
 final class TalkModeStore {
     static let shared = TalkModeStore()
 
-    static let modeKey = "lumi.talkMode"
+    /// Neuer Schlüssel seit 0.14: Wer zuletzt das Sprachmodell gewählt hatte, beginnt wieder mit der Originalstimme.
+    static let modeKey = "lumi.talkMode.v2"
     static let modelKey = "lumi.localModel"
     static let phrasesKey = "lumi.showsTestPhrases"
     static let knowledgeKey = "lumi.verbatimKnowledge"

@@ -4,6 +4,7 @@ import difflib
 import re
 import subprocess
 
+import numpy
 from faster_whisper import WhisperModel
 
 from zeilen import ORDNER, alle_saetze, dateiname
@@ -18,7 +19,9 @@ werte, laengen = [], []
 for satz in alle_saetze():
     datei = ORDNER / dateiname(satz)
     dauer = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", datei]))
-    teile, _ = modell.transcribe(str(datei), language="de", beam_size=1)
+    roh = subprocess.check_output(["ffmpeg", "-loglevel", "error", "-i", datei, "-f", "s16le", "-ar", "16000", "-ac", "1", "-"])
+    ton = numpy.frombuffer(roh, dtype=numpy.int16).astype(numpy.float32) / 32768
+    teile, _ = modell.transcribe(ton, language="de", beam_size=1)
     gehoert = " ".join(t.text.strip() for t in teile)
     aehnlich = difflib.SequenceMatcher(None, glatt(satz), glatt(gehoert)).ratio()
     werte.append(aehnlich)

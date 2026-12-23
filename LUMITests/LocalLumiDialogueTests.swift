@@ -13,7 +13,7 @@ final class LocalLumiDialogueTests: XCTestCase {
     func testDislikingTheDarkForestStaysAtTheWindow() {
         var dialogue = LocalLumiDialogue()
         let reply = dialogue.respond(to: "Ich mag den dunklen Wald nicht")
-        XCTAssertEqual(reply.text, "Dann bleiben wir am Fenster. Soll ich meine Laterne anmachen?")
+        XCTAssertTrue(reply.text.contains("am Fenster") && reply.text.hasSuffix("Soll ich meine Laterne anmachen?"))
         XCTAssertFalse(reply.tools.contains { if case .travel = $0 { true } else { false } })
         XCTAssertTrue(reply.isOpen)
         XCTAssertEqual(dialogue.respond(to: "Ja").tools, [.move(.licht_an)])
@@ -22,7 +22,7 @@ final class LocalLumiDialogueTests: XCTestCase {
     func testMoonAnswerIsCorrectAndTriggersNothing() {
         let reply = LocalLumiDialogue.reply(to: "Warum sieht der Mond aus wie eine Banane?")
         XCTAssertTrue(reply.text.contains("Sonne"))
-        XCTAssertTrue(reply.tools.isEmpty)
+        XCTAssertEqual(reply.tools, [.behave(.nachdenken)])
         XCTAssertTrue(reply.isOpen)
     }
 
@@ -105,9 +105,9 @@ final class LocalLumiDialogueTests: XCTestCase {
     func testListeningRiddleInWhisperForest() throws {
         var dialogue = LocalLumiDialogue(place: .fluesterwald)
         XCTAssertTrue(dialogue.respond(to: "Ich möchte ein Rätsel").text.contains("plitsch"))
-        XCTAssertEqual(dialogue.pendingRiddle?.choices.count, 3)
-        XCTAssertTrue(dialogue.respond(to: "der Wind").text.contains("Das könnte auch sein"))
-        XCTAssertEqual(dialogue.respond(to: "Ein Bach").text, "Ja, der Bach!")
+        XCTAssertEqual(dialogue.pendingRiddle?.auswahl.count, 3)
+        XCTAssertTrue(dialogue.respond(to: "der Wind").text.contains("Kleiner Tipp"))
+        XCTAssertTrue(dialogue.respond(to: "Ein Bach").text.contains("der Bach"))
         XCTAssertNil(dialogue.pendingRiddle)
     }
 
@@ -121,9 +121,9 @@ final class LocalLumiDialogueTests: XCTestCase {
     }
 
     func testEveryRiddleAcceptsItsOwnChoiceExactlyOnce() {
-        for riddle in LocalLumiDialogue.animalRiddles + LocalLumiDialogue.listeningRiddles {
-            let hits = riddle.choices.filter { choice in riddle.accepted.contains { LumiReplyGuard.fold(choice).hasPrefix($0) } }
-            XCTAssertEqual(hits.count, 1, riddle.question)
+        for riddle in LumiScript.bundled.raetsel.values.flatMap({ $0 }) {
+            let hits = riddle.auswahl.filter { choice in riddle.richtige.contains { LumiReplyGuard.fold(choice).hasPrefix($0) } }
+            XCTAssertEqual(hits.count, 1, riddle.frage)
         }
     }
 
@@ -139,8 +139,38 @@ final class LocalLumiDialogueTests: XCTestCase {
         XCTAssertNil(dialogue.pendingOffer)
     }
 
-    func testFairyTaleUsesAllThreeThings() {
-        let tale = LocalLumiDialogue.fairyTale(with: ["einen Schlüssel", "den Mond", "ein Boot"])
-        for thing in ["einen Schlüssel", "den Mond", "ein Boot"] { XCTAssertTrue(tale.contains(thing)) }
+    // MARK: - Natürliches Gespräch
+
+    func testTopicsAnswerDirectly() {
+        for (sentence, word) in [("Ich habe einen Hund", "Wuff"), ("Meine Lieblingsfarbe ist blau", "Mütze"), ("Wir haben einen Schneemann gebaut", "Schnee"),
+                                 ("Warum ist der Himmel blau?", "Sonnenlicht"), ("Morgen ist Weihnachten", "Weihnachten"), ("Wie heißt du?", "Lumi"),
+                                 ("Kannst du fliegen?", "fliegen"), ("Wie geht es dir?", "prima")] {
+            let reply = LocalLumiDialogue.reply(to: sentence)
+            XCTAssertTrue(reply.text.contains(word), "\(sentence) → \(reply.text)")
+            XCTAssertTrue(reply.isUnderstood, sentence)
+        }
+    }
+
+    func testLumiListensAndThenSuggestsSomething() {
+        var dialogue = LocalLumiDialogue()
+        let first = dialogue.respond(to: "Da war so ein komisches Dings")
+        let second = dialogue.respond(to: "Und das hat gewackelt und gewackelt")
+        XCTAssertNotEqual(first.text, second.text, "Lumi wiederholt sich nicht")
+        _ = dialogue.respond(to: "Das stand einfach so herum")
+        XCTAssertNotNil(dialogue.pendingOffer)
+    }
+
+    func testUnknownQuestionInvitesAnIdea() {
+        var dialogue = LocalLumiDialogue()
+        _ = dialogue.respond(to: "Warum wackelt das Dings so?")
+        XCTAssertTrue(dialogue.awaitsIdea)
+        XCTAssertTrue(LumiScript.bundled.variants(.praiseIdea).contains(dialogue.respond(to: "Weil jemand daran gezogen hat").text))
+    }
+
+    func testClearSentencesAreAnsweredQuicklyAndUnfinishedOnesGetTime() {
+        let dialogue = LocalLumiDialogue()
+        XCTAssertEqual(dialogue.pause(after: "Flieg in den Flüsterwald", patience: 2.5), LocalLumiDialogue.quickPause)
+        XCTAssertEqual(dialogue.pause(after: "Ich möchte einen", patience: 2.5), 2.5)
+        XCTAssertEqual(dialogue.pause(after: "Da war so ein komisches Dings", patience: 2.5), LocalLumiDialogue.calmPause)
     }
 }

@@ -18,7 +18,7 @@ enum LocalInput: Equatable, Sendable {
 final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizerDelegate {
     var onUpdate: ((RealtimeUpdate) -> Void)?
     var toolHandler: ((LumiToolCall) -> String)?
-    /// Die iPhone-Stimme liefert keinen Pegel; Lumis Schnabel plaudert dann von selbst.
+    /// Pegel der Originalaufnahmen. Die iPhone-Stimme im Experiment liefert keinen; dann plaudert der Schnabel von selbst.
     var onVoiceLevel: ((Double) -> Void)?
 
     struct Model {
@@ -34,7 +34,9 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
 
     private let input: LocalInput
     private let model: Model?
-    private let opening: String
+    private let opening: String?
+    private let script = LumiScript.bundled
+    private lazy var player = makePlayer()
     private let silenceSeconds: TimeInterval
     private let speechRate: Double
     /// Geprüfte Wissenskarten Wort für Wort sagen, statt sie das Modell umformulieren zu lassen
@@ -86,12 +88,21 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
         self.silenceSeconds = silenceSeconds
         self.speechRate = speechRate
         dialogue = LocalLumiDialogue(place: place, firstRiddle: Int.random(in: 0..<3))
-        opening = firstMessage ?? "Huhu, ich bin Lumi. Schön, dass du da bist. Was möchtest du machen?"
+        opening = firstMessage
         super.init()
         synth.delegate = self
     }
 
-    var endOfSpeechDelay: TimeInterval { silenceSeconds }
+    /// Tatsächliche Wartezeit nach dem letzten Wort (Klares beantwortet Lumi schneller)
+    private(set) var endOfSpeechDelay: TimeInterval = 0
+
+    private func makePlayer() -> LumiVoicePlayer {
+        let player = LumiVoicePlayer(speechRate: speechRate)
+        player.onStart = { [weak self] in self?.lumiBeginsToSpeak() }
+        player.onEmpty = { [weak self] in self?.finishTurnIfQuiet() }
+        player.onLevel = { [weak self] level in self?.onVoiceLevel?(level) }
+        return player
+    }
 
     // MARK: - Voraussetzungen
 
@@ -127,21 +138,29 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
             throw RealtimeFailure.localSpeechUnavailable
         }
         audioClaim = AudioSessionManager.claim()
-        let audio = AVAudioSession.sharedInstance()
+        let input = input
         do {
-            switch input {
-            case .voice: try audio.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth])
-            case .tap: try audio.setCategory(.playback, mode: .spokenAudio)
-            }
-            try audio.setActive(true)
+            // Das Umschalten des Tons dauert spürbar und würde Lumis Bewegung anhalten: nicht auf dem Hauptthread.
+            try await Task.detached(priority: .userInitiated) {
+                let audio = AVAudioSession.sharedInstance()
+                switch input {
+                case .voice: try audio.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth])
+                case .tap: try audio.setCategory(.playback, mode: .spokenAudio)
+                }
+                try audio.setActive(true)
+            }.value
         } catch {
             Self.logger.error("Ton nicht verfügbar: \(error.localizedDescription, privacy: .public)")
             throw RealtimeFailure.localSpeechUnavailable
         }
+        guard !stopped else {
+            AudioSessionManager.endConversation(claim: audioClaim)
+            return
+        }
         observeAudio()
         startLoadingModel()
         onUpdate?(.connected)
-        speakAll([opening])
+        speakAll([opening ?? dialogue.line(.greeting)])
     }
 
     func sendChildText(_ text: String) {
@@ -154,8 +173,8 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
             guard !stopped else { return }
             if case .travel = tool, feedback?.hasPrefix("Ihr fliegt jetzt") != true {
                 message = feedback?.hasPrefix("Ihr seid schon") == true
-                    ? "Da sind wir schon. Schau mal, was du hier entdecken kannst."
-                    : "Gerade können wir nicht losfliegen. Wir bleiben noch einen Moment hier."
+                    ? dialogue.line(.alreadyThere)
+                    : dialogue.line(.cannotFly)
             }
         }
         if reply.isOpen, let model, !(usesVerbatimKnowledge && reply.knowledge != nil) {
@@ -181,11 +200,11 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
             dialogue.place = place
             speakAll([place.welcome])
         case .touch(let zone):
-            speakAll([zone == .belly ? "Hihi, das kitzelt!" : "Schau mal, da draußen ist es ganz ruhig."])
+            speakAll([dialogue.line(zone == .belly ? .tickle : zone == .head ? .stroke : .window)])
         case .farewell:
             _ = toolHandler?(.triggerGoodnight)
             guard !stopped else { return }
-            speakAll(["Unsere Zeit ist für heute um. Schlaf gut."])
+            speakAll([dialogue.line(.timeUp)])
         case .world(let event):
             respond(to: event)
         }
@@ -194,22 +213,22 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
     private func respond(to event: LumiWorldEvent) {
         switch event {
         case .cloudCollected(let count):
-            speakAll([count >= 3 ? "Alle drei Wolken sind da. Die sind ja weich wie Watte." : "Da ist eine Wolke. Ganz weich."])
+            speakAll([dialogue.line(count >= 3 ? .allClouds : .cloud)])
         case .leafLifted(let frog):
-            speakAll([frog ? "Oh, ein kleiner Frosch. Quak!" : "Nur ein Wassertropfen. Wie er glitzert."])
+            speakAll([dialogue.line(frog ? .leafFrog : .leafDrop)])
         case .telescope(let animal):
-            speakAll(["Ich sehe eine Wolke. Sie sieht aus wie \(animal). Was siehst du?"])
+            speakAll([script.telescope(animal)])
         case .fairyTale(let things):
-            let tale = LocalLumiDialogue.fairyTale(with: things)
+            let tale = script.fairyTale(with: things)
             guard let model else {
-                speakAll([tale])
+                speakAll(tale)
                 return
             }
             beginTurn()
             answerFreely(
                 child: "Erzähl mir ein ruhiges kleines Märchen mit sechs bis acht kurzen Sätzen. Darin kommen vor: \(things.joined(separator: ", ")). Es soll gut ausgehen.",
                 knowledge: nil,
-                fallback: tale, limit: .story, model: model
+                fallback: tale.joined(separator: " "), limit: .story, model: model
             )
         }
     }
@@ -221,6 +240,7 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
         utterances.removeAll()
         turnIsComplete = false
         turnHasStarted = false
+        player.stop()
         if synth.isSpeaking {
             _ = synth.stopSpeaking(at: .immediate)
         }
@@ -330,14 +350,20 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
 
     /// Hängt einen Satz an die laufende Antwort an.
     private func say(_ text: String) {
-        guard !stopped else { return }
+        guard !stopped, !text.isEmpty else { return }
+        turnText = turnText.isEmpty ? text : "\(turnText) \(text)"
+        onUpdate?(.lumiText(turnText))
+        // Ohne Sprachmodell spricht Lumi immer mit ihrer Originalstimme (Tests sichern, dass jede Aufnahme da ist).
+        if model == nil {
+            if let url = LumiScript.recording(for: text), player.enqueue(url) { return }
+            Self.logger.error("Aufnahme fehlt: \(LumiScript.recordingName(for: text), privacy: .public)")
+            return
+        }
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = voice
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate * Float(0.9 * speechRate)
         utterance.pitchMultiplier = 1.08
         utterances.append(utterance)
-        turnText = turnText.isEmpty ? text : "\(turnText) \(text)"
-        onUpdate?(.lumiText(turnText))
         synth.speak(utterance)
     }
 
@@ -347,7 +373,7 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
     }
 
     private func finishTurnIfQuiet() {
-        guard !stopped, turnIsComplete, utterances.isEmpty else { return }
+        guard !stopped, turnIsComplete, utterances.isEmpty, player.isEmpty else { return }
         let turn = turnID
         turnIsComplete = false
         turnHasStarted = false
@@ -360,11 +386,15 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
         let id = ObjectIdentifier(utterance)
         Task { @MainActor [weak self] in
-            guard let self, !self.stopped, !self.turnHasStarted,
-                  self.utterances.contains(where: { ObjectIdentifier($0) == id }) else { return }
-            self.turnHasStarted = true
-            self.onUpdate?(.lumiStartedSpeaking)
+            guard let self, self.utterances.contains(where: { ObjectIdentifier($0) == id }) else { return }
+            self.lumiBeginsToSpeak()
         }
+    }
+
+    private func lumiBeginsToSpeak() {
+        guard !stopped, !turnHasStarted else { return }
+        turnHasStarted = true
+        onUpdate?(.lumiStartedSpeaking)
     }
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
@@ -397,7 +427,7 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
     }
 
     private func listen() {
-        guard !stopped, input == .voice, listeningID == nil, utterances.isEmpty else { return }
+        guard !stopped, input == .voice, listeningID == nil, utterances.isEmpty, player.isEmpty else { return }
         guard let recognizer, recognizer.supportsOnDeviceRecognition else {
             onUpdate?(.failed(.localSpeechUnavailable))
             return
@@ -452,8 +482,10 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
             lastText = text
             quickFailures = 0
             silence?.cancel()
-            silence = Task { @MainActor [weak self, silenceSeconds] in
-                try? await Task.sleep(for: .seconds(silenceSeconds))
+            let pause = dialogue.pause(after: text, patience: silenceSeconds)
+            endOfSpeechDelay = pause
+            silence = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(pause))
                 guard !Task.isCancelled else { return }
                 self?.finishListening(id)
             }

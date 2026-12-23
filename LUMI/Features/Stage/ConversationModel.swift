@@ -36,12 +36,12 @@ enum RealtimeMode: Equatable {
     /// Anzeige auf der Bühne: Wer spricht gerade, und bleibt alles auf dem Gerät?
     var badge: String {
         switch self {
-        case .live, .unavailable: "Online · ElevenLabs"
+        case .live, .unavailable: "Online"
         case .demo: "Demo"
-        case .prepared(.voice): "Offline · Vorbereitet"
-        case .prepared(.tap): "Offline · Vorbereitet · Tippen"
-        case .localModel(let id, .voice): "Offline · \(id.spec.title)"
-        case .localModel(let id, .tap): "Offline · \(id.spec.title) · Tippen"
+        case .prepared(.voice): "Offline"
+        case .prepared(.tap): "Offline · Tippen"
+        case .localModel(let id, .voice): "Experiment · \(id.spec.title)"
+        case .localModel(let id, .tap): "Experiment · \(id.spec.title) · Tippen"
         }
     }
 
@@ -323,7 +323,7 @@ final class ConversationModel {
     }
 
     private func refreshRiddle() {
-        riddleChoices = (session as? LocalLumiSession)?.dialogue.pendingRiddle?.choices ?? []
+        riddleChoices = (session as? LocalLumiSession)?.dialogue.pendingRiddle?.auswahl ?? []
     }
 
     func acknowledgeAlert() {

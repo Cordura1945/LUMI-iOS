@@ -10,6 +10,10 @@ on:
       - "tools/lumi-stimme/**"
       - ".github/workflows/lumi-stimme.yml"
   workflow_dispatch:
+    inputs:
+      freigegebene_zeichen:
+        description: So viele Zeichen darf dieser Lauf höchstens kosten (nur nötig, wenn das Guthaben nicht lesbar ist)
+        default: "0"
 
 permissions:
   contents: write
@@ -28,6 +32,7 @@ jobs:
       - name: Sätze aufnehmen
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          FREIGEGEBENE_ZEICHEN: ${{ inputs.freigegebene_zeichen }}
         run: python3 -u tools/lumi-stimme/erzeugen.py
       - name: Ablegen (auch Teilergebnisse, damit nichts doppelt bezahlt wird)
         if: always()

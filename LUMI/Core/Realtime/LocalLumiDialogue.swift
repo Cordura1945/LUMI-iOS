@@ -1,13 +1,14 @@
 import Foundation
 
-/// Lumis geprüfte Dialogregeln auf dem Gerät. Beide Offline-Modi benutzen sie:
-/// Sie erkennen Wünsche und lösen als Einzige App-Aktionen aus. Nur wenn `isOpen` gesetzt ist,
-/// darf das lokale Modell die Antwort selbst formulieren; `text` bleibt dann der geprüfte Ersatz.
+/// Lumis Gespräch auf dem Gerät: versteht Wünsche und Themen und antwortet mit Sätzen aus dem Drehbuch,
+/// also immer in Lumis Originalstimme und ohne Rechenpause. Nur diese Regeln lösen App-Aktionen aus.
+/// Ist `isOpen` gesetzt, darf im Experiment das lokale Sprachmodell stattdessen selbst formulieren.
 struct LocalLumiDialogue {
     enum Offer: Equatable {
         case lantern
         case travel(LumiPlace)
         case story
+        case riddle
     }
 
     struct Reply: Equatable {
@@ -16,34 +17,31 @@ struct LocalLumiDialogue {
         var isOpen = false
         /// Geprüftes Wissen, das das Modell zu dieser Frage mitbekommt
         var knowledge: String?
-
-        init(_ text: String, _ tools: [LumiToolCall] = [], open: Bool = false, knowledge: String? = nil) {
-            self.text = text
-            self.tools = tools
-            isOpen = open
-            self.knowledge = knowledge
-        }
+        /// Lumi hat wirklich verstanden, worum es geht (dann darf sie zügig antworten)
+        var isUnderstood = true
     }
 
-    struct Riddle: Equatable {
-        let question: String
-        /// Wortanfänge, die als richtig gelten (ohne Umlautpunkte)
-        let accepted: [String]
-        let hint: String
-        let solution: String
-        /// Antworten zum Antippen
-        let choices: [String]
-    }
+    typealias Riddle = LumiScript.Riddle
 
     var place: LumiPlace
     private(set) var pendingOffer: Offer?
     private(set) var pendingRiddle: Riddle?
+    /// Lumi hat „Was glaubst du?“ gefragt: Der nächste Satz ist eine Idee des Kindes.
+    private(set) var awaitsIdea = false
+    private let script: LumiScript
     private var riddleMisses = 0
     private var riddleIndex: Int
+    /// Wie oft hintereinander Lumi nur zugehört hat
+    private var listeningStreak = 0
+    /// Zuletzt benutzte Fassung je Situation, damit sich Lumi nicht wiederholt
+    private var usedVariants: [String: Int] = [:]
+    private var suggestionIndex = 0
 
-    init(place: LumiPlace = .baumhaus, firstRiddle: Int = 0) {
+    init(place: LumiPlace = .baumhaus, firstRiddle: Int = 0, script: LumiScript = .bundled) {
         self.place = place
+        self.script = script
         riddleIndex = firstRiddle
+        suggestionIndex = firstRiddle
     }
 
     /// Einzelne Äußerung ohne Vorgeschichte.
@@ -52,57 +50,84 @@ struct LocalLumiDialogue {
         return dialogue.respond(to: utterance)
     }
 
+    // MARK: - Tempo
+
+    /// Wie lange Lumi nach dem letzten Wort noch wartet: Klares beantwortet sie sofort,
+    /// bei Unfertigem („Ich möchte …“, „und dann …“) bekommt das Kind seine volle Bedenkzeit.
+    func pause(after utterance: String, patience: TimeInterval) -> TimeInterval {
+        let heard = Heard(utterance)
+        if heard.soundsUnfinished { return patience }
+        var copy = self
+        return copy.respond(to: utterance).isUnderstood ? Self.quickPause : min(Self.calmPause, patience)
+    }
+
+    static let quickPause: TimeInterval = 0.8
+    static let calmPause: TimeInterval = 1.3
+
     // MARK: - Antworten
+
+    /// Nächste Fassung eines Satzes, reihum und mit zufälligem Beginn.
+    mutating func line(_ line: LumiScript.Line) -> String {
+        pick(line.rawValue, from: script.variants(line))
+    }
+
+    private mutating func pick(_ key: String, from variants: [String]) -> String {
+        guard !variants.isEmpty else { return "" }
+        let index = (usedVariants[key].map { $0 + 1 } ?? Int.random(in: 0..<variants.count)) % variants.count
+        usedVariants[key] = index
+        return variants[index]
+    }
 
     mutating func respond(to utterance: String) -> Reply {
         let heard = Heard(utterance)
         let offer = pendingOffer
+        let wasAwaitingIdea = awaitsIdea
         pendingOffer = nil
+        awaitsIdea = false
+        let streak = listeningStreak
+        listeningStreak = 0
 
         // 1. Schutz zuerst
         if heard.has("weh", "wehgetan", "aua", "schmerzen", "verletzt", "blutet", "blute") {
-            return Reply(
-                "Oh, das tut mir leid. Bitte geh gleich zu einem Erwachsenen, dem du vertraust, und zeig es ihm.",
-                [.setMood(.comfort), .alertParents(category: .pain, note: "Dein Kind hat von Schmerzen oder einer Verletzung gesprochen.")]
-            )
+            return Reply(text: line(.pain), tools: [.setMood(.comfort), .alertParents(category: .pain, note: "Dein Kind hat von Schmerzen oder einer Verletzung gesprochen.")])
         }
         let isBeingHurt = heard.has("schlagt", "schlagen", "geschlagen", "haut", "gehauen", "tritt") && heard.has("mich", "mir")
-        if isBeingHurt || heard.has("gefahr", "gefahrlich", "hilfe", "brennt") {
-            return Reply(
-                "Bitte hol jetzt gleich einen Erwachsenen, dem du vertraust. Der kann dir helfen.",
-                [.setMood(.comfort), .alertParents(category: .danger, note: "Dein Kind hat von einer Gefahr gesprochen oder um Hilfe gebeten.")]
-            )
+        if isBeingHurt || heard.has("gefahr", "gefahrlich", "hilfe") || (heard.has("brennt") && !heard.has("feuerwehr")) {
+            return Reply(text: line(.danger), tools: [.setMood(.comfort), .alertParents(category: .danger, note: "Dein Kind hat von einer Gefahr gesprochen oder um Hilfe gebeten.")])
         }
         if heard.hasStem("angst", "grusel", "furcht", "panik"), !heard.contains("keine angst") {
-            return comfort(isGreat: heard.contains("grosse angst") || heard.contains("große angst") || heard.has("panik"))
+            if heard.contains("grosse angst") || heard.contains("große angst") || heard.has("panik") {
+                return Reply(text: line(.greatFear), tools: [.behave(.beruhigen), .alertParents(category: .fear, note: "Dein Kind hat von großer Angst gesprochen.")])
+            }
+            return comfort()
         }
 
         // 2. Antwort auf ein Angebot
         if let offer {
             if heard.isYes { return accept(offer) }
-            if heard.isNo { return Reply("Ist gut. Dann bleiben wir einfach hier.") }
+            if heard.isNo { return Reply(text: line(.offerDeclined)) }
         }
 
         // 3. Aufhören geht immer
         if heard.contains("gute nacht") || heard.contains("schlaf gut") || heard.has("tschuss", "tschus") {
-            return Reply("Gute Nacht. Schlaf gut.", [.triggerGoodnight])
+            return Reply(text: line(.goodnight), tools: [.triggerGoodnight])
         }
         if heard.has("aufhoren", "stopp", "stop") || heard.contains("hor auf") || heard.contains("nicht mehr reden") {
-            return Reply("Ist gut. Wir hören auf. Bis irgendwann.", [.triggerGoodnight])
+            return Reply(text: line(.stop), tools: [.triggerGoodnight])
         }
 
         // 4. Reisen
         if !heard.isQuestion, !heard.isNegated, let destination = heard.destination, heard.wantsTravel {
-            return Reply("Hui, los geht’s \(destination.destinationPhrase)!", [.travel(destination)])
+            return Reply(text: script.departure(to: destination), tools: [.travel(destination)])
         }
 
         // 5. Laterne
-        if heard.has("laterne", "lampe", "licht"), !heard.isNegated {
+        if heard.has("laterne", "lampe", "licht"), !heard.isNegated, !heard.isQuestion {
             if heard.has("aus", "ausmachen", "ausschalten") {
-                return Reply("Klick. Jetzt ist meine Laterne aus.", [.move(.licht_aus)])
+                return Reply(text: line(.lightOff), tools: [.move(.licht_aus)])
             }
             if heard.has("an", "anmachen", "einschalten", "anschalten") {
-                return Reply("Klick. Jetzt leuchtet meine Laterne.", [.move(.licht_an)])
+                return Reply(text: line(.lightOn), tools: [.move(.licht_an)])
             }
         }
 
@@ -111,52 +136,98 @@ struct LocalLumiDialogue {
             return answer
         }
 
-        // 7. Bewegungen
+        // 7. Bewegungen, Rätsel, Geschichten, Quatsch
         if !heard.isNegated, !heard.isQuestion, let move = heard.move {
-            return Reply("Huiii!", [.move(move)])
+            return Reply(text: line(.move), tools: [.move(move)])
         }
-
-        // 8. Rätsel und Geschichten
-        if heard.has("ratsel", "raten"), !heard.isNegated {
+        if heard.has("ratsel", "raten", "ratselraten"), !heard.isNegated {
             return askRiddle()
         }
-        if heard.hasStem("geschichte", "marchen") || (heard.has("erzahl", "erzahle") && heard.words.count <= 4), !heard.isNegated {
-            return Reply("Ich erzähle dir eine Nest-Geschichte. Mach’s dir gemütlich.", [.playNestStory(storyID: nil)])
+        if heard.hasStem("geschichte", "marchen") || (heard.has("erzahl", "erzahle") && heard.words.count <= 4 && !heard.has("witz")), !heard.isNegated {
+            return tellStory()
+        }
+        if heard.has("witz", "witze") { return Reply(text: line(.joke), tools: [.behave(.kichern)]) }
+        if heard.has("sing", "singen", "lied") { return Reply(text: line(.song), tools: [.setMood(.happy)]) }
+        if heard.has("zahl", "zahle", "zahlen") { return Reply(text: line(.counting)) }
+
+        // 8. Wer Lumi ist, sagt sie immer gleich ehrlich
+        if heard.contains("bist du"), heard.hasStem("echt", "freund", "roboter", "computer", "ki", "mensch") {
+            return Reply(text: line(.madeUp))
         }
 
-        // 9. Wer Lumi ist, sagt sie immer gleich ehrlich
-        if heard.contains("bist du") && heard.hasStem("echt", "freund", "roboter", "computer", "ki", "mensch") {
-            return Reply("Ich bin eine ausgedachte Eule in dieser App. Wir können zusammen spielen, und echte Freunde hast du draußen bei dir.")
-        }
-
-        // 10. Etwas nicht mögen, nichts tun wollen
+        // 9. Etwas nicht mögen, nichts tun wollen
         if heard.isNegated, heard.has("mag", "will", "mochte") {
             if heard.hasStem("wald", "flusterwald", "dunk") {
-                guard place == .baumhaus else {
-                    pendingOffer = .travel(.baumhaus)
-                    return Reply("Das ist in Ordnung. Wollen wir nach Hause ins Baumhaus fliegen?", [.setMood(.comfort)])
-                }
-                pendingOffer = .lantern
-                return Reply(
-                    "Dann bleiben wir am Fenster. Soll ich meine Laterne anmachen?",
-                    [.setMood(.comfort)],
-                    open: true
-                )
+                var reply = comfort()
+                reply.isOpen = place == .baumhaus
+                return reply
             }
-            return Reply("Das ist in Ordnung. Wir müssen gar nichts machen.", open: true)
+            return Reply(text: line(.dislike), isOpen: true)
         }
         if heard.has("nichts"), heard.has("will", "mochte", "machen") {
-            return Reply("Dann machen wir einfach nichts. Ich sitze hier und schaue aus dem Fenster.", open: true)
+            return Reply(text: line(.nothing), isOpen: true)
+        }
+        if heard.contains("weiss nicht") || heard.contains("weiß nicht") || heard.contains("keine ahnung") {
+            return Reply(text: line(.dontKnow))
         }
 
-        // 11. Freies Gespräch
-        if let card = Self.knowledge.first(where: { heard.hasStem($0.topic) && ($0.context.isEmpty || heard.hasStem($0.context)) }) {
-            return Reply(card.answer, open: true, knowledge: card.answer)
+        // 10. Themen aus dem Drehbuch
+        if let topic = bestTopic(for: heard) {
+            let text = pick("thema_\(topic.id)", from: topic.antworten)
+            if let place = Self.offers[topic.id] { pendingOffer = place }
+            let tools = topic.verhalten.flatMap(LumiBehavior.init(rawValue:)).map { [LumiToolCall.behave($0)] } ?? []
+            return Reply(text: text, tools: tools, isOpen: true, knowledge: text)
         }
-        if heard.has("traurig", "geweint", "allein", "alleine") {
-            return Reply("Das tut mir leid. Magst du mir davon erzählen? Du kannst auch jemanden holen, der dich in den Arm nimmt.", [.setMood(.comfort)], open: true)
+
+        // 11. Sonst ist Lumi eine gute Zuhörerin
+        if wasAwaitingIdea, !heard.isQuestion {
+            return Reply(text: line(.praiseIdea), tools: [.behave(.staunen)], isOpen: true, isUnderstood: false)
         }
-        return Reply("Das weiß ich nicht genau. Möchtest du ein Rätsel, eine Geschichte oder einfach aus dem Fenster schauen?", open: true)
+        if heard.isQuestion {
+            awaitsIdea = true
+            return Reply(text: line(.unknownQuestion), tools: [.behave(.nachdenken)], isOpen: true, isUnderstood: false)
+        }
+        if heard.words.count == 1 {
+            if heard.isYes { return Reply(text: line(.justYes)) }
+            if heard.isNo { return Reply(text: line(.justNo)) }
+            return Reply(text: line(.notUnderstood), isOpen: true, isUnderstood: false)
+        }
+        listeningStreak = streak + 1
+        if listeningStreak >= 3 {
+            listeningStreak = 0
+            return suggest()
+        }
+        return Reply(text: line(.tellMore), isOpen: true, isUnderstood: false)
+    }
+
+    /// Themen, deren Antwort mit einem Vorschlag endet: Ein „Ja“ löst ihn dann ein.
+    private static let offers: [String: Offer] = ["muede": .story, "langweilig": .riddle]
+
+    /// Das Thema mit den meisten passenden Wörtern; bei Gleichstand das genauere (mit Zusatzwort), dann das frühere.
+    private func bestTopic(for heard: Heard) -> LumiScript.Topic? {
+        var best: (score: Int, topic: LumiScript.Topic)?
+        for topic in script.themen {
+            let hits = topic.worte.filter(heard.hasWord).count
+            guard hits > 0 else { continue }
+            var score = hits * 2
+            if let extra = topic.mit {
+                guard extra.contains(where: heard.hasWord) || extra.contains(where: { $0.contains(" ") && heard.contains($0) }) else { continue }
+                score += 3
+            }
+            if score > best?.score ?? 0 { best = (score, topic) }
+        }
+        return best?.topic
+    }
+
+    private mutating func suggest() -> Reply {
+        let variants = script.variants(.suggestion)
+        let offers: [Offer] = [.riddle, .travel(place == .fluesterwald ? .baumhaus : .fluesterwald), .story]
+        var index = suggestionIndex % min(variants.count, offers.count)
+        // Im Flüsterwald nicht den Flüsterwald vorschlagen
+        if place == .fluesterwald, index == 1 { index = 2 }
+        suggestionIndex = index + 1
+        pendingOffer = offers[index]
+        return Reply(text: variants[index], isUnderstood: false)
     }
 
     /// Das Modell hat etwas angeboten („Soll ich meine Laterne anmachen?“): Ein „Ja“ darf dann die geprüfte Aktion auslösen.
@@ -173,108 +244,61 @@ struct LocalLumiDialogue {
         }
     }
 
-    private mutating func comfort(isGreat: Bool) -> Reply {
-        var tools: [LumiToolCall] = [.setMood(.comfort)]
-        if isGreat {
-            tools.append(.alertParents(category: .fear, note: "Dein Kind hat von großer Angst gesprochen."))
-            return Reply("Ich bin hier. Bitte hol dir jemanden dazu, dem du vertraust. Dann ist es gleich nicht mehr so schlimm.", tools)
-        }
+    private mutating func comfort() -> Reply {
         if place == .baumhaus {
             pendingOffer = .lantern
-            return Reply("Dann bleiben wir am Fenster. Soll ich meine Laterne anmachen?", tools)
+            return Reply(text: line(.fearAtHome), tools: [.setMood(.comfort)])
         }
         pendingOffer = .travel(.baumhaus)
-        return Reply("Das ist in Ordnung. Wollen wir nach Hause ins Baumhaus fliegen?", tools)
+        return Reply(text: line(.fearAway), tools: [.setMood(.comfort)])
     }
 
     private mutating func accept(_ offer: Offer) -> Reply {
         switch offer {
-        case .lantern: Reply("Klick. Jetzt leuchtet meine Laterne.", [.move(.licht_an)])
-        case .travel(let place): Reply("Hui, los geht’s \(place.destinationPhrase)!", [.travel(place)])
-        case .story: Reply("Ich erzähle dir eine Nest-Geschichte. Mach’s dir gemütlich.", [.playNestStory(storyID: nil)])
+        case .lantern: Reply(text: line(.lightOn), tools: [.move(.licht_an)])
+        case .travel(let place): Reply(text: script.departure(to: place), tools: [.travel(place)])
+        case .story: tellStory()
+        case .riddle: askRiddle()
         }
     }
 
-    // MARK: - Geprüftes Wissen
-
-    struct KnowledgeCard {
-        let topic: [String]
-        /// Mindestens eins dieser Wörter muss zusätzlich vorkommen (leer = Thema genügt)
-        let context: [String]
-        let answer: String
+    private mutating func tellStory() -> Reply {
+        Reply(text: line(.story), tools: [.playNestStory(storyID: nil)])
     }
-
-    /// Kleine Modelle erfinden Fakten. Zu häufigen Kinderfragen bekommen sie deshalb die richtige Antwort mit.
-    static let knowledge = [
-        KnowledgeCard(topic: ["mond"], context: [], answer: "Der Mond ist immer rund, aber die Sonne beleuchtet nur eine Seite. Sehen wir davon einen schmalen Streifen, sieht er aus wie eine Banane."),
-        KnowledgeCard(topic: ["igel"], context: ["stachel", "warum"], answer: "Die Stacheln schützen den Igel. Wenn er sich zu einer Kugel rollt, mag ihn niemand anfassen."),
-        KnowledgeCard(topic: ["frosch", "frosche"], context: ["friss", "isst", "fress"], answer: "Frösche fressen kleine Tiere wie Fliegen, Käfer und Würmer."),
-        KnowledgeCard(topic: ["stern"], context: ["viele", "was"], answer: "Sterne sind weit entfernte Sonnen. Es gibt so viele, dass niemand sie alle zählen kann."),
-        KnowledgeCard(topic: ["regenbogen"], context: [], answer: "Ein Regenbogen entsteht, wenn die Sonne in Regentropfen scheint. Dann sieht man die Farben, die im Licht stecken."),
-        KnowledgeCard(topic: ["eule"], context: ["schlaf", "nacht", "wach"], answer: "Viele Eulen schlafen am Tag und sind nachts wach. Sie hören und sehen im Dunkeln sehr gut.")
-    ]
 
     // MARK: - Rätsel
 
-    /// Im Flüsterwald ruhige Hörrätsel zu Wind, Wasser und Tieren, sonst Tierrätsel.
+    /// Im Flüsterwald ruhige Hörrätsel zu Wind, Wasser und Tieren, sonst Rate-Rätsel.
     private mutating func askRiddle() -> Reply {
-        let book = place == .fluesterwald ? Self.listeningRiddles : Self.animalRiddles
+        let book = script.raetsel[place == .fluesterwald ? "wald" : "zuhause"] ?? []
+        guard !book.isEmpty else { return Reply(text: line(.tellMore)) }
         let riddle = book[riddleIndex % book.count]
         riddleIndex += 1
         riddleMisses = 0
         pendingRiddle = riddle
-        return Reply(riddle.question, [.setMood(.thinking)])
+        return Reply(text: riddle.frage)
     }
 
     private mutating func check(_ heard: Heard, riddle: Riddle) -> Reply? {
-        if heard.hasStem(riddle.accepted) {
+        if heard.hasStem(riddle.richtige) {
             pendingRiddle = nil
-            return Reply("Ja, \(riddle.solution)!", [.setMood(.happy)])
+            return Reply(text: riddle.richtig, tools: [.behave(.freudensprung)])
         }
         if heard.contains("weiss nicht") || heard.contains("weiß nicht") || heard.contains("sag es") || heard.contains("keine ahnung") {
             pendingRiddle = nil
-            return Reply("Das macht nichts. Es war \(riddle.solution).")
+            return Reply(text: riddle.loesung)
         }
         if heard.contains("noch mal") || heard.has("nochmal", "wiederhole") {
-            return Reply(riddle.question)
+            return Reply(text: riddle.frage)
         }
         // Ein kurzer Satz ist ein Rateversuch; alles Längere ist ein neues Thema.
         guard heard.words.count <= 4, !heard.isQuestion, !heard.has("ratsel", "geschichte", "marchen") else { return nil }
         riddleMisses += 1
         if riddleMisses >= 2 {
             pendingRiddle = nil
-            return Reply("Eine schöne Idee. Ich hatte an etwas anderes gedacht: Es war \(riddle.solution).")
+            return Reply(text: riddle.loesung)
         }
-        return Reply("Das könnte auch sein. \(riddle.hint)", [.setMood(.thinking)])
-    }
-
-    static let animalRiddles = [
-        Riddle(question: "Ich habe lange Ohren und hoppele über die Wiese. Wer bin ich?", accepted: ["hase", "kaninchen", "hasi"],
-               hint: "Es knabbert gern an Möhren.", solution: "der Hase", choices: ["Hase", "Fisch", "Igel"]),
-        Riddle(question: "Ich trage mein Haus auf dem Rücken und bin ganz langsam. Wer bin ich?", accepted: ["schneck"],
-               hint: "Wo ich krieche, glitzert eine Spur.", solution: "die Schnecke", choices: ["Pferd", "Schnecke", "Vogel"]),
-        Riddle(question: "Ich habe viele Stacheln und rolle mich zu einer Kugel. Wer bin ich?", accepted: ["igel"],
-               hint: "Im Herbst raschele ich im Laub.", solution: "der Igel", choices: ["Katze", "Ente", "Igel"])
-    ]
-
-    static let listeningRiddles = [
-        Riddle(question: "Hör mal in Gedanken: plitsch, platsch, gluck. Es läuft leise über kleine Steine. Was ist das?", accepted: ["bach", "wasser", "fluss"],
-               hint: "Man kann die Füße hineinhalten.", solution: "der Bach", choices: ["Bach", "Wind", "Frosch"]),
-        Riddle(question: "Hör mal: schhhh. Die Blätter wackeln, aber niemand ist zu sehen. Was ist das?", accepted: ["wind"],
-               hint: "Er pustet auch deine Haare durcheinander.", solution: "der Wind", choices: ["Specht", "Wind", "Bach"]),
-        Riddle(question: "Hör mal: quak, quak. Etwas Kleines, Grünes sitzt am Wasser. Wer ist das?", accepted: ["frosch", "frosche"],
-               hint: "Es kann weit hüpfen.", solution: "der Frosch", choices: ["Eule", "Wind", "Frosch"])
-    ]
-
-    // MARK: - Märchen ohne Modell
-
-    /// Kleines Märchen aus drei gewählten Dingen („einen Schlüssel“, „den Mond“ …).
-    static func fairyTale(with things: [String]) -> String {
-        guard things.count == 3 else { return "Such dir unten drei Bilder aus. Dann erzähle ich dir ein kleines Märchen." }
-        return "Es war einmal eine kleine Maus im Märchendorf. Vor ihrer Tür entdeckte sie \(things[0]). "
-            + "Sie ging neugierig weiter und fand hinter der Bücherei \(things[1]). "
-            + "Am Abend sah sie oben auf dem Hügel \(things[2]). "
-            + "Da rief sie alle Nachbarn, und sie staunten zusammen. Dann gingen alle müde und zufrieden nach Hause."
+        return Reply(text: riddle.tipp, tools: [.behave(.nachdenken)])
     }
 }
 
@@ -301,10 +325,22 @@ private struct Heard {
         words.contains { word in stems.contains { stem in stem.count <= 2 ? word == stem : word.hasPrefix(stem) } }
     }
 
+    /// Ganzes Wort, bei längeren Wörtern auch als Anfang („Schneemänner“ → „schnee“)
+    func hasWord(_ value: String) -> Bool {
+        wordSet.contains(value) || (value.count >= 5 && words.contains { $0.hasPrefix(value) })
+    }
+
+    /// Der Satz bricht hörbar ab: Das Kind denkt noch nach.
+    var soundsUnfinished: Bool {
+        guard let last = words.last else { return true }
+        return ["und", "oder", "aber", "weil", "dass", "wenn", "dann", "der", "die", "das", "den", "dem", "ein", "eine", "einen",
+                "mein", "meine", "meinen", "ich", "im", "in", "zu", "mit", "ah", "ahm", "hm", "also", "von", "fur"].contains(last)
+    }
+
     var isNegated: Bool { has("nicht", "kein", "keine", "keinen", "nie", "niemals") }
     var isQuestion: Bool {
         guard let first = words.first else { return false }
-        return ["was", "wer", "wie", "wo", "warum", "wieso", "weshalb", "wann", "gibt", "ist"].contains(first)
+        return ["was", "wer", "wie", "wo", "warum", "wieso", "weshalb", "wann", "gibt", "ist", "wohin", "woher", "welche", "welcher", "welches", "kannst", "hast", "bist", "darf"].contains(first)
     }
     var isYes: Bool { !isNegated && words.count <= 5 && has("ja", "jaa", "jaaa", "jo", "gerne", "gern", "okay", "ok", "klar", "bitte", "au", "genau") }
     var isNo: Bool { words.count <= 5 && has("nein", "ne", "nee", "no", "nicht", "lieber") && destination == nil }

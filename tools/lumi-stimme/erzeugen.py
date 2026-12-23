@@ -3,7 +3,9 @@
 
 Läuft nur im Workflow „Lumis Offline-Stimme aufnehmen“. Verschickt werden ausschließlich die Texte aus
 LUMI/Resources/Stimme/lumi_stimme.json, nie Kinderdaten. Vorhandene Aufnahmen werden nicht neu erzeugt.
-Kostenbremse: Braucht ein Lauf mehr als 30 % des Restguthabens, bricht er vorher ab.
+Kostenbremse: Braucht ein Lauf mehr als 30 % des Restguthabens, bricht er vorher ab. Lässt sich das Guthaben
+nicht lesen (dem Schlüssel fehlt das Recht user_read), bricht er ebenfalls ab. Dann muss Hans die Zeichenzahl
+ausdrücklich freigeben: Workflow von Hand starten und „freigegebene_zeichen“ ausfüllen.
 """
 import array
 import json
@@ -91,6 +93,7 @@ def main():
     zeichen = sum(map(len, fehlend))
     print(f"{len(saetze)} Sätze, davon {len(fehlend)} neu ({zeichen} Zeichen)")
     if fehlend:
+        freigabe = int(os.environ.get("FREIGEGEBENE_ZEICHEN") or 0)
         try:
             abo = json.loads(anfrage("/v1/user/subscription"))
             rest = abo["character_limit"] - abo["character_count"]
@@ -100,7 +103,10 @@ def main():
                 print(f"::error::Kostenbremse: Bedarf über {HOECHSTANTEIL:.0%} des Restguthabens. Nichts erzeugt.")
                 return 1
         except RuntimeError as fehler:
-            print(f"::warning::Guthaben nicht lesbar ({fehler})")
+            if freigabe < zeichen:
+                print(f"::error::Guthaben nicht lesbar und keine ausreichende Freigabe ({freigabe} von {zeichen} Zeichen). Nichts erzeugt. {fehler}")
+                return 1
+            print(f"Guthaben nicht lesbar, aber {freigabe} Zeichen sind freigegeben")
         modell = AGENTENMODELL
         try:
             sprechen("Huhu!", modell)

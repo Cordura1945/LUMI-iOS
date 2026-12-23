@@ -34,10 +34,17 @@ struct IntroView: View {
     @State private var isLumiVisible = true
     @State private var isTraveling = false
     @State private var tourTask: Task<Void, Never>?
+    /// Das Kind hat schon getippt, während die 3D-Lumi noch lädt: Sie wacht auf, sobald sie da ist.
+    @State private var wakeIsWaiting = false
 
     /// Lumi ist wach und hat sich fertig vorgestellt: Jetzt darf das Gespräch beginnen.
     private var isReadyToTalk: Bool {
         step == .awake && engine.hasFinishedOneShot
+    }
+
+    /// Die 3D-Lumi ist geladen und schläft sichtbar (oder es gibt keine, dann übernimmt der Rückfall).
+    private var isFigureReady: Bool {
+        activeFigure3D?.isShown ?? true
     }
 
     var body: some View {
@@ -94,8 +101,9 @@ struct IntroView: View {
                     TreeHouseSleepCaption {
                         handleTap()
                     }
-                    .opacity(step.sleepTextOpacity)
-                    .allowsHitTesting(step == .sleeping)
+                    .opacity(wakeIsWaiting ? 0 : step.sleepTextOpacity)
+                    .animation(.easeOut(duration: 0.4), value: wakeIsWaiting)
+                    .allowsHitTesting(step == .sleeping && !wakeIsWaiting)
                 } else {
                     NightSkyBackground(starVisibility: step.starVisibility)
                         .ignoresSafeArea()
@@ -179,6 +187,16 @@ struct IntroView: View {
             }
             beginTalkingIfReady()
             startDebugTourIfRequested()
+        }
+        .onChange(of: isFigureReady) { _, isReady in
+            guard isReady, wakeIsWaiting else { return }
+            Task { @MainActor in
+                // Erst die weiche Überblendung vom Standbild abwarten, dann öffnet Lumi die Augen.
+                try? await Task.sleep(for: .milliseconds(500))
+                guard wakeIsWaiting else { return }
+                wakeIsWaiting = false
+                wake()
+            }
         }
         .onChange(of: isReadyToTalk) { _, _ in
             beginTalkingIfReady()
@@ -553,7 +571,13 @@ struct IntroView: View {
     private func handleTap() {
         switch step {
         case .sleeping:
-            wake()
+            if isFigureReady {
+                wake()
+            } else if !wakeIsWaiting {
+                // Vorher sprang Lumi vom Schlafbild direkt in die wache Figur.
+                wakeIsWaiting = true
+                UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+            }
         case .glowing, .blooming, .revealing:
             // Ungeduldige Kinder: Sequenz sofort beenden, Lumi stellt sich gleich vor.
             wakeTask?.cancel()
@@ -580,6 +604,7 @@ struct IntroView: View {
     /// wenn das Licht sich gelegt hat (siehe `WakeTimeline.eyesClosedHoldInClip`).
     private func wake() {
         guard step == .sleeping else { return }
+        wakeIsWaiting = false
         wokeInDaylight = TreeHouse.isDaytimeNow
         coordinator.isLumiAwake = true
         engine.wakeUp()
@@ -650,6 +675,7 @@ struct IntroView: View {
 
     /// Unsichtbares Eltern-Feld: Gespräch oder Geschichte enden, Lumi schläft, dann kommt die Rechenaufgabe.
     private func openParentArea() {
+        wakeIsWaiting = false
         stopAwakeModel()
         coordinator.isLumiAwake = false
         coordinator.open(.parentalGate)

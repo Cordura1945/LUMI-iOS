@@ -1,55 +1,45 @@
 import SwiftUI
 
-/// Kleine Anzeige oben links: welche Gesprächsart läuft, ob das Mikrofon offen ist, und jederzeit „Pause“.
-/// Nur in dieser Testversion ständig sichtbar.
+/// Unauffällig oben links: Mikrofon offen oder zu, und jederzeit „Pause“. Bilder statt Wörter, denn Kinder lesen noch nicht.
+/// Darunter klein für Erwachsene, ob Lumi gerade offline oder online spricht.
 struct TalkStatusPill: View {
     let model: AwakeLumiModel
     let onStop: () -> Void
 
     var body: some View {
         if model.mode == .talking, let conversation = model.conversation {
-            VStack(alignment: .leading, spacing: 8) {
-                TalkModeBadge(text: conversation.mode.badge, isOnline: conversation.mode.isOnline)
-
+            VStack(alignment: .leading, spacing: 6) {
                 Button(action: onStop) {
-                    HStack(spacing: 10) {
-                        Image(systemName: conversation.isMicrophoneOpen ? "mic.fill" : "mic.slash.fill")
-                            .font(.system(size: 20, weight: .bold))
-                            .foregroundStyle(conversation.isMicrophoneOpen ? LumiColor.lumiGold : .white.opacity(0.7))
+                    HStack(spacing: 14) {
+                        Image(systemName: symbol(conversation))
+                            .font(.system(size: 21, weight: .bold))
+                            .foregroundStyle(conversation.isMicrophoneOpen ? LumiColor.lumiGold : .white.opacity(0.75))
+                            .contentTransition(.symbolEffect(.replace))
                             .frame(width: 26)
-                        Text(statusText(conversation))
-                            .font(LumiFont.nunito(16, weight: .bold))
-                            .foregroundStyle(.white)
                         Image(systemName: "pause.fill")
-                            .font(.system(size: 16, weight: .bold))
+                            .font(.system(size: 18, weight: .bold))
                             .foregroundStyle(.white.opacity(0.85))
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, 18)
                     .frame(minHeight: LumiMetrics.minTouchTarget)
-                    .background(LumiColor.nightSkyDeep.opacity(0.62), in: Capsule())
-                    .overlay(Capsule().stroke(conversation.isMicrophoneOpen ? LumiColor.lumiGold : .white.opacity(0.25), lineWidth: 1.5))
+                    .background(LumiColor.nightSkyDeep.opacity(0.5), in: Capsule())
+                    .overlay(Capsule().stroke(conversation.isMicrophoneOpen ? LumiColor.lumiGold : .white.opacity(0.2), lineWidth: 1.5))
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(statusText(conversation)). Mikrofon \(conversation.isMicrophoneOpen ? "an" : "aus")")
+                .animation(.easeInOut(duration: 0.25), value: conversation.isMicrophoneOpen)
+                .accessibilityLabel(conversation.isMicrophoneOpen ? "Lumi hört zu, Mikrofon an" : "Mikrofon aus")
                 .accessibilityHint("Beendet das Gespräch")
+
+                TalkModeBadge(text: conversation.mode.badge, isOnline: conversation.mode.isOnline)
             }
         }
     }
 
-    private func statusText(_ conversation: ConversationModel) -> String {
-        switch conversation.phase {
-        case .preparing, .connecting: return "Gleich"
-        default: break
-        }
-        switch conversation.activity {
-        case .lumiThinking: return "Lumi überlegt"
-        case .lumiSpeaking: return "Lumi spricht"
-        case .childSpeaking, .listening:
-            if conversation.mode.usesTapInput { return "Tipp etwas an" }
-            if case .demo = conversation.mode { return "Demo ohne Mikrofon" }
-            return conversation.isMicrophoneOpen ? "Lumi hört zu" : "Gleich"
-        }
+    private func symbol(_ conversation: ConversationModel) -> String {
+        if conversation.isMicrophoneOpen { return "mic.fill" }
+        if conversation.mode.usesTapInput { return "hand.tap.fill" }
+        return conversation.activity == .lumiThinking ? "ellipsis" : "speaker.wave.2.fill"
     }
 }
 
@@ -60,10 +50,10 @@ struct TalkModeBadge: View {
 
     var body: some View {
         Label(text, systemImage: isOnline ? "wifi" : "iphone")
-            .font(LumiFont.nunito(13, weight: .bold))
-            .foregroundStyle(isOnline ? LumiColor.nightSkyDeep : .white)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
+            .font(LumiFont.nunito(12, weight: .bold))
+            .foregroundStyle(isOnline ? LumiColor.nightSkyDeep : .white.opacity(0.85))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
             .background(isOnline ? LumiColor.lumiAmber : LumiColor.nightSkyDeep.opacity(0.62), in: Capsule())
             .accessibilityLabel("Gesprächsart: \(text)")
     }

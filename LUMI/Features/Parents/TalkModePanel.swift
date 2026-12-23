@@ -62,7 +62,7 @@ struct TalkModePanel: View {
     }
 
     private var activeTitle: String {
-        store.mode == .localModel ? "Offline, \(store.modelID.spec.title)" : store.mode.title
+        store.mode == .localModel ? "Experiment, \(store.modelID.spec.title)" : store.mode.title
     }
 
     // MARK: - Modus
@@ -205,7 +205,7 @@ struct TalkModePanel: View {
             if store.mode == .localModel {
                 readiness("Modell geladen und geprüft", library.readyURL(store.modelID) != nil)
             }
-            note("Stimme: \(voiceName ?? "wird gesucht"). Bessere Stimmen gibt es in den iPhone-Einstellungen unter Bedienungshilfen, Gesprochene Inhalte, Stimmen.")
+            if store.mode == .localModel { note("Stimme: \(voiceName ?? "wird gesucht"). Bessere Stimmen gibt es in den iPhone-Einstellungen unter Bedienungshilfen, Gesprochene Inhalte, Stimmen.") }
         }
     }
 
@@ -258,7 +258,7 @@ struct TalkModePanel: View {
                     if let action = row.action {
                         note("App-Aktion: \(action)")
                     }
-                    note("Vorbereitet: \(row.prepared)")
+                    note("Lumi offline: \(row.prepared)")
                     if let model = row.model {
                         note("Modell: \(model)")
                         if let seconds = row.firstSentenceSeconds {

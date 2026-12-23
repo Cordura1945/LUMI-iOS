@@ -48,6 +48,8 @@ struct LUMIApp: App {
 struct RootView: View {
     @Environment(AppCoordinator.self) private var coordinator
     @Environment(\.scenePhase) private var scenePhase
+    /// Der Startbildschirm geht weich ins Baumhaus über, statt hart umzuspringen.
+    @State private var coversStart = true
 
     var body: some View {
         @Bindable var coordinator = coordinator
@@ -61,6 +63,19 @@ struct RootView: View {
                 }
         }
         .tint(LumiColor.lumiGold)
+        .background(Color("StartNacht").ignoresSafeArea())
+        .overlay {
+            Color("StartNacht")
+                .ignoresSafeArea()
+                .opacity(coversStart ? 1 : 0)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+        .task {
+            // Einen Moment warten, bis das große Bild vom Baumhaus gezeichnet ist
+            try? await Task.sleep(for: .milliseconds(120))
+            withAnimation(.easeOut(duration: 0.7)) { coversStart = false }
+        }
         .onChange(of: scenePhase) { _, newPhase in
             // Elternbereich schließt sich, sobald die App in den Hintergrund geht.
             if newPhase == .background {

@@ -95,6 +95,11 @@ final class TalkModeTests: XCTestCase {
         XCTAssertTrue(RealtimeMode.resolve(store: store).isOnline)
     }
 
+    func testOldChoiceOfTheLanguageModelStartsWithTheOriginalVoice() {
+        defaults.set("local_model", forKey: "lumi.talkMode")
+        XCTAssertEqual(TalkModeStore(defaults: defaults).mode, .prepared)
+    }
+
     // MARK: - Fehlendes Modell
 
     func testMissingModelIsShownAndTappingContinuesOffline() async throws {
