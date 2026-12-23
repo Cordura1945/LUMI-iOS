@@ -181,98 +181,141 @@ struct LumiWorldBackdrop: View {
     }
 }
 
-/// Startbildschirm im Baumhaus: „Reden“ groß, „Spielen“ und „Lernen“ kleiner.
+/// Startbildschirm im Baumhaus: Eine Laterne zum Reden, und auf der Bank stehen Reisebilder der vier Welten.
+/// Ein Tipp genügt, und Lumi fliegt los. Die Bilder erklären sich auch Kindern, die noch nicht lesen.
 struct LumiHomeMenu: View {
-    /// Ein Gespräch läuft schon: dann kein „Reden“-Knopf
+    /// Ein Gespräch läuft: Dann macht die Laterne Pause.
     let isTalking: Bool
+    /// Die Tippleiste braucht den Platz der Laterne.
+    var showsLantern = true
+    let night: Double
     let onTalk: () -> Void
-    let onPick: (LumiPlace.Group) -> Void
+    let onPause: () -> Void
+    let onTravel: (LumiPlace) -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var breathes = false
+    @State private var taps = 0
+
+    static let destinations: [(place: LumiPlace, label: String)] = [
+        (.wolkenland, "Wolken"), (.fluesterwald, "Wald"), (.maerchendorf, "Dorf"), (.geheimesBaumhaus, "Versteck")
+    ]
 
     var body: some View {
-        VStack(spacing: 14) {
-            Spacer()
-            if !isTalking {
-                GlowingGlassButton(
-                    title: "Reden",
-                    systemImage: "mic.fill",
-                    accessibilityHint: "Lumi hört dir zu und spricht mit dir.",
-                    action: onTalk
-                )
-                .frame(maxWidth: 300)
+        GeometryReader { geometry in
+            // Maße der gemalten Teile in Bildpunkten einer 1170 Punkte breiten Kulisse
+            let unit = min(geometry.size.width, 520) / 1170
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                if showsLantern {
+                    lantern(unit: unit * (geometry.size.height < 660 ? 0.8 : 1))
+                        .padding(.bottom, 4)
+                }
+                bench(unit: unit)
             }
-            HStack(spacing: 14) {
-                GlowingGlassButton(
-                    title: "Spielen",
-                    systemImage: "cloud.sun.fill",
-                    size: .secondary,
-                    accessibilityHint: "Zeigt Wolkenland und das geheime Baumhaus.",
-                    action: { onPick(.play) }
-                )
-                GlowingGlassButton(
-                    title: "Lernen",
-                    systemImage: "book.fill",
-                    size: .secondary,
-                    accessibilityHint: "Zeigt Flüsterwald und Märchendorf.",
-                    action: { onPick(.learn) }
-                )
-            }
-            .frame(maxWidth: 360)
+            .frame(width: geometry.size.width, height: geometry.size.height)
         }
-        .padding(.horizontal, LumiMetrics.screenPadding)
-        .padding(.bottom, 36)
+        .sensoryFeedback(.impact(weight: .light), trigger: taps)
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true)) { breathes = true }
+        }
+    }
+
+    private func lantern(unit: CGFloat) -> some View {
+        Button {
+            taps += 1
+            if isTalking { onPause() } else { onTalk() }
+        } label: {
+            Image("Redelaterne")
+                .resizable()
+                .frame(width: 340 * unit, height: 358 * unit)
+                .overlay {
+                    VStack(spacing: 2) {
+                        Image(systemName: isTalking ? "pause.fill" : "mic.fill")
+                            .font(.system(size: 92 * unit, weight: .bold))
+                        Text(isTalking ? "Pause" : "Reden")
+                            .font(LumiFont.nunito(52 * unit, weight: .heavy, relativeTo: .title3))
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
+                    .foregroundStyle(Color(hex: 0x6B3A17))
+                    .offset(y: 8 * unit)
+                }
+                .background {
+                    Image("RedelaterneLicht")
+                        .resizable()
+                        .frame(width: 660 * unit, height: 660 * unit)
+                        .opacity((0.35 + 0.65 * night) * (isTalking || breathes ? 1 : 0.6))
+                        .allowsHitTesting(false)
+                }
+                .scaleEffect(breathes ? 1.015 : 0.99, anchor: .bottom)
+        }
+        .buttonStyle(PressedPictureStyle())
+        .accessibilityLabel(isTalking ? "Gespräch pausieren" : "Mit Lumi reden")
+        .accessibilityHint(isTalking ? "" : "Lumi hört dir zu und spricht mit dir.")
+    }
+
+    private func bench(unit: CGFloat) -> some View {
+        ZStack(alignment: .bottom) {
+            Image("Bank")
+                .resizable()
+                .frame(width: 1110 * unit, height: 150 * unit)
+                .colorMultiply(Color(red: 1 - 0.38 * night, green: 1 - 0.34 * night, blue: 1 - 0.2 * night))
+                .accessibilityHidden(true)
+            HStack(spacing: 8 * unit) {
+                ForEach(Self.destinations.indices, id: \.self) { index in
+                    let destination = Self.destinations[index]
+                    Button {
+                        taps += 1
+                        LumiSounds.shared.play(.wusch, volume: 0.35)
+                        onTravel(destination.place)
+                    } label: {
+                        VStack(spacing: 0) {
+                            picture(of: destination.place, unit: unit)
+                            Text(destination.label)
+                                .font(LumiFont.nunito(max(46 * unit, 14), weight: .heavy, relativeTo: .subheadline))
+                                .foregroundStyle(Color(hex: 0xFFF0D6))
+                                .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                                .frame(height: 96 * unit)
+                                .padding(.bottom, 46 * unit)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressedPictureStyle())
+                    .accessibilityLabel("\(destination.place.title): \(destination.place.subtitle)")
+                    .accessibilityHint("Lumi fliegt mit dir dorthin.")
+                }
+            }
+        }
+    }
+
+    private func picture(of place: LumiPlace, unit: CGFloat) -> some View {
+        let inner = 214 * unit
+        return Image(place.imageName)
+            .resizable()
+            .frame(width: inner, height: inner * 2535 / 1170)
+            .offset(y: inner * 0.233)
+            .frame(width: inner, height: inner)
+            .clipShape(Circle())
+            .overlay {
+                Image("Bilderrahmen")
+                    .resizable()
+                    .frame(width: 270 * unit, height: 270 * unit)
+                    .colorMultiply(Color(red: 1 - 0.38 * night, green: 1 - 0.34 * night, blue: 1 - 0.2 * night))
+            }
+            .frame(width: 270 * unit, height: 262 * unit)
     }
 }
 
-/// Große Bildkarten der Welten zur Auswahl.
-struct LumiWorldPicker: View {
-    let group: LumiPlace.Group
-    let onChoose: (LumiPlace) -> Void
-    let onClose: () -> Void
-
-    var body: some View {
-        ZStack {
-            LumiColor.nightSkyDeep.opacity(0.55)
-                .ignoresSafeArea()
-                .onTapGesture(perform: onClose)
-                .accessibilityHidden(true)
-            VStack(spacing: 16) {
-                Text(group == .play ? "Wohin fliegen wir?" : "Was möchtest du lernen?")
-                    .font(LumiFont.fraunces(28, relativeTo: .title1))
-                    .foregroundStyle(LumiColor.lumiGold)
-                    .multilineTextAlignment(.center)
-                ForEach(LumiPlace.places(in: group)) { place in
-                    Button {
-                        onChoose(place)
-                    } label: {
-                        ZStack(alignment: .bottomLeading) {
-                            Image(place.imageName)
-                                .resizable()
-                                .scaledToFill()
-                                .frame(height: 170)
-                                .frame(maxWidth: .infinity)
-                                .clipped()
-                            LinearGradient(colors: [.clear, LumiColor.nightSkyDeep.opacity(0.8)], startPoint: .center, endPoint: .bottom)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(place.title)
-                                    .font(LumiFont.fraunces(24, relativeTo: .title2))
-                                    .foregroundStyle(.white)
-                                Text(place.subtitle)
-                                    .font(LumiFont.nunito(15, weight: .semibold, relativeTo: .subheadline))
-                                    .foregroundStyle(LumiColor.lumiGold)
-                            }
-                            .padding(14)
-                        }
-                        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(LumiColor.lumiGold.opacity(0.5), lineWidth: 1.5))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(place.title): \(place.subtitle)")
-                }
-                GlowingGlassButton(title: "Zurück", systemImage: "xmark", size: .secondary, action: onClose)
-                    .frame(maxWidth: 220)
-            }
-            .padding(.horizontal, 28)
-        }
+/// Gemalte Knöpfe geben beim Drücken weich nach.
+struct PressedPictureStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+            .animation(.spring(duration: 0.3, bounce: 0.4), value: configuration.isPressed)
     }
 }
 

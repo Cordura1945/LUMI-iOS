@@ -105,6 +105,17 @@ enum DebugLaunchOptions {
         return arguments[flagIndex + 1] == "1"
     }
 
+    /// Ein anderer Tag für Jahreszeiten und Feste: `-LUMIDate 2026-04-05`.
+    static var forcedDate: Date? {
+        guard
+            let flagIndex = arguments.firstIndex(of: "-LUMIDate"),
+            arguments.indices.contains(flagIndex + 1)
+        else { return nil }
+        let parts = arguments[flagIndex + 1].split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        return Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
+    }
+
     /// Spielwelt beim Start für Screenshots: `-LUMIPlace wolkenland|fluesterwald|maerchendorf|geheimes_baumhaus`.
     static var forcedPlace: LumiPlace? {
         guard

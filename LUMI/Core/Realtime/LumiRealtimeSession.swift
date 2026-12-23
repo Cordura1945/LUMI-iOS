@@ -47,6 +47,8 @@ struct LumiNote: Equatable {
         case arrival(LumiPlace)
         case world(LumiWorldEvent)
         case touch(LumiTouchZone)
+        /// Etwas im Zimmer oder Spiel: genau diesen Satz (offline als Aufnahme)
+        case say(String)
         case farewell
     }
 

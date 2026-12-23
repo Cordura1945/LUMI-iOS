@@ -1414,6 +1414,37 @@ function start(){
  scene.add(pivot);pivot.add(owl.root);owl.root.position.y=-169;
  let w=0,h=0,scale=0,raf=0,paused=false,lost=false,then=0,previous='',drag=null;
  let shadow=options.get('shadow')!=='0',interactive=options.get('touch')!=='0';
+ // Festmützen: gleiche Strickmütze, andere Wolle. Bund und Bommel sind eigene Farbflächen.
+ const hats={
+  weihnacht:{cap:[0xb4262d],hem:0xf4ecdc,bob:0xf7f1e4},
+  silvester:{cap:[0x26325c],hem:0xe3b34c,bob:0xf0c65e},
+  fasching:{cap:[0xd9604f,0xe9b04a,0x7fae6d,0x5b93b8,0x9a77b5],hem:0xf4ecdc,bob:0xe9b04a},
+  fruehling:{cap:[0x7fa671],hem:0xf4ecdc,bob:0xf0cf6a}
+ };
+ const wool=[];
+ owl.root.getObjectByName('Cap').traverse(m=>{
+  const color=m.isMesh&&m.geometry.attributes.color;if(!color)return;
+  const uv=m.geometry.attributes.uv,n=color.count;let hemFrom=n;
+  if(m.name==='RibbedKnit')for(let i=1;i<n;i++)if(uv.getY(i)<uv.getY(i-1)-.5){hemFrom=i;break}
+  let sum=0;const light=new Float32Array(n);
+  for(let i=0;i<n;i++)sum+=light[i]=.2126*color.getX(i)+.7152*color.getY(i)+.0722*color.getZ(i);
+  wool.push({m,color,uv,hemFrom,light,mean:sum/n,own:color.array.slice(),bob:['Knot','Fluff'].includes(m.name)})
+ });
+ let hat='';
+ function setHat(kind){
+  const look=hats[kind];if(kind&&!look)return false;
+  hat=kind;
+  for(const w of wool){
+   if(!look){w.color.array.set(w.own);w.color.needsUpdate=true;continue}
+   const cap=look.cap.map(h=>new T.Color(h)),hem=new T.Color(look.hem),bob=new T.Color(look.bob);
+   for(let i=0;i<w.color.count;i++){
+    const base=w.bob?bob:i>=w.hemFrom?hem:cap[Math.floor(w.uv.getX(i)*cap.length*2)%cap.length],k=Math.min(1.35,(w.light[i]/w.mean)**.8);
+    w.color.setXYZ(i,Math.min(1,base.r*k),Math.min(1,base.g*k),Math.min(1,base.b*k))
+   }
+   w.color.needsUpdate=true
+  }
+  return true
+ }
  const actions=new Set(Object.keys(labels).filter(k=>!['turn','route','pursue','approach'].includes(k)));
  const status=()=>({version:8,ready:!lost&&!shaderError,active:c.active,busy:c.busy,
   emotion:c.emotion,blend:c.blend,intensity:c.intensity,airborne:c.airborne,asleep:c.asleep,lamp:c.lamp,paused,compact});
@@ -1556,6 +1587,7 @@ function start(){
   lamp:level=>{if(!Number.isFinite(level))return false;c.lamp=Math.max(0,Math.min(1,level));return true},
   night:on=>{c.night=Boolean(on);return true},
   shadow:on=>{shadow=Boolean(on);return true},
+  hat:kind=>setHat(typeof kind==='string'?kind:''),
   interactive:on=>{interactive=Boolean(on);drag=null;return true},
   // Berührung von der App (die WebView selbst nimmt keine Touches an): phase down|move|up|cancel, x/y in CSS-Pixeln
   touch:(phase,x,y)=>{if(phase==='cancel'){drag=null;return true}const f={down:canvas.onpointerdown,move:canvas.onpointermove,up:canvas.onpointerup}[phase];if(!f||!Number.isFinite(x)||!Number.isFinite(y))return false;f({clientX:x,clientY:y,pointerId:1,button:0,forwarded:true});return true},

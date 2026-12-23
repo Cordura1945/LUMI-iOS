@@ -17,8 +17,8 @@ final class LumiOpeningTests: XCTestCase {
 
     func testFilmsAndMelodiesAreInTheApp() async throws {
         for introduces in [true, false] {
-            for daytime in [true, false] {
-                let name = LumiOpening.filmName(daytime: daytime, introduces: introduces)
+            for (daytime, season) in [(true, LumiSeason.winter), (false, .winter), (true, .weihnachten), (false, .weihnachten)] {
+                let name = LumiOpening.filmName(daytime: daytime, introduces: introduces, season: season)
                 let url = try XCTUnwrap(Bundle.main.url(forResource: name, withExtension: "mp4"), name)
                 let duration = try await AVURLAsset(url: url).load(.duration).seconds
                 XCTAssertEqual(duration, LumiOpening.filmSeconds(introduces: introduces), accuracy: 0.1)
@@ -48,12 +48,12 @@ final class LumiOpeningTests: XCTestCase {
         XCTAssertEqual(LumiOpening.filmSentence(introduces: false, childName: "Mia"), "Huhu, Mia!")
 
         let defaults = try freshDefaults()
-        let first = LumiStartGreeting.sentencesAfterLanding(try opening(introduces: true), defaults: defaults)
-        XCTAssertEqual(first.count, 3)
+        let first = LumiStartGreeting.sentencesAfterLanding(try opening(introduces: true), season: .winter, defaults: defaults)
+        XCTAssertEqual(first.count, 4, "Hallo, Jahreszeit, Zuhause, Mütze")
         XCTAssertEqual(first.first, "Huhu, Mia!")
         XCTAssertTrue(defaults.bool(forKey: LumiStartGreeting.introducedKey))
 
-        let facts = try (0..<4).flatMap { _ in LumiStartGreeting.sentencesAfterLanding(try opening(), defaults: defaults) }
+        let facts = try (0..<4).flatMap { _ in LumiStartGreeting.sentencesAfterLanding(try opening(), season: .winter, defaults: defaults) }
         XCTAssertEqual(Set(facts).count, 4, "Jedes Mal etwas anderes")
         for sentence in first + facts + LumiScript.bundled.aboutLumi {
             XCTAssertNotNil(LumiScript.recording(for: sentence), sentence)
@@ -65,7 +65,7 @@ final class LumiOpeningTests: XCTestCase {
         let opening = try opening(introduces: true)
         opening.skip()
         let defaults = try freshDefaults()
-        XCTAssertEqual(LumiStartGreeting.sentencesAfterLanding(opening, defaults: defaults), ["Huhu, Mia!"])
+        XCTAssertEqual(LumiStartGreeting.sentencesAfterLanding(opening, season: .winter, defaults: defaults), ["Huhu, Mia!"])
         XCTAssertFalse(defaults.bool(forKey: LumiStartGreeting.introducedKey), "Die Vorstellung kommt beim nächsten Start noch einmal")
     }
 }

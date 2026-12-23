@@ -24,8 +24,10 @@ struct IntroView: View {
     @State private var weather = DebugLaunchOptions.forcedWeather ?? TreeHouseWeather.of(.now)
     /// Wo Lumi gerade ist: Baumhaus oder eine der vier Spielwelten
     @State private var place: LumiPlace = DebugLaunchOptions.forcedPlace ?? .baumhaus
-    /// Offene Weltauswahl („Spielen“ oder „Lernen“)
-    @State private var picker: LumiPlace.Group?
+    /// Jahreszeit und Feste: Schmuck, Mütze, Gruß
+    @State private var season = LumiSeason.today
+    @State private var room = LumiRoomModel()
+    @State private var shelf = LumiShelf()
     @State private var travelTask: Task<Void, Never>?
     @State private var idleSleepTask: Task<Void, Never>?
     /// Reise zwischen den Welten: wo Lumi gerade fliegt
@@ -68,8 +70,12 @@ struct IntroView: View {
                             night: TreeHouse.nightAmount(for: step, daytime: wokeInDaylight),
                             lantern: figure.lanternLevel,
                             isAwake: step == .awake,
-                            weather: weather
+                            weather: weather,
+                            showsFireworks: season == .silvester
                         )
+
+                        LumiRoomDecor(season: season, room: room, shelf: shelf, night: TreeHouse.nightAmount(for: step, daytime: wokeInDaylight))
+                            .transition(.opacity)
                     } else {
                         LumiWorldBackdrop(place: place)
                             .transition(.opacity)
@@ -80,7 +86,8 @@ struct IntroView: View {
                         groundFraction: place.groundFraction,
                         pose: flight,
                         isBehindWall: isBehindWall,
-                        isVisible: isLumiVisible
+                        isVisible: isLumiVisible,
+                        sleepingPicture: season.sleepingPicture
                     ) {
                         handleTap()
                     }
@@ -95,6 +102,16 @@ struct IntroView: View {
                     if step == .awake, place == .baumhaus, !isTraveling, wokeInDaylight, weather.allowsButterfly {
                         TreeHouseButterfly { point in
                             figure.watch(point, screen: geometry.size, groundFraction: place.groundFraction)
+                        }
+                    }
+
+                    if step == .awake, place == .baumhaus, !isTraveling, showsWorldControls {
+                        LumiRoomTouches(season: season, room: room) { moment in
+                            say(moment)
+                        } onReact: { behavior in
+                            engine.puppetDirector.behave(behavior)
+                        } onFound: { souvenir in
+                            bringHome(souvenir)
                         }
                     }
 
@@ -144,14 +161,16 @@ struct IntroView: View {
                     }
                 }
 
-                if let picker {
-                    LumiWorldPicker(group: picker) { chosen in
-                        self.picker = nil
-                        travel(to: chosen)
+                if room.showsShelf {
+                    LumiShelfPanel(shelf: shelf) { souvenir in
+                        say(souvenir.momentID)
                     } onClose: {
-                        self.picker = nil
+                        room.showsShelf = false
                     }
                     .transition(.opacity)
+                    .onAppear {
+                        if shelf.found.isEmpty { say("regal_leer") }
+                    }
                 }
             }
             .overlay(alignment: .topTrailing) {
@@ -170,7 +189,7 @@ struct IntroView: View {
             handleTap()
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.4), value: awakeModel?.mode)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: picker)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: room.showsShelf)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.4), value: isTraveling)
         .onChange(of: treeHouseLighting) { _, lighting in
             engine.puppetDirector.light(lighting)
@@ -180,6 +199,7 @@ struct IntroView: View {
         }
         .onAppear {
             engine.puppetDirector.light(treeHouseLighting)
+            activeFigure3D?.wear(hat: season.hat)
             activeFigure3D?.setAllowsTouches(step == .awake)
             if let opening = coordinator.opening {
                 playOpening(opening)
@@ -224,7 +244,7 @@ struct IntroView: View {
             travelTask?.cancel()
             idleSleepTask?.cancel()
             tourTask?.cancel()
-            picker = nil
+            room.showsShelf = false
             place = .baumhaus
             resetFlight()
             engine.puppetDirector.react(.fallAsleep)
@@ -278,11 +298,16 @@ struct IntroView: View {
     private var worldControls: some View {
         switch place {
         case .baumhaus:
-            LumiHomeMenu(isTalking: awakeModel?.mode == .talking) {
+            LumiHomeMenu(
+                isTalking: awakeModel?.mode == .talking,
+                showsLantern: awakeModel?.conversation?.mode.usesTapInput != true,
+                night: TreeHouse.nightAmount(for: step, daytime: wokeInDaylight)
+            ) {
                 startTalking(note: nil)
-            } onPick: { group in
-                keepAwake()
-                picker = group
+            } onPause: {
+                pauseTalking()
+            } onTravel: { destination in
+                travel(to: destination)
             }
         case .wolkenland:
             CloudCollector { worldEvent($0) }
@@ -346,7 +371,8 @@ struct IntroView: View {
     /// Platz über den Knöpfen der jeweiligen Welt
     private var bottomInsetAboveWorldControls: CGFloat {
         switch place {
-        case .baumhaus, .geheimesBaumhaus: 112
+        case .baumhaus: 146
+        case .geheimesBaumhaus: 112
         case .maerchendorf: 210
         case .fluesterwald, .wolkenland: 24
         }
@@ -386,6 +412,22 @@ struct IntroView: View {
         } else if model.mode == .waiting {
             Task { await model.begin(opening: opening, note: note) }
         }
+    }
+
+    /// Lumi sagt etwas zu einer Entdeckung. Im Gespräch gehört es dazu, sonst erzählt sie es einfach so, ohne Mikrofon.
+    private func say(_ moment: String) {
+        keepAwake()
+        guard let sentence = LumiScript.bundled.moment(moment) else { return }
+        if let awakeModel, awakeModel.mode == .talking {
+            awakeModel.tell(LumiNote(text: "Das Kind hat gerade etwas entdeckt. Sag dazu kurz und sinngemäß: „\(sentence)“", kind: .say(sentence)))
+        } else if awakeModel == nil {
+            narrate([sentence])
+        }
+    }
+
+    /// Ein Fundstück kommt ins Regal im Baumhaus.
+    private func bringHome(_ souvenir: LumiSouvenir) {
+        withAnimation(.spring(duration: 0.6)) { _ = shelf.add(souvenir) }
     }
 
     private func worldEvent(_ event: LumiWorldEvent) {
@@ -567,7 +609,7 @@ struct IntroView: View {
         guard destination != place else {
             return "Ihr seid schon \(destination.herePhrase). Spielt hier weiter."
         }
-        picker = nil
+        room.showsShelf = false
         travel(to: destination)
         return "Ihr fliegt jetzt \(destination.destinationPhrase). Sag höchstens einen kurzen Satz; beim Ankommen bekommst du einen Hinweis und erzählst dann, wo ihr seid."
     }
@@ -617,7 +659,7 @@ struct IntroView: View {
         guard talksOnlyWhenAsked, step == .awake else { return }
         idleSleepTask = Task { @MainActor in
             try? await Task.sleep(for: .seconds(Self.idleSleepSeconds))
-            guard !Task.isCancelled, awakeModel == nil, picker == nil else { return }
+            guard !Task.isCancelled, awakeModel == nil, !room.showsShelf else { return }
             coordinator.isLumiAwake = false
         }
     }

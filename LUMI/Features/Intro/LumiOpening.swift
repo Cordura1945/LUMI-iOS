@@ -44,8 +44,8 @@ final class LumiOpening {
     static let revealSeconds: TimeInterval = 0.9
     private static let logger = Logger(subsystem: "de.lumi.app", category: "Opening")
 
-    static func filmName(daytime: Bool, introduces: Bool) -> String {
-        (daytime ? "LumiStartTag" : "LumiStartNacht") + (introduces ? "Vorstellung" : "")
+    static func filmName(daytime: Bool, introduces: Bool, season: LumiSeason = .winter) -> String {
+        (daytime ? "LumiStartTag" : "LumiStartNacht") + (introduces ? "Vorstellung" : "") + (season == .weihnachten ? "Weihnachten" : "")
     }
 
     static func musicName(introduces: Bool) -> String { introduces ? "LumiStartMelodieLang" : "LumiStartMelodie" }
@@ -60,11 +60,13 @@ final class LumiOpening {
         daytime: Bool,
         introduces: Bool,
         childName: String?,
+        season: LumiSeason = .today,
         reduceMotion: Bool = UIAccessibility.isReduceMotionEnabled,
         bundle: Bundle = .main
     ) {
         guard !reduceMotion,
-              let film = bundle.url(forResource: Self.filmName(daytime: daytime, introduces: introduces), withExtension: "mp4")
+              let film = bundle.url(forResource: Self.filmName(daytime: daytime, introduces: introduces, season: season), withExtension: "mp4")
+                ?? bundle.url(forResource: Self.filmName(daytime: daytime, introduces: introduces), withExtension: "mp4")
         else { return nil }
         self.daytime = daytime
         self.introduces = introduces
@@ -204,6 +206,8 @@ final class LumiNarrator {
 enum LumiStartGreeting {
     static let introducedKey = "lumi.hasIntroducedHerself"
     static let factKey = "lumi.startFactIndex"
+    /// Jahreszeit, zu der Lumi zuletzt gegrüßt hat
+    static let seasonKey = "lumi.greetedSeason"
 
     /// Vorname des Kindes, das gerade mit Lumi spielt (nur vom Gerät gelesen)
     static func childName(in store: LocalMemoryStore) -> String? {
@@ -218,14 +222,25 @@ enum LumiStartGreeting {
     }
 
     /// Was Lumi nach der Landung erzählt: bei der Vorstellung etwas mehr, sonst jedes Mal etwas anderes über sich.
-    static func sentencesAfterLanding(_ opening: LumiOpening, script: LumiScript = .bundled, defaults: UserDefaults = .standard) -> [String] {
-        if opening.wasSkipped { return [LumiNames.bundled.hello(opening.childName)] }
+    /// An Festtagen gehört der Gruß immer dazu, sonst einmal zu Beginn einer neuen Jahreszeit.
+    static func sentencesAfterLanding(
+        _ opening: LumiOpening,
+        season: LumiSeason = .today,
+        script: LumiScript = .bundled,
+        defaults: UserDefaults = .standard
+    ) -> [String] {
+        let isNewSeason = defaults.string(forKey: seasonKey) != season.rawValue
+        let festive = season.isFeast || isNewSeason ? script.moment(season.greetingID) : nil
+        if opening.wasSkipped { return [LumiNames.bundled.hello(opening.childName)] + (season.isFeast ? [festive].compactMap { $0 } : []) }
+        defaults.set(season.rawValue, forKey: seasonKey)
         if opening.introduces {
             defaults.set(true, forKey: introducedKey)
             let hello = opening.childName.map { LumiNames.bundled.hello($0) }
-            return [hello, script.topicSentence("wohnen"), script.topicSentence("muetze")].compactMap { $0 }
+            // Am Festtag trägt sie nicht die blaue Mütze, von der sie sonst erzählt.
+            return [hello, festive, script.topicSentence("wohnen"), season.hat == nil ? script.topicSentence("muetze") : nil].compactMap { $0 }
         }
-        let facts = script.aboutLumi
+        if let festive { return [festive] }
+        let facts = script.aboutLumi.filter { season.hat == nil || !$0.contains("Mütze") }
         guard !facts.isEmpty else { return [] }
         let index = defaults.integer(forKey: factKey)
         defaults.set(index + 1, forKey: factKey)

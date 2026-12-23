@@ -54,6 +54,8 @@ struct TreeHouseLife: View {
     /// Lumi ist wach (Schmetterling, Lichtflackern)
     let isAwake: Bool
     var weather: TreeHouseWeather = .of(.now)
+    /// Silvester: leises Funkeln über dem Wald
+    var showsFireworks = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -111,6 +113,10 @@ struct TreeHouseLife: View {
             )
         }
 
+        if showsFireworks {
+            drawFireworks(in: &window, center: center, radius: radius, time: time)
+        }
+
         switch weather {
         case .snow:
             drawSnow(in: &window, center: center, radius: radius, time: time, scale: scale)
@@ -120,6 +126,31 @@ struct TreeHouseLife: View {
             drawRain(in: &window, center: center, radius: radius, time: time, scale: scale)
         case .clear:
             break
+        }
+    }
+
+    /// Weiche Funkenkreise, langsam und ohne Blitze
+    private func drawFireworks(in context: inout GraphicsContext, center: CGPoint, radius: CGFloat, time: TimeInterval) {
+        let colors = [Color(red: 1, green: 0.84, blue: 0.5), Color(red: 0.95, green: 0.6, blue: 0.55), Color(red: 0.62, green: 0.78, blue: 0.95)]
+        for burst in 0..<3 {
+            let period = 5.5
+            let clock = time / period + Double(burst) / 3
+            let phase = clock.truncatingRemainder(dividingBy: 1)
+            let seed = floor(clock) * 7.3 + Double(burst) * 3.1
+            let middle = CGPoint(x: center.x + radius * CGFloat(sin(seed * 2.7) * 0.55), y: center.y - radius * CGFloat(0.45 + 0.25 * sin(seed * 1.9)))
+            let reach = radius * 0.34 * CGFloat(1 - pow(1 - phase, 3))
+            let fade = sin(min(1, phase * 1.15) * .pi)
+            for ray in 0..<16 {
+                let angle = Double(ray) / 16 * 2 * .pi + seed
+                for (step, size) in [(1.0, 0.016), (0.72, 0.011), (0.46, 0.008)] {
+                    let point = CGPoint(x: middle.x + reach * CGFloat(cos(angle) * step), y: middle.y + reach * CGFloat(sin(angle) * step) + radius * 0.1 * CGFloat(phase * phase))
+                    let dot = radius * CGFloat(size)
+                    context.fill(
+                        Path(ellipseIn: CGRect(x: point.x - dot, y: point.y - dot, width: dot * 2, height: dot * 2)),
+                        with: .color(colors[(burst + ray) % 3].opacity(0.75 * max(0, fade) * step))
+                    )
+                }
+            }
         }
     }
 

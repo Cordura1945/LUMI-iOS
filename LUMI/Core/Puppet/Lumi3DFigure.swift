@@ -24,7 +24,7 @@ final class Lumi3DFigure: LumiPuppetControlling {
 
     /// Funktionen von `window.Lumi`, die die App aufruft.
     enum Function: String {
-        case run, hear, feel, setEmotion, blend, look, lookOutside, setVoice, lamp, night, shadow, interactive, speed, turnBy, stop, touch
+        case run, hear, feel, setEmotion, blend, look, lookOutside, setVoice, lamp, night, shadow, interactive, speed, turnBy, stop, touch, hat
     }
 
     private static let logger = Logger(subsystem: "de.lumi.app", category: "Lumi3DFigure")
@@ -289,6 +289,11 @@ final class Lumi3DFigure: LumiPuppetControlling {
 
     /// Längstens so lange wird auf den Start gewartet.
     static let takeOffSeconds: TimeInterval = 2.5
+
+    /// Festmütze (`weihnacht`, `silvester`, `fasching`, `fruehling`), `nil`: die blaue
+    func wear(hat: String?) {
+        call(.hat, [hat ?? ""])
+    }
 
     /// Dreht Lumi in der Luft (π: Rücken zum Kind, z. B. beim Wegfliegen).
     func turn(by radians: Double) {

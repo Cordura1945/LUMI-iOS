@@ -61,6 +61,7 @@ def main():
     p.add_argument("stellen", nargs="*", type=float)
     p.add_argument("--ton")
     p.add_argument("--vorstellung", action="store_true")
+    p.add_argument("--muetze", default="", help="Festmütze, siehe Lumi.hat (weihnacht, silvester, fasching, fruehling)")
     a = p.parse_args()
     zeit, ziel, stellen, laenger, mund = a.zeit, a.ziel, a.stellen, LAENGER if a.vorstellung else 0.0, schnabel(a.ton)
     schrift = base64.b64encode((WURZEL / "LUMI/Resources/Fonts/Fraunces-Variable.ttf").read_bytes()).decode()
@@ -75,6 +76,7 @@ def main():
         seite.evaluate("""async daten => { const f = new FontFace('FrauncesIntro', `url(data:font/ttf;base64,${daten})`, { weight: '100 900' });
             await f.load(); document.fonts.add(f); }""", schrift)
         seite.evaluate("nacht => { Lumi.night(nacht); Lumi.lamp(nacht ? 1 : .0); Lumi.shadow(false); Lumi.interactive(false); Lumi.run(['fly','up']); }", zeit != "tag")
+        seite.evaluate("m => { Lumi.hat(m) }", a.muetze)
         seite.add_script_tag(path=str(pathlib.Path(__file__).with_name("szene.js")))
         schritt = 1000 / BILDER_JE_SEKUNDE
         for _ in range(int(VORLAUF * BILDER_JE_SEKUNDE)):

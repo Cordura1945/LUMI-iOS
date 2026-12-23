@@ -218,6 +218,8 @@ final class LocalLumiSession: NSObject, LumiRealtimeSession, AVSpeechSynthesizer
             speakAll([place.welcome])
         case .touch(let zone):
             speakAll([dialogue.line(zone == .belly ? .tickle : zone == .head ? .stroke : .window)])
+        case .say(let sentence):
+            speakAll([sentence])
         case .farewell:
             _ = toolHandler?(.triggerGoodnight)
             guard !stopped else { return }

@@ -89,6 +89,9 @@ struct LumiScript: Decodable, Sendable {
             .filter { !$0.contains("?") }
     }
 
+    /// Eine Fassung einer Situation, z. B. `geschenk_stern`
+    func moment(_ id: String) -> String? { zeilen[id]?.randomElement() }
+
     func topicSentence(_ id: String) -> String? { themen.first { $0.id == id }?.antworten.first }
 
     /// Märchen aus drei gewählten Dingen, Satz für Satz.

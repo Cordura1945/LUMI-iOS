@@ -128,6 +128,8 @@ struct Lumi3DStage: View {
     var isBehindWall = false
     /// Auf der Reise kurz unsichtbar (beim Wechsel der Kulisse)
     var isVisible = true
+    /// Standbild der schlafenden Lumi (mit der Mütze der Jahreszeit)
+    var sleepingPicture = "Lumi3DSchlaf"
     /// Nach jeder Berührung (z. B. um eine angehaltene Geschichte fortzusetzen)
     var onTouchEnded: (() -> Void)?
 
@@ -153,7 +155,7 @@ struct Lumi3DStage: View {
 
                 // Bis die 3D-Figur wirklich gezeichnet ist, schläft Lumi als Standbild auf dem Teppich. Es liegt darüber
                 // und verschwindet erst, wenn die Figur darunter schon ganz zu sehen ist.
-                Image("Lumi3DSchlaf")
+                Image(sleepingPicture)
                     .resizable()
                     .frame(width: picture.width, height: picture.height)
                     .position(x: picture.midX, y: picture.midY)

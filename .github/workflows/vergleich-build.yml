@@ -100,6 +100,12 @@ jobs:
           }
           shot 0_warmlauf 40 -LUMISkipIntro -LUMIDaytime 1
           shot 1_schlaf 20 -LUMISkipOpening
+          shot 1a_weihnacht_tag 20 -LUMISkipSleepScreen -LUMIDaytime 1 -LUMIDate 2026-12-24
+          shot 1b_weihnacht_nacht 15 -LUMISkipSleepScreen -LUMIDaytime 0 -LUMIDate 2026-12-24
+          shot 1c_silvester 15 -LUMISkipSleepScreen -LUMIDaytime 0 -LUMIDate 2026-12-31
+          shot 1d_fasching 15 -LUMISkipSleepScreen -LUMIDaytime 1 -LUMIDate 2027-02-08
+          shot 1e_ostern 15 -LUMISkipSleepScreen -LUMIDaytime 1 -LUMIDate 2027-03-28
+          shot 1f_herbst 15 -LUMISkipSleepScreen -LUMIDaytime 1 -LUMIDate 2027-10-10
           shot 2_elternbereich_vorbereitet 20 -LUMIStartScreen parents -LUMITalkMode prepared
           shot 3_elternbereich_modell 20 -LUMIStartScreen parents -LUMITalkMode local_model
           shot 4_elternbereich_online 7 -LUMIStartScreen parents -LUMITalkMode online
