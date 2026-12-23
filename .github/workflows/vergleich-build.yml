@@ -107,8 +107,6 @@ jobs:
           shot 6_wald_modell_fehlt 12 -LUMISkipIntro -LUMIPlace fluesterwald -LUMITalkMode local_model
           shot 7_wald_offline_sprache 12 -LUMISkipIntro -LUMIPlace fluesterwald -LUMITalkMode prepared
           shot 8_demo_baumhaus 12 -LUMISkipIntro -LUMIDaytime 1 -LUMIRealtimeDemo greeting
-          # App-Start im hellen Systemdesign als Video: Es darf nichts weiß aufblitzen
-          python3 tools/lumi-stimme/start_filmen.py "$UDID" $BUNDLE shots
           shot 9_geschichte 20 -LUMISkipIntro -LUMIDaytime 0 -LUMIRealtimeDemo story
           shot 10_rundflug_ende 130 -LUMISkipIntro -LUMIDaytime 1 -LUMIWeather clear -LUMIRealtimeDemo greeting -LUMITour 5
           xcrun simctl spawn "$UDID" launchctl list | grep -q "UIKitApplication:$BUNDLE" && echo "Rundflug: App läuft noch"

@@ -142,19 +142,24 @@ struct Lumi3DStage: View {
             let target = pose.placement(hoverCenter: hover, hoverWidth: Lumi3DStageLayout.hover.width * frame.width, screen: geometry.size)
             let anchor = UnitPoint(x: (hover.x - frame.minX) / frame.width, y: (hover.y - frame.minY) / frame.height)
             ZStack(alignment: .topLeading) {
-                // Bis die 3D-Figur geladen ist, schläft Lumi als Standbild auf dem Teppich.
-                Image("Lumi3DSchlaf")
-                    .resizable()
-                    .frame(width: picture.width, height: picture.height)
-                    .position(x: picture.midX, y: picture.midY)
-                    .opacity(figure.isShown ? 0 : 1)
-
                 Lumi3DView(figure: figure)
                     .frame(width: frame.width, height: frame.height)
                     .scaleEffect(target.scale, anchor: anchor)
                     .offset(x: target.center.x - hover.x, y: target.center.y - hover.y)
                     .position(x: frame.midX, y: frame.midY)
-                    .opacity(figure.isShown && isVisible ? 1 : 0)
+                    // Nie ganz unsichtbar, solange sie lädt: Sonst zeichnet iOS sie gar nicht erst.
+                    .opacity(isVisible ? (figure.isShown ? 1 : 0.02) : 0)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: figure.isShown)
+
+                // Bis die 3D-Figur wirklich gezeichnet ist, schläft Lumi als Standbild auf dem Teppich. Es liegt darüber
+                // und verschwindet erst, wenn die Figur darunter schon ganz zu sehen ist.
+                Image("Lumi3DSchlaf")
+                    .resizable()
+                    .frame(width: picture.width, height: picture.height)
+                    .position(x: picture.midX, y: picture.midY)
+                    .opacity(figure.isShown || !isVisible ? 0 : 1)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.4).delay(figure.isShown ? 0.25 : 0), value: figure.isShown)
+                    .allowsHitTesting(false)
 
                 // Berührungen fängt SwiftUI auf und gibt sie an Lumi.html weiter (die WebView selbst nimmt keine an).
                 if figure.allowsTouches, figure.isShown, isVisible, pose == .home {

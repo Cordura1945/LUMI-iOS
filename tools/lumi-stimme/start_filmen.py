@@ -45,7 +45,7 @@ def film(name, *extra):
     kamera = subprocess.Popen(["xcrun", "simctl", "io", udid, "recordVideo", "--codec=h264", "--force", datei])
     time.sleep(6)
     sim("launch", udid, app, *BASIS, *extra)
-    time.sleep(35)
+    time.sleep(60)
     kamera.send_signal(signal.SIGINT)
     try:
         kamera.wait(40)
@@ -55,7 +55,7 @@ def film(name, *extra):
 
 
 sim("ui", udid, "appearance", "light")
-foto("1_warmlauf", 45)
+foto("1_warmlauf", 60)
 film("2_start_ruhig")
 film("3_start_wecken", "-LUMIAutoWake")
 foto("4_wald_tippen", 25, "-LUMISkipIntro", "-LUMIPlace", "fluesterwald", "-LUMITapInput")

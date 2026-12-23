@@ -192,7 +192,7 @@ struct IntroView: View {
             guard isReady, wakeIsWaiting else { return }
             Task { @MainActor in
                 // Erst die weiche Überblendung vom Standbild abwarten, dann öffnet Lumi die Augen.
-                try? await Task.sleep(for: .milliseconds(500))
+                try? await Task.sleep(for: .milliseconds(700))
                 guard wakeIsWaiting else { return }
                 wakeIsWaiting = false
                 wake()
@@ -694,7 +694,8 @@ struct IntroView: View {
             didRunDebugWake = true
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(1))
-                wake()
+                // Wie ein ungeduldiges Kind: auch dann, wenn die Figur noch lädt
+                handleTap()
             }
         }
     }

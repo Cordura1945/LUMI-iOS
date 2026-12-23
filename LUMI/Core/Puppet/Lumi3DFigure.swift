@@ -19,6 +19,8 @@ final class Lumi3DFigure: LumiPuppetControlling {
     /// Beim Start schläft Lumi schneller ein und wird erst danach eingeblendet.
     static let fallAsleepSpeed = 1.6
     static let fallAsleepRevealSeconds: TimeInterval = 1.5
+    /// So lange wartet das Standbild höchstens auf das erste wirklich gezeichnete Bild der Figur.
+    static let firstFrameTimeoutSeconds: TimeInterval = 25
 
     /// Funktionen von `window.Lumi`, die die App aufruft.
     enum Function: String {
@@ -29,7 +31,8 @@ final class Lumi3DFigure: LumiPuppetControlling {
 
     /// `Lumi.html` liegt im Bundle.
     let isAvailable: Bool
-    /// Erst sichtbar, wenn Lumi bereit ist (und beim Start fertig eingeschlafen).
+    /// Erst sichtbar, wenn Lumi wirklich gezeichnet ist (und beim Start fertig eingeschlafen).
+    /// Bis dahin steht das Standbild da, sonst wäre das Baumhaus kurz leer.
     private(set) var isShown = false
     /// WebGL fehlt oder das Modell ließ sich nicht darstellen.
     private(set) var hasFailed = false
@@ -429,6 +432,7 @@ final class Lumi3DFigure: LumiPuppetControlling {
         case "lost":
             // WebGL-Kontext verloren (z. B. Speicherdruck). Lumi.html meldet sich nach der Wiederherstellung mit `ready`.
             isReady = false
+            isShown = false
         default:
             break
         }
@@ -437,6 +441,7 @@ final class Lumi3DFigure: LumiPuppetControlling {
     fileprivate func webContentProcessDidTerminate() {
         Self.logger.notice("WebGL-Prozess beendet – Lumi wird neu geladen.")
         isReady = false
+        isShown = false
         startsAsleep = isAsleep
         loadPage()
     }
@@ -471,14 +476,15 @@ final class Lumi3DFigure: LumiPuppetControlling {
                 try? await Task.sleep(for: .seconds(Self.fallAsleepRevealSeconds))
                 guard !Task.isCancelled, let self else { return }
                 self.call(.speed, [1])
-                self.isShown = true
+                await self.showOnceDrawn()
             }
         } else {
             startsAsleep = false
             if isAsleep {
                 run([.sleep])
             }
-            isShown = true
+            revealTask?.cancel()
+            revealTask = Task { [weak self] in await self?.showOnceDrawn() }
         }
         let queued = pending
         pending.removeAll()
@@ -486,6 +492,36 @@ final class Lumi3DFigure: LumiPuppetControlling {
             call(function, arguments)
         }
     }
+
+    /// `ready` heißt nur, dass das Modell geladen ist. Das erste Bild dauert länger, weil die Grafikprogramme erst
+    /// übersetzt werden. Hier wird gewartet, bis mehrere Bilder nachweislich fertig gezeichnet sind.
+    private func showOnceDrawn() async {
+        guard let webView = webViewStorage else { return }
+        let hasDrawn = OnceFlag()
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            webView.callAsyncJavaScript(Self.waitForFramesScript, arguments: [:], in: nil, in: .page) { _ in
+                if hasDrawn.set() { continuation.resume() }
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(Self.firstFrameTimeoutSeconds))
+                if hasDrawn.set() { continuation.resume() }
+            }
+        }
+        guard !Task.isCancelled, isReady, !hasFailed else { return }
+        isShown = true
+    }
+
+    /// `readPixels` wartet, bis die Grafikkarte das Bild wirklich fertig hat.
+    static let waitForFramesScript = """
+        const canvas = document.querySelector('canvas');
+        const gl = canvas && (canvas.getContext('webgl2') || canvas.getContext('webgl'));
+        const pixel = new Uint8Array(4);
+        for (let frame = 0; frame < 4; frame++) {
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            if (gl) { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); }
+        }
+        return true;
+        """
 
     private func applyLighting() {
         lanternLevel = lighting.lantern ? 1 : 0
@@ -591,6 +627,17 @@ final class Lumi3DFigure: LumiPuppetControlling {
             guard !Task.isCancelled, let self, !self.isReady else { return }
             self.fail("Lumi.html wurde nicht rechtzeitig bereit.")
         }
+    }
+}
+
+/// Nur der erste Aufruf von `set()` liefert `true`.
+@MainActor
+private final class OnceFlag {
+    private var isSet = false
+
+    func set() -> Bool {
+        defer { isSet = true }
+        return !isSet
     }
 }
 

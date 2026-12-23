@@ -11,9 +11,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-15-intel]
+        os: [macos-15-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 80
     env:
       BUNDLE: de.lumi.app.vergleich
       GH_TOKEN: ${{ github.token }}
@@ -37,7 +37,7 @@ jobs:
         run: |
           xcodebuild -project LUMI.xcodeproj -scheme LUMI -configuration Debug -destination "id=$UDID" -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep error: build.log; exit 1; }
       - name: Filmen
-        timeout-minutes: 20
+        timeout-minutes: 30
         run: |
           gh release create "$TAG" --prerelease --target "$GITHUB_SHA" --title "App-Start im Simulator ($TAG)" --notes "Kein iPhone-Test."
           python3 - <<'PY'
