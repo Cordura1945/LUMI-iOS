@@ -16,14 +16,17 @@ final class ChildWishTests: XCTestCase {
             "Können wir irgendwo hinfliegen?", "Können wir irgendwohin fliegen", "Kannst du mit mir wegfliegen?", "Flieg mit mir weg", "Wollen wir fliegen?",
             "Lass uns fliegen", "Ich will fliegen", "Ich möchte mit dir fliegen", "Wohin fliegen wir?", "Wo fliegen wir hin?", "Können wir woanders hin",
             "Können wir nicht mal wegfliegen?", "Du Lumi, können wir fliegen", "wir fliegen los", "fliegen", "losfliegen", "Können wir einen Ausflug machen",
-            "Können wir verreisen", "Nimm mich mit", "Lumi flieg weg", "Fliegen wir zusammen"
+            "Können wir verreisen", "Nimm mich mit", "Lumi flieg weg", "Fliegen wir zusammen",
+            "Könnten wir mal zusammen wegfliegen", "Lumi, ich möchte wegfliegen", "Fliegen wir weg", "Flieg los", "Wann fliegen wir?", "Kannst du mich mitnehmen",
+            "Ich hab Lust zu fliegen"
         ])
     }
 
     func testPlacesInChildrensWords() {
         expect(.travel(.maerchendorf), [
             "Können wir in die Märchenwelt?", "Können wir in die Märchenwelt fliegen", "Ich will ins Märchenland", "Märchendorf", "ins Märchendorf", "Merchendorf bitte",
-            "Kannst du mit mir ins Märchendorf fliegen?", "Flieg zu den Märchen", "Wie kommen wir ins Märchendorf?", "Märchen Dorf fliegen", "zur Märchenwelt"
+            "Kannst du mit mir ins Märchendorf fliegen?", "Flieg zu den Märchen", "Wie kommen wir ins Märchendorf?", "Märchen Dorf fliegen", "zur Märchenwelt",
+            "Ich möchte in die Märchenwelt", "Können wir in Märchenwelt", "Können wir mal in die Märchenstadt gehen", "Fliegen Märchenland"
         ])
         expect(.travel(.fluesterwald), [
             "Können wir in den Flüsterwald?", "Können wir zum Flüsterwald", "Darf ich in den Flüsterwald", "Flüster Wald", "Düsterwald fliegen", "Füsterwald", "Süsterwald",
@@ -57,7 +60,8 @@ final class ChildWishTests: XCTestCase {
         expect(.lantern(on: false), [
             "Licht aus", "Kannst du dein Licht ausmachen?", "Kannst du das Licht aus machen", "Mach mal dein Licht aus", "Kannst du bitte die Lampe ausmachen", "Laterne aus",
             "Kannst du die Laterne ausschalten", "Licht ausmachen", "Mach die Laterne wieder aus", "Kannst du nicht mal das Licht ausmachen", "Hör auf zu leuchten",
-            "Mach es dunkel", "Mach das Licht aus, es ist zu hell", "Laterna aus", "Ich will, dass das Licht aus geht", "Licht soll ausgehen"
+            "Mach es dunkel", "Mach das Licht aus, es ist zu hell", "Laterna aus", "Ich will, dass das Licht aus geht", "Licht soll ausgehen",
+            "Kannst du das Licht bei dir ausmachen", "Mach mal Licht aus", "Kannst du dein Lich ausmachen", "Tust du dein Licht aus"
         ])
         expect(.lantern(on: true), [
             "Licht an", "Kannst du dein Licht anmachen?", "Mach die Laterne an", "Kannst du leuchten?", "Leuchte mal", "Mach das Licht an, es ist dunkel", "Mach mal hell",
@@ -72,7 +76,7 @@ final class ChildWishTests: XCTestCase {
         expect(.move(.huepfen), [
             "Kannst du hüpfen?", "Hüpf hoch", "Kannst du auch hüpfen", "Kannst du mal springen", "Hüpfst du mal?", "Wie hoch kannst du hüpfen?", "Kannst du hupfen",
             "Lumi hüpfen", "Kannst du hupsen", "Hüpf mal ganz hoch in die Luft", "Ich will, dass du hüpfst", "Hops mal", "Magst du hüpfen", "Hüpfen bitte", "Können wir hüpfen",
-            "Du kannst hüpfen"
+            "Du kannst hüpfen", "Kannst du hoch hüpfen", "Noch mal hüpfen", "Kannst du einen großen Sprung machen", "Spring"
         ])
         expect(.move(.drehen), ["Kannst du dich drehen?", "Dreh dich", "Dreh dich mal im Kreis", "Kannst du tanzen?", "Tanz mal"])
         expect(.move(.winken), ["Kannst du winken?", "Wink mal", "Winke winke"])

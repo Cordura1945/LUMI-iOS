@@ -203,7 +203,8 @@ struct Heard {
             if hasDirection, flies || wantsToGo || asksHowToGetThere || (words.count <= 3 && place != .baumhaus) { return .travel(place) }
         }
 
-        guard speaksToLumi || asksHowToGetThere || words.count <= 3 else { return nil }
+        let isCommand = core.first?.hasPrefix("flieg") ?? false
+        guard speaksToLumi || asksHowToGetThere || isCommand || words.count <= 3 else { return nil }
         let anywhere = has("irgendwo", "irgendwohin", "irgendwohinfliegen", "woanders", "woandershin", "wohin", "weg", "hin", "raus", "abenteuer", "ausflug", "reise")
         if flies {
             let together = has("wir", "uns", "mir", "mich", "zusammen", "mit", "los", "will", "mochte", "lust")
@@ -211,7 +212,7 @@ struct Heard {
             if anywhere || leaves || words == ["fliegen"] || (together && !contains("zu mir")) { return .travelAnywhere }
         } else if anywhere, wantsToGo, !has("weg", "hin") || contains("weg hier") || contains("weg von hier") || contains("wo hin") || contains("anders hin") || contains("irgendwo hin") {
             return .travelAnywhere
-        } else if contains("nimm mich mit") {
+        } else if contains("nimm mich mit") || contains("mich mitnehmen") {
             return .travelAnywhere
         }
         return nil
