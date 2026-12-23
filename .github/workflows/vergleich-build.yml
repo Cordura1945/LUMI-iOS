@@ -107,13 +107,24 @@ jobs:
           shot 6_wald_modell_fehlt 12 -LUMISkipIntro -LUMIPlace fluesterwald -LUMITalkMode local_model
           shot 7_wald_offline_sprache 12 -LUMISkipIntro -LUMIPlace fluesterwald -LUMITalkMode prepared
           shot 8_demo_baumhaus 12 -LUMISkipIntro -LUMIDaytime 1 -LUMIRealtimeDemo greeting
+          # App-Start im hellen Systemdesign als Video: Es darf nichts weiß aufblitzen
+          xcrun simctl ui "$UDID" appearance light
+          for N in 1 2; do
+            xcrun simctl terminate "$UDID" $BUNDLE >/dev/null 2>&1 || true
+            sleep 3
+            xcrun simctl io "$UDID" recordVideo --codec h264 --force "shots/start_$N.mp4" & REC=$!
+            sleep 4
+            xcrun simctl launch "$UDID" $BUNDLE -LUMIInMemoryStore -LUMISeedDemoProfiles -LUMIAutoWake
+            sleep 35
+            kill -INT $REC; wait $REC || true
+          done
           shot 9_geschichte 20 -LUMISkipIntro -LUMIDaytime 0 -LUMIRealtimeDemo story
           shot 10_rundflug_ende 130 -LUMISkipIntro -LUMIDaytime 1 -LUMIWeather clear -LUMIRealtimeDemo greeting -LUMITour 5
           xcrun simctl spawn "$UDID" launchctl list | grep -q "UIKitApplication:$BUNDLE" && echo "Rundflug: App läuft noch"
           ls ~/Library/Logs/DiagnosticReports/LUMI* 2>/dev/null && { echo "::error::Absturzbericht gefunden"; exit 1; } || echo "Keine Absturzberichte"
 
       - name: Modelle holen (feste Version, Prüfsumme prüft die App selbst)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
         run: |
           mkdir -p "$RUNNER_TEMP/modelle"
           python3 - "$RUNNER_TEMP/modelle" <<'PY'
@@ -126,7 +137,7 @@ jobs:
           ls -l "$RUNNER_TEMP/modelle"
 
       - name: Echte Modelle in der App-Laufzeit (Simulator, nur CPU, keine iPhone-Zeiten)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
         timeout-minutes: 35
         env:
           TEST_RUNNER_LUMI_MODEL_DIR: ${{ runner.temp }}/modelle
@@ -158,7 +169,7 @@ jobs:
         run: |
           [ -d shots ] || exit 0
           ls shots/*.png >/dev/null 2>&1 || exit 0
-          (cd shots && zip -q ../shots.zip *.png)
+          (cd shots && zip -q ../shots.zip *.png $(cd shots && ls *.mp4 2>/dev/null))
           gh release create "vergleich-screens-run${{ github.run_number }}" shots.zip --prerelease --target "$GITHUB_SHA" \
             --title "Vergleich: Screenshots Lauf ${{ github.run_number }}" --notes "Simulator-Screenshots, kein iPhone-Test."
 
@@ -214,5 +225,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "vergleich-ipa-run${{ github.run_number }}" "${{ steps.pack.outputs.name }}" --prerelease --target "$GITHUB_SHA" \
-            --title "Lumi Test (Offline-/Online-Vergleich) Lauf ${{ github.run_number }}" \
+            --title "Lumi Test (Offline mit Originalstimme) Lauf ${{ github.run_number }}" \
             --notes "Unsigniert, eigene Bundle-ID $BUNDLE, installierbar neben Lumi (Sideloadly/AltStore). Anleitung: OFFLINE-TEST.md im Branch ${GITHUB_REF_NAME}."
