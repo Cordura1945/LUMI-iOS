@@ -1,0 +1,46 @@
+name: Lumis Offline-Stimme aufnehmen
+
+# Nimmt neue feste Sätze einmalig mit Lumis Originalstimme auf und legt sie im selben Branch ab.
+# Benötigt das Repo-Secret ELEVENLABS_API_KEY. Der Schlüssel bleibt im Workflow. Kostenbremse im Skript.
+on:
+  push:
+    branches: [lumi-offline-ki-vergleich]
+    paths:
+      - "LUMI/Resources/Stimme/lumi_stimme.json"
+      - "tools/lumi-stimme/**"
+      - ".github/workflows/lumi-stimme.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lumi-stimme-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  aufnehmen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - name: Sätze aufnehmen
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: python3 -u tools/lumi-stimme/erzeugen.py
+      - name: Ablegen (auch Teilergebnisse, damit nichts doppelt bezahlt wird)
+        if: always()
+        run: |
+          git add LUMI/Resources/Stimme
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "Lumis Offline-Stimme aufgenommen"
+          git pull -q --rebase origin "$GITHUB_REF_NAME"
+          git push -q
+          du -sh LUMI/Resources/Stimme
+      - name: Gegenhören
+        run: |
+          pip install -q faster-whisper
+          cd tools/lumi-stimme && python3 -u gegenhoeren.py

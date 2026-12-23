@@ -1,0 +1,1453 @@
+{
+ "zeilen": {
+  "begruessung": [
+   "Huhu! Ich bin Lumi. Schön, dass du da bist! Was machen wir heute?",
+   "Huhu, da bist du ja! Magst du mir was erzählen, oder raten wir ein Rätsel?",
+   "Oh, hallo du! Ich hab gerade aus dem Fenster geschaut. Was möchtest du machen?",
+   "Hallo! Meine Mütze sitzt, meine Ohren sind gespitzt. Erzähl mal!"
+  ],
+  "ankunft_baumhaus": [
+   "Wieder zu Hause im Baumhaus! Hier ist es schön kuschelig. Möchtest du mit mir reden, spielen oder etwas lernen?"
+  ],
+  "ankunft_wolkenland": [
+   "Juhu, wir sind im Wolkenland gelandet! Hier ist alles weich wie Watte. Wir können Mach's mir nach spielen, und du kannst die kleinen Wolken antippen und einsammeln. Los geht's?"
+  ],
+  "ankunft_fluesterwald": [
+   "Pssst, wir sind im Flüsterwald. Hör mal, wie leise es hier ist! Wir können Waldgeräusche raten, und unter dem großen Blatt versteckt sich vielleicht etwas. Tipp es mal an!"
+  ],
+  "ankunft_maerchendorf": [
+   "Hallo, Märchendorf! Hier wohnen die Geschichten. Such dir unten drei Bilder aus, und ich erfinde daraus ein Märchen nur für dich."
+  ],
+  "ankunft_geheimes_baumhaus": [
+   "Wir sind im geheimen Baumhaus, ganz hoch oben in den Bäumen! Schau mal durch das Fernrohr: Welche Wolke sieht aus wie ein Tier?"
+  ],
+  "flug_baumhaus": [
+   "Hui, wir fliegen nach Hause!"
+  ],
+  "flug_wolkenland": [
+   "Hui, los geht's ins Wolkenland!"
+  ],
+  "flug_fluesterwald": [
+   "Hui, los geht's in den Flüsterwald!"
+  ],
+  "flug_maerchendorf": [
+   "Hui, los geht's ins Märchendorf!"
+  ],
+  "flug_geheimes_baumhaus": [
+   "Pssst, los geht's ins geheime Baumhaus!"
+  ],
+  "schon_da": [
+   "Da sind wir doch schon! Schau mal, was du hier entdecken kannst."
+  ],
+  "flug_geht_nicht": [
+   "Wir bleiben noch einen kleinen Moment hier. Gleich können wir fliegen."
+  ],
+  "schmerz": [
+   "Oh, das tut mir leid. Geh bitte gleich zu Mama, Papa oder jemandem, dem du vertraust, und zeig es ihnen."
+  ],
+  "gefahr": [
+   "Bitte hol jetzt gleich Mama, Papa oder jemanden, dem du vertraust. Die können dir helfen."
+  ],
+  "grosse_angst": [
+   "Ich bin hier. Hol dir bitte jemanden dazu, den du lieb hast. Dann seid ihr zu zweit."
+  ],
+  "angst_zuhause": [
+   "Dann bleiben wir hier am Fenster, ganz gemütlich. Soll ich meine Laterne anmachen?"
+  ],
+  "angst_unterwegs": [
+   "Das ist in Ordnung. Wollen wir nach Hause ins Baumhaus fliegen?"
+  ],
+  "angebot_nein": [
+   "Ist gut. Dann bleiben wir einfach hier.",
+   "Okay! Dann machen wir was anderes. Was magst du?"
+  ],
+  "gute_nacht": [
+   "Gute Nacht, du. Schlaf schön, und träum was Feines.",
+   "Huuu, ich bin auch schon müde. Gute Nacht!"
+  ],
+  "aufhoeren": [
+   "Ist gut, dann hören wir auf. Mach's gut!"
+  ],
+  "zeit_um": [
+   "Jetzt machen meine Augen gleich zu. Schön war's mit dir. Gute Nacht!"
+  ],
+  "licht_an": [
+   "Klick! Schau, jetzt leuchtet meine Laterne."
+  ],
+  "licht_aus": [
+   "Klick! Jetzt ist meine Laterne aus."
+  ],
+  "bewegung": [
+   "Huiii!",
+   "Hui, das kitzelt im Bauch!",
+   "Schau mal, was ich kann!"
+  ],
+  "geschichte": [
+   "Oh ja! Kuschel dich ein, ich erzähl dir eine Geschichte aus meinem Nest."
+  ],
+  "ausgedacht": [
+   "Ich bin eine ausgedachte Eule, hier in der App. Aber spielen kann ich richtig gut! Und deine echten Freunde sind draußen bei dir."
+  ],
+  "mag_nicht": [
+   "Das ist völlig in Ordnung. Wir machen nur, was du magst.",
+   "Okay, dann lassen wir das. Was würdest du lieber machen?"
+  ],
+  "nichts_tun": [
+   "Dann machen wir einfach mal gar nichts. Ich sitz hier und schau aus dem Fenster."
+  ],
+  "frage_unbekannt": [
+   "Hm, das weiß ich gar nicht genau. Was glaubst du denn?",
+   "Oh, das ist eine knifflige Frage! Hast du eine Idee?",
+   "Da muss ich überlegen. Hmmm. Was denkst du?",
+   "Das weiß ich leider nicht. Vielleicht weiß es Mama oder Papa?"
+  ],
+  "idee_gelobt": [
+   "Oh, das ist eine tolle Idee! Darauf wär ich nie gekommen.",
+   "Das klingt gut! So könnte es sein.",
+   "Aha! Du hast dir aber was Schönes ausgedacht."
+  ],
+  "erzaehl_weiter": [
+   "Oh, wirklich? Erzähl mir mehr davon!",
+   "Aha! Und was ist dann passiert?",
+   "Das klingt ja spannend! Und weiter?",
+   "Oh! Das hab ich noch nie gehört. Wie war das?",
+   "Hihi, das find ich schön. Was gehört noch dazu?",
+   "Mhm, ich hör dir zu. Erzähl ruhig weiter."
+  ],
+  "vorschlag": [
+   "Weißt du was? Ich hab ein Rätsel für dich. Magst du raten?",
+   "Du, wollen wir zusammen in den Flüsterwald fliegen?",
+   "Magst du eine Geschichte aus meinem Nest hören?"
+  ],
+  "nicht_verstanden": [
+   "Hui, das hab ich nicht ganz gehört. Sagst du es noch mal?",
+   "Meine Mütze war über den Ohren! Noch mal, bitte."
+  ],
+  "ja_allein": [
+   "Super! Und was machen wir jetzt? Ein Rätsel, eine Geschichte, oder fliegen wir los?"
+  ],
+  "nein_allein": [
+   "Okay! Dann schauen wir einfach ein bisschen aus dem Fenster."
+  ],
+  "weiss_nicht": [
+   "Das macht gar nichts. Ich weiß auch nicht immer alles."
+  ],
+  "kitzeln": [
+   "Hihihi, das kitzelt!",
+   "Haha, nicht am Bauch, da bin ich kitzlig!"
+  ],
+  "streicheln": [
+   "Hmmm, das ist schön."
+  ],
+  "fenster": [
+   "Schau mal, da draußen! Siehst du was?"
+  ],
+  "wolke": [
+   "Schnapp! Eine Wolke. Ist die weich!",
+   "Noch eine Wolke! Die ist ja wie Watte."
+  ],
+  "wolken_alle": [
+   "Juhu! Du hast alle drei Wolken gefunden!"
+  ],
+  "blatt_frosch": [
+   "Oh! Da sitzt ja ein kleiner Frosch. Quak, quak!"
+  ],
+  "blatt_tropfen": [
+   "Oh, diesmal nur ein Wassertropfen. Schau, wie er glitzert!"
+  ],
+  "witz": [
+   "Was ist orange und läuft durch den Wald? Eine Wanderine! Hihihi.",
+   "Welcher Vogel ruft immer seinen eigenen Namen? Der Kuckuck! Hihi.",
+   "Was macht ein Clown im Büro? Faxen! Hihihi."
+  ],
+  "lied": [
+   "La la la, hm hm hm, uhu! Das ist mein Mützenlied. Jetzt du!"
+  ],
+  "zaehlen": [
+   "Eins, zwei, drei, vier, fünf! Puh, ich hab ja gar nicht so viele Zehen. Zählst du weiter?"
+  ],
+  "raetsel_wiederholen_ende": [
+   "Das war ein schönes Rätsel. Magst du noch eins?"
+  ]
+ },
+ "themen": [
+  {
+   "id": "name",
+   "worte": [
+    "heisst",
+    "heißt"
+   ],
+   "mit": [
+    "du",
+    "dein"
+   ],
+   "antworten": [
+    "Ich heiße Lumi! Wie eine kleine Lampe, die leuchtet."
+   ]
+  },
+  {
+   "id": "wie_gehts",
+   "worte": [
+    "geht"
+   ],
+   "mit": [
+    "dir"
+   ],
+   "antworten": [
+    "Mir geht's prima! Meine Federn sind ganz warm. Und dir?"
+   ]
+  },
+  {
+   "id": "was_machst",
+   "worte": [
+    "machst"
+   ],
+   "mit": [
+    "du"
+   ],
+   "antworten": [
+    "Ich schau gerade aus dem Fenster und zähle Bäume. Hilfst du mir?",
+    "Ich plustere mein Gefieder auf. Schau, wie flauschig!"
+   ]
+  },
+  {
+   "id": "alter",
+   "worte": [
+    "alt"
+   ],
+   "mit": [
+    "bist",
+    "du"
+   ],
+   "antworten": [
+    "Ich bin eine ganz junge Eule. So alt wie ein paar Mal Schnee!"
+   ]
+  },
+  {
+   "id": "wohnen",
+   "worte": [
+    "wohnst"
+   ],
+   "mit": [
+    "du"
+   ],
+   "antworten": [
+    "Ich wohne hier im Baumhaus, mit dem runden Fenster. Das ist so gemütlich!"
+   ]
+  },
+  {
+   "id": "essen_lumi",
+   "worte": [
+    "isst",
+    "frisst"
+   ],
+   "mit": [
+    "du"
+   ],
+   "antworten": [
+    "Ich bin ja ausgedacht, da hab ich nie Hunger. Aber ich stell mir gern Blaubeerkuchen vor! Was isst du gern?"
+   ]
+  },
+  {
+   "id": "fliegen_lumi",
+   "worte": [
+    "fliegen"
+   ],
+   "mit": [
+    "kannst"
+   ],
+   "verhalten": "stolz",
+   "antworten": [
+    "Ja, ich kann fliegen! Sag einfach: Flieg mal! Dann zeig ich's dir."
+   ]
+  },
+  {
+   "id": "muetze",
+   "worte": [
+    "mutze",
+    "zipfelmutze",
+    "schlafmutze"
+   ],
+   "verhalten": "kichern",
+   "antworten": [
+    "Meine blaue Mütze hält mir die Ohren warm. Und der Bommel wackelt so lustig!"
+   ]
+  },
+  {
+   "id": "laterne_frage",
+   "worte": [
+    "laterne",
+    "bauch"
+   ],
+   "antworten": [
+    "Meine Laterne leuchtet, wenn es dunkel wird. Sag einfach: Laterne an!"
+   ]
+  },
+  {
+   "id": "lieb",
+   "worte": [
+    "lieb"
+   ],
+   "mit": [
+    "dich",
+    "hab",
+    "habe"
+   ],
+   "verhalten": "liebgehabt",
+   "antworten": [
+    "Oh, das ist aber lieb von dir! Da wird mir ganz warm in den Federn."
+   ]
+  },
+  {
+   "id": "lustig",
+   "worte": [
+    "lustig",
+    "witzig",
+    "suss",
+    "niedlich"
+   ],
+   "verhalten": "kichern",
+   "antworten": [
+    "Hihi, danke schön! Du bist auch lustig."
+   ]
+  },
+  {
+   "id": "danke",
+   "worte": [
+    "danke",
+    "dankeschon"
+   ],
+   "antworten": [
+    "Gern geschehen!"
+   ]
+  },
+  {
+   "id": "hallo",
+   "worte": [
+    "hallo",
+    "huhu",
+    "hi",
+    "hey",
+    "guten"
+   ],
+   "antworten": [
+    "Huhu! Schön, dich zu hören. Was machen wir?"
+   ]
+  },
+  {
+   "id": "traurig",
+   "worte": [
+    "traurig",
+    "weine",
+    "weinen",
+    "geweint",
+    "allein",
+    "alleine"
+   ],
+   "verhalten": "mitgefuehl",
+   "antworten": [
+    "Oh je, das tut mir leid. Magst du mir davon erzählen? Und vielleicht nimmt dich jemand ganz fest in den Arm."
+   ]
+  },
+  {
+   "id": "wuetend",
+   "worte": [
+    "wutend",
+    "sauer",
+    "bose",
+    "gemein",
+    "geargert"
+   ],
+   "verhalten": "mitgefuehl",
+   "antworten": [
+    "Puh, da darf man auch mal wütend sein. Pusten wir zusammen? Einmal tief ein, und ganz langsam aus."
+   ]
+  },
+  {
+   "id": "froh",
+   "worte": [
+    "froh",
+    "glucklich",
+    "freue",
+    "freu"
+   ],
+   "verhalten": "freudensprung",
+   "antworten": [
+    "Juhu, das ist schön! Da hüpf ich gleich mit."
+   ]
+  },
+  {
+   "id": "muede",
+   "worte": [
+    "mude",
+    "mudigkeit",
+    "gahn"
+   ],
+   "verhalten": "mitmuede",
+   "antworten": [
+    "Uaaah, jetzt muss ich auch gähnen. Magst du eine Geschichte zum Einkuscheln?"
+   ]
+  },
+  {
+   "id": "langweilig",
+   "worte": [
+    "langweilig",
+    "langeweile"
+   ],
+   "antworten": [
+    "Langeweile? Da fällt mir was ein! Wollen wir ein Rätsel raten?"
+   ]
+  },
+  {
+   "id": "krank",
+   "worte": [
+    "krank",
+    "fieber",
+    "husten",
+    "schnupfen",
+    "bauchweh"
+   ],
+   "verhalten": "mitgefuehl",
+   "antworten": [
+    "Oh nein! Sag es bitte Mama oder Papa, die kümmern sich um dich. Ich bleib hier ganz leise sitzen."
+   ]
+  },
+  {
+   "id": "streit",
+   "worte": [
+    "streit",
+    "gestritten",
+    "geschimpft",
+    "schimpft"
+   ],
+   "verhalten": "mitgefuehl",
+   "antworten": [
+    "Oh, streiten fühlt sich doof an. Manchmal hilft es, später noch mal miteinander zu reden."
+   ]
+  },
+  {
+   "id": "mama",
+   "worte": [
+    "mama",
+    "mami"
+   ],
+   "antworten": [
+    "Mamas sind toll! Was macht ihr am liebsten zusammen?"
+   ]
+  },
+  {
+   "id": "papa",
+   "worte": [
+    "papa",
+    "papi"
+   ],
+   "antworten": [
+    "Papas sind toll! Was macht ihr am liebsten zusammen?"
+   ]
+  },
+  {
+   "id": "geschwister",
+   "worte": [
+    "bruder",
+    "schwester",
+    "geschwister"
+   ],
+   "antworten": [
+    "Oh, zu zweit kann man so viel Quatsch machen! Was spielt ihr gern?"
+   ]
+  },
+  {
+   "id": "baby",
+   "worte": [
+    "baby",
+    "babys"
+   ],
+   "antworten": [
+    "Babys sind ganz klein und brauchen viel Schlaf. Ein bisschen wie Eulenküken!"
+   ]
+  },
+  {
+   "id": "oma_opa",
+   "worte": [
+    "oma",
+    "opa"
+   ],
+   "antworten": [
+    "Bei Oma und Opa ist es bestimmt gemütlich! Was gibt es da Schönes?"
+   ]
+  },
+  {
+   "id": "freund",
+   "worte": [
+    "freund",
+    "freunde",
+    "freundin",
+    "freundinnen"
+   ],
+   "antworten": [
+    "Freunde sind was Wunderbares! Was spielt ihr zusammen?"
+   ]
+  },
+  {
+   "id": "kita",
+   "worte": [
+    "kindergarten",
+    "kita",
+    "schule"
+   ],
+   "antworten": [
+    "Oh, da ist bestimmt viel los! Was hat dir heute am besten gefallen?"
+   ]
+  },
+  {
+   "id": "spielplatz",
+   "worte": [
+    "spielplatz",
+    "rutsche",
+    "schaukel",
+    "schaukeln",
+    "sandkasten"
+   ],
+   "antworten": [
+    "Schaukeln ist fast wie fliegen! Wie hoch traust du dich?"
+   ]
+  },
+  {
+   "id": "baden",
+   "worte": [
+    "schwimmen",
+    "schwimmbad",
+    "baden",
+    "badewanne",
+    "meer"
+   ],
+   "antworten": [
+    "Platsch! Wasser ist lustig. Ich mach mir nur schnell die Federn nass!"
+   ]
+  },
+  {
+   "id": "zahne",
+   "worte": [
+    "zahn",
+    "zahne",
+    "zahneputzen"
+   ],
+   "verhalten": "kichern",
+   "antworten": [
+    "Zähne putzen, schrubb schrubb schrubb! Ich hab ja nur einen Schnabel."
+   ]
+  },
+  {
+   "id": "umgefallen",
+   "worte": [
+    "umgefallen",
+    "kaputt",
+    "gefallen",
+    "runtergefallen"
+   ],
+   "verhalten": "mitgefuehl",
+   "antworten": [
+    "Oh nein, so was Blödes! Wollen wir es noch mal versuchen? Oder brauchst du erst eine Pause?"
+   ]
+  },
+  {
+   "id": "bauen",
+   "worte": [
+    "lego",
+    "bauen",
+    "gebaut",
+    "turm",
+    "bauklotze"
+   ],
+   "antworten": [
+    "Oh, bauen ist toll! Wie hoch ist dein Turm?"
+   ]
+  },
+  {
+   "id": "malen",
+   "worte": [
+    "malen",
+    "gemalt",
+    "bild",
+    "buntstift"
+   ],
+   "antworten": [
+    "Malen ist schön! Welche Farbe nimmst du am liebsten?"
+   ]
+  },
+  {
+   "id": "ball",
+   "worte": [
+    "ball",
+    "fussball"
+   ],
+   "antworten": [
+    "Ein Ball! Der hüpft ja fast so gut wie ich."
+   ]
+  },
+  {
+   "id": "puppe",
+   "worte": [
+    "puppe",
+    "kuscheltier",
+    "teddy",
+    "stofftier"
+   ],
+   "antworten": [
+    "Kuscheltiere sind die besten Zuhörer. Wie heißt deins?"
+   ]
+  },
+  {
+   "id": "geschenk",
+   "worte": [
+    "geschenk",
+    "geschenke"
+   ],
+   "antworten": [
+    "Oh, Geschenke auspacken, das raschelt so schön! Was war drin?"
+   ]
+  },
+  {
+   "id": "eis",
+   "worte": [
+    "eis"
+   ],
+   "antworten": [
+    "Mmmh, Eis! Meine Lieblingssorte wäre Blaubeere. Und deine?"
+   ]
+  },
+  {
+   "id": "kuchen",
+   "worte": [
+    "kuchen",
+    "keks",
+    "kekse",
+    "platzchen",
+    "schokolade"
+   ],
+   "antworten": [
+    "Mmmh, das riecht bis in mein Baumhaus! Hast du beim Backen geholfen?"
+   ]
+  },
+  {
+   "id": "essen",
+   "worte": [
+    "pizza",
+    "nudeln",
+    "pommes",
+    "brot",
+    "suppe",
+    "kartoffeln"
+   ],
+   "verhalten": "kichern",
+   "antworten": [
+    "Lecker! Da knurrt ja sogar mein ausgedachter Bauch."
+   ]
+  },
+  {
+   "id": "obst",
+   "worte": [
+    "apfel",
+    "banane",
+    "bananen",
+    "erdbeere",
+    "erdbeeren",
+    "birne"
+   ],
+   "antworten": [
+    "Hmm, saftig! Weißt du, wo das wächst?"
+   ]
+  },
+  {
+   "id": "hund",
+   "worte": [
+    "hund",
+    "hunde"
+   ],
+   "antworten": [
+    "Wuff! Hunde sind treu und schnüffeln alles ab. Kennst du einen?"
+   ]
+  },
+  {
+   "id": "katze",
+   "worte": [
+    "katze",
+    "katzen"
+   ],
+   "antworten": [
+    "Miau! Katzen schleichen ganz leise. Fast so leise wie Eulen."
+   ]
+  },
+  {
+   "id": "pferd",
+   "worte": [
+    "pferd",
+    "pferde",
+    "pony"
+   ],
+   "antworten": [
+    "Hüa, ein Pferd! Die können sogar im Stehen dösen."
+   ]
+  },
+  {
+   "id": "hase",
+   "worte": [
+    "hase",
+    "hasen",
+    "kaninchen"
+   ],
+   "antworten": [
+    "Hasen haben lange Ohren und hören damit richtig gut. Kannst du hoppeln?"
+   ]
+  },
+  {
+   "id": "igel",
+   "worte": [
+    "igel"
+   ],
+   "antworten": [
+    "Der Igel rollt sich zu einer Kugel, dann schützen ihn seine Stacheln. Schlau, oder?"
+   ]
+  },
+  {
+   "id": "frosch",
+   "worte": [
+    "frosch",
+    "frosche"
+   ],
+   "verhalten": "kichern",
+   "antworten": [
+    "Quak! Frösche fangen Fliegen mit ihrer langen, klebrigen Zunge."
+   ]
+  },
+  {
+   "id": "loewe",
+   "worte": [
+    "lowe",
+    "lowen",
+    "tiger"
+   ],
+   "verhalten": "staunen",
+   "antworten": [
+    "Rooaar! Löwen dösen fast den ganzen Tag. Richtige Schlafmützen!"
+   ]
+  },
+  {
+   "id": "elefant",
+   "worte": [
+    "elefant",
+    "elefanten"
+   ],
+   "verhalten": "staunen",
+   "antworten": [
+    "Törööö! Elefanten trinken mit ihrem Rüssel wie mit einem Schlauch."
+   ]
+  },
+  {
+   "id": "affe",
+   "worte": [
+    "affe",
+    "affen"
+   ],
+   "verhalten": "kichern",
+   "antworten": [
+    "Uh uh ah ah! Affen klettern so gut, da komm ich kaum hinterher."
+   ]
+  },
+  {
+   "id": "maus",
+   "worte": [
+    "maus",
+    "mause"
+   ],
+   "antworten": [
+    "Piep! Ganz klein und ganz flink. Kannst du auch so leise piepsen?"
+   ]
+  },
+  {
+   "id": "vogel",
+   "worte": [
+    "vogel",
+    "vogelchen"
+   ],
+   "antworten": [
+    "Piep piep! Ich bin ja auch ein Vogel. Weißt du, was wir alle haben? Federn!"
+   ]
+  },
+  {
+   "id": "fisch",
+   "worte": [
+    "fisch",
+    "fische",
+    "hai"
+   ],
+   "antworten": [
+    "Blubb, blubb! Fische atmen unter Wasser mit ihren Kiemen."
+   ]
+  },
+  {
+   "id": "wal",
+   "worte": [
+    "wal",
+    "wale",
+    "delfin",
+    "delfine"
+   ],
+   "verhalten": "staunen",
+   "antworten": [
+    "Der Blauwal ist das größte Tier der Welt. Größer als jeder Dino!"
+   ]
+  },
+  {
+   "id": "dino",
+   "worte": [
+    "dino",
+    "dinos",
+    "dinosaurier",
+    "saurier"
+   ],
+   "verhalten": "staunen",
+   "antworten": [
+    "Dinosaurier haben vor ganz, ganz langer Zeit gelebt. Manche waren so hoch wie ein Haus!"
+   ]
+  },
+  {
+   "id": "einhorn",
+   "worte": [
+    "einhorn",
+    "einhorner"
+   ],
+   "antworten": [
+    "Einhörner gibt es nur in Geschichten. Aber da glitzern sie wunderschön!"
+   ]
+  },
+  {
+   "id": "drache",
+   "worte": [
+    "drache",
+    "drachen"
+   ],
+   "verhalten": "kichern",
+   "antworten": [
+    "Drachen wohnen im Märchen. Meiner würde nur warme Seifenblasen pusten!"
+   ]
+  },
+  {
+   "id": "biene",
+   "worte": [
+    "biene",
+    "bienen"
+   ],
+   "antworten": [
+    "Sssumm! Bienen sammeln Nektar und machen daraus Honig."
+   ]
+  },
+  {
+   "id": "schmetterling",
+   "worte": [
+    "schmetterling",
+    "schmetterlinge",
+    "raupe"
+   ],
+   "verhalten": "staunen",
+   "antworten": [
+    "Ein Schmetterling war früher eine kleine Raupe. Verrückt, oder?"
+   ]
+  },
+  {
+   "id": "schnecke",
+   "worte": [
+    "schnecke",
+    "schnecken"
+   ],
+   "verhalten": "kichern",
+   "antworten": [
+    "Die Schnecke trägt ihr Haus immer mit. Da braucht sie keinen Koffer!"
+   ]
+  },
+  {
+   "id": "baer",
+   "worte": [
+    "bar",
+    "baren"
+   ],
+   "antworten": [
+    "Brumm! Viele Bären schlafen fast den ganzen Winter. Das ist mal ein Nickerchen!"
+   ]
+  },
+  {
+   "id": "kuh",
+   "worte": [
+    "kuh",
+    "kuhe"
+   ],
+   "antworten": [
+    "Muuuh! Von der Kuh kommt die Milch. Machst du auch mal muh?"
+   ]
+  },
+  {
+   "id": "schwein",
+   "worte": [
+    "schwein",
+    "schweine",
+    "ferkel"
+   ],
+   "antworten": [
+    "Oink! Schweine sind richtig schlau und suhlen sich gern im Matsch."
+   ]
+  },
+  {
+   "id": "ente",
+   "worte": [
+    "ente",
+    "enten"
+   ],
+   "antworten": [
+    "Quak, quak! Enten haben Federn, an denen das Wasser einfach abperlt."
+   ]
+  },
+  {
+   "id": "eule",
+   "worte": [
+    "eule",
+    "eulen"
+   ],
+   "verhalten": "stolz",
+   "antworten": [
+    "Wir Eulen sind nachts wach und fliegen ganz, ganz leise. Und wir können den Kopf richtig weit drehen!"
+   ]
+  },
+  {
+   "id": "spinne",
+   "worte": [
+    "spinne",
+    "spinnen"
+   ],
+   "antworten": [
+    "Spinnen haben acht Beine und weben Netze. Im Tau glitzern die wie Ketten."
+   ]
+  },
+  {
+   "id": "mond",
+   "worte": [
+    "mond"
+   ],
+   "verhalten": "nachdenken",
+   "antworten": [
+    "Der Mond ist immer rund. Aber die Sonne beleuchtet nur eine Seite. Sehen wir davon nur einen schmalen Streifen, sieht er aus wie eine Banane!"
+   ]
+  },
+  {
+   "id": "stern",
+   "worte": [
+    "stern",
+    "sterne"
+   ],
+   "verhalten": "staunen",
+   "antworten": [
+    "Sterne sind riesige Sonnen, ganz weit weg. Darum sehen sie so winzig aus."
+   ]
+  },
+  {
+   "id": "sonne",
+   "worte": [
+    "sonne"
+   ],
+   "antworten": [
+    "Die Sonne ist ein riesiger, heißer Stern. Sie macht uns hell und warm."
+   ]
+  },
+  {
+   "id": "himmel_blau",
+   "worte": [
+    "himmel"
+   ],
+   "mit": [
+    "blau",
+    "warum"
+   ],
+   "verhalten": "nachdenken",
+   "antworten": [
+    "Im Sonnenlicht stecken alle Farben. Das Blau verteilt sich am Himmel am meisten, darum ist er blau!"
+   ]
+  },
+  {
+   "id": "regenbogen",
+   "worte": [
+    "regenbogen"
+   ],
+   "verhalten": "staunen",
+   "antworten": [
+    "Ein Regenbogen kommt, wenn die Sonne in die Regentropfen scheint. Dann sieht man alle Farben!"
+   ]
+  },
+  {
+   "id": "regen",
+   "worte": [
+    "regen",
+    "regnet",
+    "pfutze",
+    "pfutzen"
+   ],
+   "antworten": [
+    "Plitsch, platsch! Regen kommt aus den Wolken. Hüpfst du gern in Pfützen?"
+   ]
+  },
+  {
+   "id": "schnee",
+   "worte": [
+    "schnee",
+    "schneemann",
+    "schneit",
+    "schlitten"
+   ],
+   "verhalten": "staunen",
+   "antworten": [
+    "Schnee! Jede Schneeflocke hat sechs kleine Arme. Baust du gern Schneemänner?"
+   ]
+  },
+  {
+   "id": "gewitter",
+   "worte": [
+    "gewitter",
+    "donner",
+    "blitz"
+   ],
+   "antworten": [
+    "Rumpel, rumpel! Drinnen sind wir gemütlich und trocken. Wollen wir es uns kuschelig machen?"
+   ]
+  },
+  {
+   "id": "wind",
+   "worte": [
+    "wind",
+    "sturm"
+   ],
+   "antworten": [
+    "Huuuui! Wind ist Luft, die es eilig hat."
+   ]
+  },
+  {
+   "id": "wolke",
+   "worte": [
+    "wolke",
+    "wolken"
+   ],
+   "antworten": [
+    "Wolken bestehen aus winzig kleinen Wassertropfen. Aber sie sehen aus wie Watte, oder?"
+   ]
+  },
+  {
+   "id": "nacht_dunkel",
+   "worte": [
+    "dunkel",
+    "nacht"
+   ],
+   "mit": [
+    "warum",
+    "wieso",
+    "wird"
+   ],
+   "antworten": [
+    "Wenn es Nacht wird, scheint die Sonne gerade woanders auf der Welt. Morgen kommt sie wieder zu uns."
+   ]
+  },
+  {
+   "id": "schlafen_warum",
+   "worte": [
+    "schlafen"
+   ],
+   "mit": [
+    "warum",
+    "wieso",
+    "muss"
+   ],
+   "antworten": [
+    "Beim Schlafen ruht sich dein Körper aus und tankt neue Kraft. Und träumen kann man auch!"
+   ]
+  },
+  {
+   "id": "baum",
+   "worte": [
+    "baum",
+    "baume",
+    "blatt",
+    "blatter"
+   ],
+   "antworten": [
+    "Bäume trinken Wasser mit ihren Wurzeln. Und in meinem kann man sogar wohnen!"
+   ]
+  },
+  {
+   "id": "blume",
+   "worte": [
+    "blume",
+    "blumen"
+   ],
+   "antworten": [
+    "Blumen duften, damit die Bienen sie finden. Welche magst du?"
+   ]
+  },
+  {
+   "id": "bagger",
+   "worte": [
+    "bagger",
+    "kran",
+    "baustelle"
+   ],
+   "verhalten": "staunen",
+   "antworten": [
+    "Brumm, brumm! Ein Bagger schaufelt mehr Erde, als ich je tragen könnte."
+   ]
+  },
+  {
+   "id": "feuerwehr",
+   "worte": [
+    "feuerwehr",
+    "feuerwehrauto"
+   ],
+   "verhalten": "staunen",
+   "antworten": [
+    "Tatütata! Die Feuerwehr hilft, wenn es brennt. Ganz schön mutig!"
+   ]
+  },
+  {
+   "id": "zug",
+   "worte": [
+    "zug",
+    "eisenbahn",
+    "lok"
+   ],
+   "antworten": [
+    "Tsch, tsch, tsch, tuuut! Wohin fährt dein Zug?"
+   ]
+  },
+  {
+   "id": "auto",
+   "worte": [
+    "auto",
+    "autos",
+    "traktor",
+    "bus"
+   ],
+   "antworten": [
+    "Brumm brumm! Und wohin fahren wir?"
+   ]
+  },
+  {
+   "id": "flugzeug",
+   "worte": [
+    "flugzeug",
+    "hubschrauber"
+   ],
+   "antworten": [
+    "Flugzeuge fliegen so hoch, dass sie über den Wolken sind!"
+   ]
+  },
+  {
+   "id": "rakete",
+   "worte": [
+    "rakete",
+    "weltraum",
+    "astronaut"
+   ],
+   "verhalten": "freudensprung",
+   "antworten": [
+    "Drei, zwei, eins, los! Eine Rakete fliegt bis in den Weltraum."
+   ]
+  },
+  {
+   "id": "blau",
+   "worte": [
+    "blau"
+   ],
+   "verhalten": "freudensprung",
+   "antworten": [
+    "Blau! Wie meine Mütze!"
+   ]
+  },
+  {
+   "id": "rot",
+   "worte": [
+    "rot"
+   ],
+   "antworten": [
+    "Rot wie eine Erdbeere!"
+   ]
+  },
+  {
+   "id": "gruen",
+   "worte": [
+    "grun"
+   ],
+   "antworten": [
+    "Grün wie das Moos im Flüsterwald!"
+   ]
+  },
+  {
+   "id": "gelb",
+   "worte": [
+    "gelb",
+    "gold"
+   ],
+   "antworten": [
+    "Gelb! So leuchtet meine Laterne."
+   ]
+  },
+  {
+   "id": "rosa",
+   "worte": [
+    "rosa",
+    "pink",
+    "lila"
+   ],
+   "antworten": [
+    "Oh, wie der Himmel, wenn abends die Sonne untergeht!"
+   ]
+  },
+  {
+   "id": "weihnachten",
+   "worte": [
+    "weihnachten",
+    "weihnachtsbaum",
+    "weihnachtsmann",
+    "nikolaus",
+    "christkind",
+    "advent"
+   ],
+   "verhalten": "freudensprung",
+   "antworten": [
+    "Oh, Weihnachten! Überall leuchten kleine Lichter, fast wie meine Laterne. Worauf freust du dich?"
+   ]
+  },
+  {
+   "id": "geburtstag",
+   "worte": [
+    "geburtstag"
+   ],
+   "verhalten": "freudensprung",
+   "antworten": [
+    "Geburtstag! Da gibt's bestimmt Kuchen und Kerzen. Wie alt wirst du?"
+   ]
+  },
+  {
+   "id": "ostern",
+   "worte": [
+    "ostern",
+    "osterhase",
+    "ostereier"
+   ],
+   "antworten": [
+    "Bunte Eier suchen, das ist fast wie ein Rätsel!"
+   ]
+  },
+  {
+   "id": "quatsch",
+   "worte": [
+    "quatsch",
+    "pups",
+    "popo",
+    "kacka"
+   ],
+   "verhalten": "kichern",
+   "antworten": [
+    "Hihihi, du machst ja Quatsch! Das kann ich auch: Schnabeldibabel!"
+   ]
+  }
+ ],
+ "raetsel": {
+  "zuhause": [
+   {
+    "id": "hase",
+    "frage": "Rate mal! Ich habe lange Ohren und hoppele über die Wiese. Wer bin ich?",
+    "richtige": [
+     "hase",
+     "hasi",
+     "kaninchen"
+    ],
+    "tipp": "Hm, das könnte auch sein! Kleiner Tipp: Es knabbert gern an Möhren.",
+    "richtig": "Ja, der Hase! Super geraten!",
+    "loesung": "Das macht nichts! Es war der Hase.",
+    "auswahl": [
+     "Hase",
+     "Fisch",
+     "Igel"
+    ]
+   },
+   {
+    "id": "schnecke",
+    "frage": "Rate mal! Ich trage mein Haus auf dem Rücken und bin ganz langsam. Wer bin ich?",
+    "richtige": [
+     "schneck"
+    ],
+    "tipp": "Hm, das könnte auch sein! Kleiner Tipp: Wo sie kriecht, glitzert eine Spur.",
+    "richtig": "Genau, die Schnecke!",
+    "loesung": "Das macht nichts! Es war die Schnecke.",
+    "auswahl": [
+     "Pferd",
+     "Schnecke",
+     "Vogel"
+    ]
+   },
+   {
+    "id": "igel",
+    "frage": "Rate mal! Ich habe viele Stacheln und rolle mich zu einer Kugel. Wer bin ich?",
+    "richtige": [
+     "igel"
+    ],
+    "tipp": "Hm, das könnte auch sein! Kleiner Tipp: Im Herbst raschelt er im Laub.",
+    "richtig": "Juhu, der Igel! Toll!",
+    "loesung": "Das macht nichts! Es war der Igel.",
+    "auswahl": [
+     "Katze",
+     "Ente",
+     "Igel"
+    ]
+   },
+   {
+    "id": "elefant",
+    "frage": "Rate mal! Ich bin riesengroß, grau und habe einen langen Rüssel. Wer bin ich?",
+    "richtige": [
+     "elefant"
+    ],
+    "tipp": "Hm, das könnte auch sein! Kleiner Tipp: Er macht töröö!",
+    "richtig": "Törööö! Ja, der Elefant!",
+    "loesung": "Das macht nichts! Es war der Elefant.",
+    "auswahl": [
+     "Maus",
+     "Elefant",
+     "Hase"
+    ]
+   },
+   {
+    "id": "kuh",
+    "frage": "Rate mal! Ich stehe auf der Wiese, fresse Gras und mache muh. Wer bin ich?",
+    "richtige": [
+     "kuh"
+    ],
+    "tipp": "Hm, das könnte auch sein! Kleiner Tipp: Von ihr kommt die Milch.",
+    "richtig": "Muuuh! Richtig, die Kuh!",
+    "loesung": "Das macht nichts! Es war die Kuh.",
+    "auswahl": [
+     "Kuh",
+     "Vogel",
+     "Schnecke"
+    ]
+   },
+   {
+    "id": "sonne",
+    "frage": "Rate mal! Ich bin rund und gelb und mache den Tag hell. Was bin ich?",
+    "richtige": [
+     "sonne"
+    ],
+    "tipp": "Hm, das könnte auch sein! Kleiner Tipp: Abends geht sie unter.",
+    "richtig": "Ja, die Sonne! Hell und warm!",
+    "loesung": "Das macht nichts! Es war die Sonne.",
+    "auswahl": [
+     "Mond",
+     "Sonne",
+     "Ball"
+    ]
+   }
+  ],
+  "wald": [
+   {
+    "id": "bach",
+    "frage": "Hör mal gut hin: plitsch, platsch, gluck, gluck. Es läuft über kleine Steine. Was ist das?",
+    "richtige": [
+     "bach",
+     "wasser",
+     "fluss"
+    ],
+    "tipp": "Hm, das könnte auch sein! Kleiner Tipp: Man kann die Füße hineinhalten.",
+    "richtig": "Ja, der Bach! Du hast gute Ohren!",
+    "loesung": "Das macht nichts! Es war der Bach.",
+    "auswahl": [
+     "Bach",
+     "Wind",
+     "Frosch"
+    ]
+   },
+   {
+    "id": "wind",
+    "frage": "Pssst, hör mal: huuuui, schhhh. Die Blätter wackeln, aber niemand ist da. Was ist das?",
+    "richtige": [
+     "wind",
+     "sturm"
+    ],
+    "tipp": "Hm, das könnte auch sein! Kleiner Tipp: Er pustet auch deine Haare durcheinander.",
+    "richtig": "Genau, der Wind!",
+    "loesung": "Das macht nichts! Es war der Wind.",
+    "auswahl": [
+     "Specht",
+     "Wind",
+     "Bach"
+    ]
+   },
+   {
+    "id": "frosch",
+    "frage": "Hör mal: quak, quak! Klein und grün sitzt es am Wasser. Wer ist das?",
+    "richtige": [
+     "frosch",
+     "frosche"
+    ],
+    "tipp": "Hm, das könnte auch sein! Kleiner Tipp: Es kann ganz weit hüpfen.",
+    "richtig": "Quak! Ja, der Frosch!",
+    "loesung": "Das macht nichts! Es war der Frosch.",
+    "auswahl": [
+     "Eule",
+     "Wind",
+     "Frosch"
+    ]
+   },
+   {
+    "id": "specht",
+    "frage": "Hör mal: tock, tock, tock, tock! Da klopft jemand an den Baum. Wer ist das?",
+    "richtige": [
+     "specht",
+     "vogel"
+    ],
+    "tipp": "Hm, das könnte auch sein! Kleiner Tipp: Er hat Federn und einen spitzen Schnabel.",
+    "richtig": "Tock, tock! Richtig, der Specht!",
+    "loesung": "Das macht nichts! Es war der Specht.",
+    "auswahl": [
+     "Specht",
+     "Frosch",
+     "Bach"
+    ]
+   }
+  ]
+ },
+ "maerchen": {
+  "dinge": [
+   "einen Schlüssel",
+   "einen Regenschirm",
+   "einen Frosch",
+   "eine Krone",
+   "den Mond",
+   "einen kleinen Drachen",
+   "einen Apfel",
+   "ein Boot",
+   "einen Stern"
+  ],
+  "anfang": "Es war einmal eine kleine Maus im Märchendorf. Eines Morgens machte sie ihre Tür auf und staunte.",
+  "teile": [
+   "Vor der Tür entdeckte sie {}!",
+   "Neugierig lief sie weiter, und hinter der Bücherei fand sie {}.",
+   "Am Abend stieg sie auf den Hügel, und dort oben sah sie {}."
+  ],
+  "ende": "Da rief sie alle Nachbarn herbei, und sie staunten zusammen, bis die Laternen angingen. Dann gingen alle müde und glücklich nach Hause. Und die Maus? Die lächelt heute noch.",
+  "fehlt": "Such dir unten drei Bilder aus, dann erzähl ich dir ein Märchen!"
+ },
+ "fernrohr": {
+  "tiere": [
+   "ein Hase",
+   "eine Schildkröte",
+   "ein Vogel",
+   "ein Fisch",
+   "eine Katze",
+   "ein Hund"
+  ],
+  "satz": "Oh, schau mal! Die Wolke da sieht aus wie {}. Was siehst du?"
+ }
+}

@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+"""Lässt eine Spracherkennung alle Aufnahmen gegenhören und nennt auffällige Sätze."""
+import difflib
+import re
+import subprocess
+
+from faster_whisper import WhisperModel
+
+from zeilen import ORDNER, alle_saetze, dateiname
+
+
+def glatt(text):
+    return " ".join(re.findall(r"\w+", text.lower()))
+
+
+modell = WhisperModel("small", device="cpu", compute_type="int8")
+werte, laengen = [], []
+for satz in alle_saetze():
+    datei = ORDNER / dateiname(satz)
+    dauer = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", datei]))
+    teile, _ = modell.transcribe(str(datei), language="de", beam_size=1)
+    gehoert = " ".join(t.text.strip() for t in teile)
+    aehnlich = difflib.SequenceMatcher(None, glatt(satz), glatt(gehoert)).ratio()
+    werte.append(aehnlich)
+    laengen.append(dauer)
+    tempo = len(satz) / dauer
+    if aehnlich < 0.8 or not 6 < tempo < 26:
+        print(f"AUFFÄLLIG {aehnlich:.2f} {dauer:.1f}s {tempo:.0f} Z/s {datei.name}\n   soll: {satz}\n   ist:  {gehoert}")
+print(f"{len(werte)} Aufnahmen, mittlere Übereinstimmung {sum(werte) / len(werte):.2f}, gesamt {sum(laengen):.0f} s, längste {max(laengen):.1f} s")
