@@ -17,7 +17,7 @@ final class LumiGameTests: XCTestCase {
     /// Alles, was Lumi in den Spielen sagt, ist aufgenommen, und jedes Bild ist da.
     func testPicturesAndSentencesAreInTheApp() {
         var pictures: [String] = [
-            "Wolke", "WolkeSchlaf", "Ballon", "Sonnengesicht", "SonnengesichtZu", "Farbtropfen", "TropfenGlanz", "Waldblatt", "Fisch", "Pfote",
+            "Wolke", "WolkeSchlaf", "Ballon", "Sonnengesicht", "SonnengesichtZu", "Farbtropfen", "TropfenGlanz", "Waldblatt", "Fisch", "PfoteHell",
             "Kartenruecken", "Kartenseite", "TruheZu", "TruheOffen", "Seifenblase", "Sternchen"
         ]
         for number in 1...5 { pictures.append("Klangwolke\(number)") }

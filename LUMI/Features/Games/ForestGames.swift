@@ -448,7 +448,7 @@ struct TracksGame: View {
                         Button {
                             if isNext { follow(trail) }
                         } label: {
-                            Image("Pfote")
+                            Image("PfoteHell")
                                 .resizable()
                                 .frame(width: 42, height: 46)
                                 .rotationEffect(.degrees(angle(trail, index)))

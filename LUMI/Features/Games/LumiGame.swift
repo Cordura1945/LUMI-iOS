@@ -33,7 +33,7 @@ enum LumiGame: String, CaseIterable, Identifiable {
         case .regenbogen: "Farben"
         case .klangwolken: "Musik"
         case .malweg: "Fliegen"
-        case .mitmachen: "Mitmachen"
+        case .mitmachen: "Mach mit"
         case .lauschen: "Lauschen"
         case .gluehwuermchen: "Leuchten"
         case .spuren: "Spuren"
@@ -62,7 +62,7 @@ enum LumiGame: String, CaseIterable, Identifiable {
 
     private var picture: (name: String, color: Color) {
         switch self {
-        case .regenbogen: ("Farbtropfen", Color(hex: 0xD98A6E))
+        case .regenbogen: ("Regenbogenbild", Color(hex: 0xBFD6DE))
         case .klangwolken: ("Klangwolke2", Color(hex: 0x7FA8C4))
         case .malweg: ("Malspur", Color(hex: 0x5F86A8))
         case .mitmachen: ("Mitmachen", Color(hex: 0xA5BFC8))
