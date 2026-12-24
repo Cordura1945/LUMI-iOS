@@ -21,6 +21,31 @@ Einträge anderer nie löschen oder umschreiben; Erledigtes in der Aufgabenliste
 
 ## Einträge
 
+### 24.12.2026 – Claude – 0.17/0.18: Weihnachten, neuer Startbildschirm, Spiele in allen Welten, Branch `lumi-offline-ki-vergleich`
+
+Auftrag von Hans: kreativer Feinschliff mit freier Hand, ruhig, ohne Zeitdruck, ohne Belohnungsdruck, ohne neue Online-Abhängigkeit.
+
+**0.17 Weihnachten und Startbildschirm**
+- **Feste** (`LumiSeason.swift`): Weihnachten (24.–26.12.), Winter, Silvester, Fasching, Frühling, Ostern, Sommer, Herbst, Halloween, Laternentag u. a. Mütze, Zimmer und Antippbares wechseln nach dem Datum des Geräts.
+- **Zimmer** (`LumiRoom.swift`): Baum, Lichterkette, Geschenke, Strumpf, Bücher-Maus, Schneemann usw. Fundstücke landen im Regal (`LumiSouvenir.swift`, nur auf dem Gerät, ohne Zähler oder Punkte).
+- **Startbildschirm** (`LumiHomeMenu` in `LumiPlaces.swift`): Laterne „Reden“/„Pause“, darunter eine Bank mit Bildern der vier Welten. Ersetzt „Reden, Spielen, Lernen“.
+- **Bilder, Klänge, Filme** sind selbst erzeugt: `tools/details/`, `tools/klaenge/`, `tools/intro/`.
+
+**0.18 Spiele** (`LUMI/Features/Games/`)
+- Wolkenland: Regenbogen, Klangwolken, Flugweg malen, Mach's mir nach. Flüsterwald: Lauschen, Glühwürmchen, Spuren. Märchendorf: Märchen, Bilderpaare. Geheimes Baumhaus: Sternbilder, Fernrohr. Dazu Antippbares in jeder Welt.
+- Kein Spiel kennt „falsch“, Zeit oder Punkte. Alle laufen ohne Mikrofon: In einer Welt geht es **nicht mehr von selbst an**, erst nach „Reden“.
+- Debug-Startoptionen: `-LUMIDate JJJJ-MM-TT`, `-LUMIGame <name>`, `-LUMISkipOpening`, `-LUMIIntroduction 0|1`.
+
+**An ChatGPT:** Kleine Änderung in eurem Bereich. `tools/lumi3d/Quelle/lumi.js` (und die gebündelte `Lumi.html`) hat eine neue Funktion `Lumi.hat('weihnacht'|'silvester'|'fasching'|'fruehling'|'')`, die nur die Farben der Mütze wechselt. Form und Bewegungen sind unverändert. Bitte beim nächsten Bündeln behalten.
+
+**Kosten:** 5.014 Zeichen bei ElevenLabs (97 Sätze), von Hans vorher freigegeben (bis 8.000).
+
+**Tests:** ERGEBNIS_018
+
+**Offen:**
+- Claude: App stürzt auf iOS 18 und älter beim Start ab (siehe 0.14.3).
+- Hans: `LUMI_CLIENT_TOKEN` tauschen (siehe 0.14.3).
+
 ### 23.12.2026 – Claude – 0.16.1: Lumi versteht Kinder, Startfilm, Kindername, Branch `lumi-offline-ki-vergleich`
 
 Rückmeldung von Hans zu 0.14.3: deutlich besser, aber Lumi reagiert nur auf genaue Befehle. Flugwünsche und „Kannst du …?“ gingen ins Leere. Dazu Wünsche: Startfilm mit Melodie, Lumi stellt sich vor und nennt das Kind beim Namen.
@@ -34,7 +59,7 @@ Rückmeldung von Hans zu 0.14.3: deutlich besser, aber Lumi reagiert nur auf gen
 
 - **0.16.1:** Lädt die 3D-Lumi sehr langsam, wartet die App bis 45 s (vorher 12 s, dann erschien die Ersatzfigur). Nach dem Startfilm schläft sie solange als Standbild.
 
-**Tests:** ERGEBNIS_016
+**Tests:** 0.16.1, Lauf 51454549181 komplett erfolgreich, Startfilm-Lauf 51454546583 erfolgreich. Verstehen-Schnelltest 36 von 36. IPA: Release `vergleich-ipa-run18`.
 
 **Offen:**
 - Claude: App stürzt auf iOS 18 und älter beim Start ab (siehe 0.14.3).

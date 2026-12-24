@@ -1,6 +1,19 @@
+# Lumi Test 0.18: Weihnachten und Spiele
+
+IPA: IPA_018
+
+1. Über die alte „Lumi Test“ installieren. Zwischen 24. und 26. Dezember tragen Lumi und das Baumhaus Weihnachten.
+2. Im Baumhaus alles antippen: Geschenke, Strumpf, Baum, Stern, Bücher, Schneemann im Fenster. Findet das Kind die Dinge von allein?
+3. Auf der Bank ein Bild antippen: Lumi fliegt in die Welt, dort liegen die Spiele auf der Bank. Das Mikrofon bleibt aus, bis man „Reden“ tippt.
+4. Jedes Spiel einmal anfangen und mit dem runden Pfeil oben links wieder aufhören.
+5. Klang prüfen (Lautstärke der Geräusche neben Lumis Stimme). Das konnte ich nur rechnerisch prüfen.
+6. Aufschreiben: Was wurde langweilig, was war zu schwer, wo hat ein Kind vergeblich getippt?
+
+---
+
 # Lumi Test 0.16.0: Verstehen, Startfilm, Name
 
-IPA: `IPA_016`
+IPA: Release `vergleich-ipa-run18`
 
 1. Über die alte „Lumi Test“ installieren. Beim ersten Start stellt Lumi sich im Film vor. App ganz schließen und neu öffnen: Jetzt begrüßt sie das Kind mit Namen.
 2. Im Kinderprofil steht unter dem Namen, ob Lumi ihn sagen kann.
