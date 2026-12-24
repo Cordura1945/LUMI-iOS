@@ -30,128 +30,15 @@ enum LumiWorldEvent: Equatable {
     }
 }
 
-// MARK: - Wolkenland
-
-/// „Sammle drei Wolken“: kleine Wolken schweben am Himmel, antippen sammelt sie.
-struct CloudCollector: View {
-    let onEvent: (LumiWorldEvent) -> Void
-
-    @State private var collected: Set<Int> = []
-    @State private var round = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private static let spots: [CGPoint] = [CGPoint(x: 0.2, y: 0.2), CGPoint(x: 0.78, y: 0.27), CGPoint(x: 0.42, y: 0.12)]
-
-    var body: some View {
-        GeometryReader { geometry in
-            ZStack(alignment: .topTrailing) {
-                TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { timeline in
-                    let time = timeline.date.timeIntervalSinceReferenceDate
-                    ForEach(0..<3, id: \.self) { index in
-                        if !collected.contains(index) {
-                            let spot = Self.spots[index]
-                            Button {
-                                collect(index)
-                            } label: {
-                                Image(systemName: "cloud.fill")
-                                    .font(.system(size: 54))
-                                    .foregroundStyle(.white)
-                                    .shadow(color: .white.opacity(0.7), radius: 10)
-                                    .frame(width: 84, height: 72)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .position(
-                                x: geometry.size.width * spot.x + CGFloat(sin(time * 0.5 + Double(index) * 2)) * 18,
-                                y: geometry.size.height * spot.y + CGFloat(cos(time * 0.7 + Double(index))) * 8
-                            )
-                            .accessibilityLabel("Wolke \(index + 1) sammeln")
-                            .transition(.scale.combined(with: .opacity))
-                        }
-                    }
-                }
-                HStack(spacing: 4) {
-                    ForEach(0..<3, id: \.self) { index in
-                        Image(systemName: index < collected.count ? "cloud.fill" : "cloud")
-                            .font(.system(size: 26, weight: .semibold))
-                            .foregroundStyle(index < collected.count ? LumiColor.lumiGold : .white.opacity(0.7))
-                    }
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(.ultraThinMaterial, in: Capsule())
-                .padding(.top, geometry.safeAreaInsets.top + 18)
-                .padding(.trailing, 92)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(collected.count) von 3 Wolken gesammelt")
-            }
-        }
-        .id(round)
-    }
-
-    private func collect(_ index: Int) {
-        withAnimation(.spring(duration: 0.4)) {
-            _ = collected.insert(index)
-        }
-        onEvent(.cloudCollected(collected.count))
-        guard collected.count == 3 else { return }
-        Task {
-            try? await Task.sleep(for: .seconds(9))
-            withAnimation {
-                collected = []
-                round += 1
-            }
-        }
-    }
-}
-
-// MARK: - Flüsterwald
-
-/// Ein Blatt am Boden: darunter sitzt manchmal ein Frosch, manchmal liegt nur ein Tropfen.
-struct LeafSurprise: View {
-    let groundFraction: CGFloat
-    let onEvent: (LumiWorldEvent) -> Void
-
-    @State private var lifted = false
-    @State private var frog = false
-
-    var body: some View {
-        GeometryReader { geometry in
-            let ground = TreeHouse.groundY(in: geometry.size, fraction: groundFraction)
-            let spot = CGPoint(x: geometry.size.width * 0.2, y: ground + 42)
-            ZStack {
-                Text(frog ? "🐸" : "💧")
-                    .font(.system(size: 40))
-                    .opacity(lifted ? 1 : 0)
-                    .scaleEffect(lifted ? 1 : 0.4)
-                    .position(spot)
-                    .accessibilityHidden(true)
-                Button(action: lift) {
-                    Image(systemName: "leaf.fill")
-                        .font(.system(size: 58))
-                        .foregroundStyle(Color(red: 0.42, green: 0.62, blue: 0.34))
-                        .rotationEffect(.degrees(lifted ? -50 : -12))
-                        .offset(x: lifted ? -30 : 0, y: lifted ? -46 : 0)
-                        .shadow(color: .black.opacity(0.3), radius: 6, y: 4)
-                        .frame(width: 96, height: 96)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .position(spot)
-                .accessibilityLabel(lifted ? (frog ? "Ein Frosch!" : "Nur ein Tropfen") : "Blatt anheben")
-            }
-        }
-        .ignoresSafeArea()
-    }
-
-    private func lift() {
-        guard !lifted else { return }
-        frog = Bool.random()
-        withAnimation(.spring(duration: 0.5)) { lifted = true }
-        onEvent(.leafLifted(frog: frog))
-        Task {
-            try? await Task.sleep(for: .seconds(5))
-            withAnimation(.easeInOut(duration: 0.6)) { lifted = false }
+extension LumiScript {
+    /// Was Lumi zu einem Ereignis in einer Welt sagt
+    func sentences(for event: LumiWorldEvent) -> [String] {
+        func one(_ line: Line) -> [String] { [variants(line).randomElement()].compactMap { $0 } }
+        return switch event {
+        case .cloudCollected(let count): one(count >= 3 ? .allClouds : .cloud)
+        case .leafLifted(let frog): one(frog ? .leafFrog : .leafDrop)
+        case .telescope(let animal): [telescope(animal)]
+        case .fairyTale(let things): fairyTale(with: things)
         }
     }
 }
@@ -162,10 +49,10 @@ struct LeafSurprise: View {
 struct FairyTalePicker: View {
     let onEvent: (LumiWorldEvent) -> Void
 
-    static let things: [(emoji: String, name: String)] = [
-        ("🔑", "einen Schlüssel"), ("☂️", "einen Regenschirm"), ("🐸", "einen Frosch"),
-        ("👑", "eine Krone"), ("🌙", "den Mond"), ("🐉", "einen kleinen Drachen"),
-        ("🍎", "einen Apfel"), ("⛵️", "ein Boot"), ("⭐️", "einen Stern"),
+    static let things: [(image: String, name: String)] = [
+        ("MaerchenSchluessel", "einen Schlüssel"), ("MaerchenSchirm", "einen Regenschirm"), ("MaerchenFrosch", "einen Frosch"),
+        ("MaerchenKrone", "eine Krone"), ("MaerchenMond", "den Mond"), ("MaerchenDrache", "einen kleinen Drachen"),
+        ("MaerchenApfel", "einen Apfel"), ("MaerchenBoot", "ein Boot"), ("MaerchenStern", "einen Stern")
     ]
 
     @State private var chosen: [Int] = []
@@ -177,7 +64,10 @@ struct FairyTalePicker: View {
             if isTelling {
                 HStack(spacing: 10) {
                     ForEach(chosen, id: \.self) { index in
-                        Text(Self.things[index].emoji).font(.system(size: 34))
+                        Image(Self.things[index].image)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 52, height: 52)
                     }
                     GlowingGlassButton(title: "Neues Märchen", systemImage: "sparkles", size: .secondary) {
                         withAnimation { chosen = []; isTelling = false }
@@ -196,8 +86,10 @@ struct FairyTalePicker: View {
                             Button {
                                 choose(index)
                             } label: {
-                                Text(Self.things[index].emoji)
-                                    .font(.system(size: 34))
+                                Image(Self.things[index].image)
+                                    .resizable()
+                                    .scaledToFit()
+                                    .padding(6)
                                     .frame(maxWidth: .infinity, minHeight: 60)
                                     .aspectRatio(1, contentMode: .fit)
                                     .contentShape(Rectangle())
@@ -243,7 +135,6 @@ struct FairyTalePicker: View {
 /// Das Fernrohr auf der Plattform: antippen zeigt eine Wolke, die wie ein Tier aussieht.
 struct TelescopeView: View {
     let onEvent: (LumiWorldEvent) -> Void
-    let onFlyToClouds: () -> Void
 
     static let animals: [(symbol: String, name: String)] = [
         ("hare.fill", "ein Hase"), ("tortoise.fill", "eine Schildkröte"), ("bird.fill", "ein Vogel"),
@@ -289,25 +180,18 @@ struct TelescopeView: View {
                     .onTapGesture { withAnimation { self.animal = nil } }
                     .accessibilityLabel("Im Fernrohr: eine Wolke wie \(Self.animals[animal].name)")
                 }
-
-                VStack {
-                    Spacer()
-                    GlowingGlassButton(
-                        title: "Ins Wolkenland fliegen",
-                        systemImage: "cloud.sun.fill",
-                        size: .secondary,
-                        accessibilityHint: "Lumi fliegt mit dir ins Wolkenland.",
-                        action: onFlyToClouds
-                    )
-                    .frame(maxWidth: 320)
-                    .padding(.bottom, 36)
-                }
             }
+        }
+        .task {
+            // Gleich einmal hindurchschauen
+            try? await Task.sleep(for: .milliseconds(600))
+            if animal == nil, !Task.isCancelled { look() }
         }
     }
 
     private func look() {
-        let next = Int.random(in: 0..<Self.animals.count)
+        let next = Self.animals.indices.filter { $0 != animal }.randomElement() ?? 0
+        LumiSounds.shared.play(.wusch, volume: 0.4)
         withAnimation(.spring(duration: 0.5)) { animal = next }
         onEvent(.telescope(animal: Self.animals[next].name))
         Task {

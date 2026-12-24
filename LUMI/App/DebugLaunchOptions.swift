@@ -116,8 +116,18 @@ enum DebugLaunchOptions {
         return Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
     }
 
+    /// Ein Spiel direkt öffnen, in seiner Welt: `-LUMIGame regenbogen`.
+    static var forcedGame: LumiGame? {
+        guard
+            let flagIndex = arguments.firstIndex(of: "-LUMIGame"),
+            arguments.indices.contains(flagIndex + 1)
+        else { return nil }
+        return LumiGame(rawValue: arguments[flagIndex + 1])
+    }
+
     /// Spielwelt beim Start für Screenshots: `-LUMIPlace wolkenland|fluesterwald|maerchendorf|geheimes_baumhaus`.
     static var forcedPlace: LumiPlace? {
+        if let game = forcedGame { return game.place }
         guard
             let flagIndex = arguments.firstIndex(of: "-LUMIPlace"),
             arguments.indices.contains(flagIndex + 1)

@@ -115,15 +115,15 @@ enum LumiPlace: String, CaseIterable, Identifiable, Sendable {
     var welcome: String {
         switch self {
         case .baumhaus:
-            "Wieder zu Hause im Baumhaus! Hier ist es schön kuschelig. Möchtest du mit mir reden, spielen oder etwas lernen?"
+            "Wieder zu Hause im Baumhaus! Hier ist es schön kuschelig."
         case .wolkenland:
-            "Juhu, wir sind im Wolkenland gelandet! Hier ist alles weich wie Watte. Wir können Mach's mir nach spielen, und du kannst die kleinen Wolken antippen und einsammeln. Los geht's?"
+            "Juhu, wir sind im Wolkenland! Hier ist alles weich wie Watte. Schau mal, was auf der Bank steht. Womit wollen wir spielen?"
         case .fluesterwald:
-            "Pssst, wir sind im Flüsterwald. Hör mal, wie leise es hier ist! Wir können Waldgeräusche raten, und unter dem großen Blatt versteckt sich vielleicht etwas. Tipp es mal an!"
+            "Pssst, wir sind im Flüsterwald. Hör mal, wie leise es hier ist! Unter dem großen Blatt versteckt sich vielleicht etwas."
         case .maerchendorf:
-            "Hallo, Märchendorf! Hier wohnen die Geschichten. Such dir unten drei Bilder aus, und ich erfinde daraus ein Märchen nur für dich."
+            "Hallo, Märchendorf! Hier wohnen die Geschichten. Tipp mal an ein Haus, oder such dir auf der Bank ein Spiel aus."
         case .geheimesBaumhaus:
-            "Wir sind im geheimen Baumhaus, ganz hoch oben in den Bäumen! Schau mal durch das Fernrohr: Welche Wolke sieht aus wie ein Tier?"
+            "Wir sind im geheimen Baumhaus, ganz hoch oben in den Bäumen! Was wohl in der alten Truhe ist?"
         }
     }
 
@@ -201,6 +201,13 @@ struct LumiHomeMenu: View {
         (.wolkenland, "Wolken"), (.fluesterwald, "Wald"), (.maerchendorf, "Dorf"), (.geheimesBaumhaus, "Versteck")
     ]
 
+    private static let items = destinations.map { destination in
+        BenchItem(
+            id: destination.place.rawValue, label: destination.label, picture: .place(destination.place),
+            accessibilityLabel: "\(destination.place.title): \(destination.place.subtitle)", accessibilityHint: "Lumi fliegt mit dir dorthin."
+        )
+    }
+
     var body: some View {
         GeometryReader { geometry in
             // Maße der gemalten Teile in Bildpunkten einer 1170 Punkte breiten Kulisse
@@ -211,7 +218,11 @@ struct LumiHomeMenu: View {
                     lantern(unit: unit * (geometry.size.height < 660 ? 0.8 : 1))
                         .padding(.bottom, 4)
                 }
-                bench(unit: unit)
+                LumiBench(items: Self.items, unit: unit, night: night) { index in
+                    taps += 1
+                    LumiSounds.shared.play(.wusch, volume: 0.35)
+                    onTravel(Self.destinations[index].place)
+                }
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
         }
@@ -255,25 +266,49 @@ struct LumiHomeMenu: View {
         .accessibilityLabel(isTalking ? "Gespräch pausieren" : "Mit Lumi reden")
         .accessibilityHint(isTalking ? "" : "Lumi hört dir zu und spricht mit dir.")
     }
+}
 
-    private func bench(unit: CGFloat) -> some View {
+/// Was auf einer Bank steht: ein rundes Bild mit einem Wort darunter.
+struct BenchItem: Identifiable {
+    enum Picture {
+        case place(LumiPlace)
+        /// Gemaltes Ding auf farbigem Grund
+        case sprite(String, Color)
+    }
+
+    let id: String
+    let label: String
+    let picture: Picture
+    let accessibilityLabel: String
+    var accessibilityHint = ""
+}
+
+/// Holzbank mit gerahmten Bildern: im Baumhaus die Reiseziele, in den Welten die Spiele.
+struct LumiBench: View {
+    let items: [BenchItem]
+    /// Punkte je Bildpunkt einer 1170 Punkte breiten Kulisse
+    let unit: CGFloat
+    var night: Double = 0
+    let onPick: (Int) -> Void
+
+    private var moonlight: Color { Color(red: 1 - 0.38 * night, green: 1 - 0.34 * night, blue: 1 - 0.2 * night) }
+
+    var body: some View {
         ZStack(alignment: .bottom) {
             Image("Bank")
                 .resizable()
                 .frame(width: 1110 * unit, height: 150 * unit)
-                .colorMultiply(Color(red: 1 - 0.38 * night, green: 1 - 0.34 * night, blue: 1 - 0.2 * night))
+                .colorMultiply(moonlight)
                 .accessibilityHidden(true)
             HStack(spacing: 8 * unit) {
-                ForEach(Self.destinations.indices, id: \.self) { index in
-                    let destination = Self.destinations[index]
+                ForEach(items.indices, id: \.self) { index in
+                    let item = items[index]
                     Button {
-                        taps += 1
-                        LumiSounds.shared.play(.wusch, volume: 0.35)
-                        onTravel(destination.place)
+                        onPick(index)
                     } label: {
                         VStack(spacing: 0) {
-                            picture(of: destination.place, unit: unit)
-                            Text(destination.label)
+                            picture(item.picture)
+                            Text(item.label)
                                 .font(LumiFont.nunito(max(46 * unit, 14), weight: .heavy, relativeTo: .subheadline))
                                 .foregroundStyle(Color(hex: 0xFFF0D6))
                                 .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
@@ -282,31 +317,46 @@ struct LumiHomeMenu: View {
                                 .frame(height: 96 * unit)
                                 .padding(.bottom, 46 * unit)
                         }
+                        .frame(width: 270 * unit)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(PressedPictureStyle())
-                    .accessibilityLabel("\(destination.place.title): \(destination.place.subtitle)")
-                    .accessibilityHint("Lumi fliegt mit dir dorthin.")
+                    .accessibilityLabel(item.accessibilityLabel)
+                    .accessibilityHint(item.accessibilityHint)
                 }
             }
         }
     }
 
-    private func picture(of place: LumiPlace, unit: CGFloat) -> some View {
+    private func picture(_ picture: BenchItem.Picture) -> some View {
         let inner = 214 * unit
-        return Image(place.imageName)
-            .resizable()
-            .frame(width: inner, height: inner * 2535 / 1170)
-            .offset(y: inner * 0.233)
-            .frame(width: inner, height: inner)
-            .clipShape(Circle())
-            .overlay {
-                Image("Bilderrahmen")
+        return Group {
+            switch picture {
+            case .place(let place):
+                Image(place.imageName)
                     .resizable()
-                    .frame(width: 270 * unit, height: 270 * unit)
-                    .colorMultiply(Color(red: 1 - 0.38 * night, green: 1 - 0.34 * night, blue: 1 - 0.2 * night))
+                    .frame(width: inner, height: inner * 2535 / 1170)
+                    .offset(y: inner * 0.233)
+                    .frame(width: inner, height: inner)
+            case .sprite(let name, let color):
+                ZStack {
+                    LinearGradient(colors: [color.opacity(0.75), color], startPoint: .top, endPoint: .bottom)
+                    Image(name)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: inner * 0.74, height: inner * 0.74)
+                }
+                .frame(width: inner, height: inner)
             }
-            .frame(width: 270 * unit, height: 262 * unit)
+        }
+        .clipShape(Circle())
+        .overlay {
+            Image("Bilderrahmen")
+                .resizable()
+                .frame(width: 270 * unit, height: 270 * unit)
+                .colorMultiply(moonlight)
+        }
+        .frame(width: 270 * unit, height: 262 * unit)
     }
 }
 

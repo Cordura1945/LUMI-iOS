@@ -28,6 +28,13 @@ struct IntroView: View {
     @State private var season = LumiSeason.today
     @State private var room = LumiRoomModel()
     @State private var shelf = LumiShelf()
+    /// Laufendes Spiel in einer Welt
+    @State private var game: LumiGame? = DebugLaunchOptions.forcedGame
+    /// Lumi fliegt gerade eine gemalte Linie nach.
+    @State private var pathTask: Task<Void, Never>?
+    @State private var isFollowingPath = false
+    /// Gerade gefundenes Fundstück, schwebt kurz über Lumi
+    @State private var freshSouvenir: LumiSouvenir?
     @State private var travelTask: Task<Void, Never>?
     @State private var idleSleepTask: Task<Void, Never>?
     /// Reise zwischen den Welten: wo Lumi gerade fliegt
@@ -79,6 +86,10 @@ struct IntroView: View {
                     } else {
                         LumiWorldBackdrop(place: place)
                             .transition(.opacity)
+                        if season.hasSnowman, place == .fluesterwald || place == .maerchendorf {
+                            QuietSnowfall()
+                                .transition(.opacity)
+                        }
                     }
 
                     Lumi3DStage(
@@ -159,6 +170,20 @@ struct IntroView: View {
                     AwakeLumiOverlays(model: awakeModel) {
                         openParentArea()
                     }
+                }
+
+                if let freshSouvenir {
+                    GeometryReader { overlay in
+                        Image(freshSouvenir.imageName)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 120, height: 130)
+                            .background(Circle().fill(RadialGradient(colors: [Color(hex: 0xFFE9A8).opacity(0.85), .clear], center: .center, startRadius: 6, endRadius: 120)).frame(width: 240, height: 240))
+                            .position(x: overlay.size.width / 2, y: overlay.size.height * 0.3)
+                    }
+                    .allowsHitTesting(false)
+                    .transition(.offset(y: 80).combined(with: .scale(scale: 0.3)).combined(with: .opacity))
+                    .accessibilityHidden(true)
                 }
 
                 if room.showsShelf {
@@ -244,6 +269,8 @@ struct IntroView: View {
             travelTask?.cancel()
             idleSleepTask?.cancel()
             tourTask?.cancel()
+            stopFollowingPath()
+            game = nil
             room.showsShelf = false
             place = .baumhaus
             resetFlight()
@@ -309,24 +336,31 @@ struct IntroView: View {
             } onTravel: { destination in
                 travel(to: destination)
             }
-        case .wolkenland:
-            CloudCollector { worldEvent($0) }
-        case .fluesterwald:
-            LeafSurprise(groundFraction: place.groundFraction) { worldEvent($0) }
-        case .maerchendorf:
-            FairyTalePicker { worldEvent($0) }
-        case .geheimesBaumhaus:
-            TelescopeView { worldEvent($0) } onFlyToClouds: {
-                travel(to: .wolkenland)
+        case .wolkenland, .fluesterwald, .maerchendorf, .geheimesBaumhaus:
+            if let game {
+                LumiGameView(game: game, actions: gameActions, isFlying: isFollowingPath)
+                    .id(game)
+                    .transition(.opacity)
+            } else {
+                discoveries
+                    .transition(.opacity)
+                if awakeModel?.conversation?.mode.usesTapInput != true {
+                    gameBench
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
             }
         }
         if place != .baumhaus {
             VStack {
                 HStack {
-                    LumiHomeButton {
-                        travel(to: .baumhaus)
+                    if game != nil {
+                        GameBackButton { endGame() }
+                    } else {
+                        LumiHomeButton {
+                            travel(to: .baumhaus)
+                        }
                     }
-                    if awakeModel == nil, talksOnlyWhenAsked {
+                    if awakeModel == nil, talksOnlyWhenAsked, game == nil {
                         LumiTalkButton {
                             startTalking(opening: place.welcome, note: place.arrival)
                         }
@@ -338,6 +372,104 @@ struct IntroView: View {
             .padding(.leading, 16)
             .padding(.top, 8)
         }
+    }
+
+    /// Was in der Welt selbst lebt und sich antippen lässt
+    @ViewBuilder
+    private var discoveries: some View {
+        switch place {
+        case .baumhaus: EmptyView()
+        case .wolkenland: CloudWorldLife(actions: gameActions)
+        case .fluesterwald: ForestWorldLife(groundFraction: place.groundFraction, actions: gameActions)
+        case .maerchendorf: VillageWorldLife(actions: gameActions)
+        case .geheimesBaumhaus: SecretWorldLife(actions: gameActions)
+        }
+    }
+
+    /// Die Spiele stehen als Bilder auf einer Bank, so wie zu Hause die Reiseziele.
+    private var gameBench: some View {
+        let games = LumiGame.games(in: place)
+        // Vom geheimen Baumhaus geht es direkt weiter ins Wolkenland.
+        let goesOn = place == .geheimesBaumhaus
+        let items = games.map(\.benchItem) + (goesOn ? [BenchItem(id: "weiter", label: "Wolken", picture: .place(.wolkenland), accessibilityLabel: "Ins Wolkenland fliegen")] : [])
+        return GeometryReader { geometry in
+            VStack {
+                Spacer(minLength: 0)
+                LumiBench(items: items, unit: min(geometry.size.width, 520) / 1170) { index in
+                    if index < games.count {
+                        begin(games[index])
+                    } else {
+                        travel(to: .wolkenland)
+                    }
+                }
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+        }
+    }
+
+    // MARK: - Spiele
+
+    private var gameActions: LumiGameActions {
+        LumiGameActions(
+            say: { say($0) },
+            move: { engine.puppetDirector.perform($0) },
+            react: { engine.puppetDirector.behave($0) },
+            found: { bringHome($0) },
+            fly: { follow(path: $0) },
+            event: { worldEvent($0) }
+        )
+    }
+
+    /// Beim Spielen hört niemand zu: Ein laufendes Gespräch macht Pause, Lumi erzählt nur.
+    private func begin(_ newGame: LumiGame) {
+        LumiSounds.shared.play(.plopp, volume: 0.5)
+        if awakeModel != nil { stopAwakeModel() }
+        narrator?.stop()
+        keepAwake()
+        withAnimation(.easeInOut(duration: 0.4)) { game = newGame }
+    }
+
+    private func endGame() {
+        narrator?.stop()
+        stopFollowingPath()
+        keepAwake()
+        withAnimation(.easeInOut(duration: 0.4)) { game = nil }
+    }
+
+    /// Lumi hebt ab und fliegt die Linie des Kindes nach.
+    private func follow(path: [CGPoint]) {
+        guard let figure = activeFigure3D, !isFollowingPath, !isTraveling, path.count > 1 else { return }
+        isFollowingPath = true
+        figure.setAllowsTouches(false)
+        pathTask = Task { @MainActor in
+            await figure.takeOff()
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: 0.8)) { flight = .along(path[0]) }
+            guard await gamePause(0.8) else { return }
+            LumiSounds.shared.play(.wusch, volume: 0.6)
+            for point in path.dropFirst() {
+                withAnimation(.linear(duration: 0.14)) { flight = .along(point) }
+                guard await gamePause(0.13) else { return }
+            }
+            withAnimation(.easeInOut(duration: 1.1)) { flight = .home }
+            guard await gamePause(1.1) else { return }
+            figure.endTravel()
+            figure.setAllowsTouches(true)
+            isFollowingPath = false
+            pathTask = nil
+            guard await gamePause(0.6), game == .malweg else { return }
+            say("malweg_fertig")
+        }
+    }
+
+    private func stopFollowingPath() {
+        guard isFollowingPath else { return }
+        pathTask?.cancel()
+        pathTask = nil
+        isFollowingPath = false
+        withAnimation(.easeInOut(duration: 0.6)) { flight = .home }
+        activeFigure3D?.endTravel()
+        activeFigure3D?.setAllowsTouches(step == .awake)
     }
 
     /// Anzeige der Gesprächsart, Pause, und die Flächen zum Antippen
@@ -372,9 +504,7 @@ struct IntroView: View {
     private var bottomInsetAboveWorldControls: CGFloat {
         switch place {
         case .baumhaus: 146
-        case .geheimesBaumhaus: 112
-        case .maerchendorf: 210
-        case .fluesterwald, .wolkenland: 24
+        case .geheimesBaumhaus, .maerchendorf, .fluesterwald, .wolkenland: 24
         }
     }
 
@@ -427,7 +557,17 @@ struct IntroView: View {
 
     /// Ein Fundstück kommt ins Regal im Baumhaus.
     private func bringHome(_ souvenir: LumiSouvenir) {
-        withAnimation(.spring(duration: 0.6)) { _ = shelf.add(souvenir) }
+        guard shelf.add(souvenir) else { return }
+        Task { @MainActor in
+            // Erst darf Lumi zu Ende staunen.
+            try? await Task.sleep(for: .seconds(4.5))
+            guard step == .awake, !isTraveling else { return }
+            LumiSounds.shared.play(souvenir.sound, volume: 0.6)
+            withAnimation(.spring(duration: 0.8, bounce: 0.35)) { freshSouvenir = souvenir }
+            say("andenken_neu")
+            try? await Task.sleep(for: .seconds(4))
+            withAnimation(.easeInOut(duration: 0.7)) { freshSouvenir = nil }
+        }
     }
 
     private func worldEvent(_ event: LumiWorldEvent) {
@@ -441,7 +581,16 @@ struct IntroView: View {
         case .telescope:
             engine.puppetDirector.behave(.staunen)
         }
-        startTalking(note: LumiNote(text: event.note, kind: .world(event)))
+        keepAwake()
+        let note = LumiNote(text: event.note, kind: .world(event))
+        if let awakeModel, awakeModel.mode == .talking {
+            awakeModel.tell(note)
+        } else if case .fairyTale = event, TalkModeStore.shared.mode != .prepared {
+            // Ein frei erfundenes Märchen braucht das Sprachmodell oder die Verbindung.
+            startTalking(note: note)
+        } else {
+            narrate(LumiScript.bundled.sentences(for: event))
+        }
     }
 
     /// Lumi fliegt los, die Kulisse wechselt, sie landet in der neuen Welt und sagt, wo ihr seid.
@@ -449,6 +598,8 @@ struct IntroView: View {
     private func travel(to destination: LumiPlace) {
         guard destination != place, !isTraveling else { return }
         endGreeting()
+        stopFollowingPath()
+        game = nil
         travelTask?.cancel()
         idleSleepTask?.cancel()
         let origin = place
@@ -622,7 +773,9 @@ struct IntroView: View {
             // Zu Hause wartet Lumi auf „Reden“, „Spielen“ oder „Lernen“.
             keepAwake()
         } else {
-            startTalking(opening: destination.welcome, note: destination.arrival)
+            // Ohne Gespräch erzählt Lumi nur, wo ihr seid. Das Mikrofon geht erst an, wenn das Kind „Reden“ antippt.
+            keepAwake()
+            narrate([destination.welcome])
         }
     }
 

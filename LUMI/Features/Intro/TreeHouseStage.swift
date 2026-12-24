@@ -88,6 +88,8 @@ enum LumiFlightPose: Equatable {
     case outside
     /// In einer Spielwelt fern am Himmel: rechts beim Wegfliegen, links beim Ankommen
     case farSky(arriving: Bool)
+    /// Auf einer gemalten Linie (Anteile der Bildschirmgröße)
+    case along(CGPoint)
 
     /// Ziel im Bildschirm und Größe im Verhältnis zur schwebenden Lumi.
     func placement(hoverCenter: CGPoint, hoverWidth: CGFloat, screen: CGSize) -> (center: CGPoint, scale: CGFloat) {
@@ -107,6 +109,8 @@ enum LumiFlightPose: Equatable {
                 ? CGPoint(x: screen.width * 0.26, y: screen.height * 0.2)
                 : CGPoint(x: screen.width * 0.76, y: screen.height * 0.15)
             return (point, 0.14)
+        case .along(let share):
+            return (CGPoint(x: screen.width * share.x, y: screen.height * share.y), 0.5)
         }
     }
 

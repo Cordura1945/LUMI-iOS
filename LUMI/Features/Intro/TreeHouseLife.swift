@@ -315,3 +315,33 @@ struct TreeHouseButterfly: View {
         return CGPoint(x: x, y: y + CGFloat(sin(time * 6)) * size.width * 0.01)
     }
 }
+
+/// Leiser Schneefall über einer Welt: wenige große Flocken, langsam und weich.
+struct QuietSnowfall: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { timeline in
+            let time = timeline.date.timeIntervalSinceReferenceDate
+            Canvas { context, size in
+                for index in 0..<46 {
+                    let seed = Double(index)
+                    let near = Double(index % 3)
+                    let speed = 0.022 + 0.011 * near
+                    let fall = (time * speed + abs(sin(seed * 9.7))).truncatingRemainder(dividingBy: 1)
+                    let sway = sin(time * (0.35 + 0.1 * near) + seed) * 0.018
+                    let x = size.width * CGFloat(abs(sin(seed * 5.31)) + sway)
+                    let y = size.height * CGFloat(fall * 1.06 - 0.03)
+                    let flake = CGFloat(1.6 + near * 1.1)
+                    context.fill(
+                        Path(ellipseIn: CGRect(x: x - flake, y: y - flake, width: flake * 2, height: flake * 2)),
+                        with: .color(.white.opacity(0.4 + 0.17 * near))
+                    )
+                }
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}

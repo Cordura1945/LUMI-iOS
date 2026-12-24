@@ -106,6 +106,13 @@ jobs:
           shot 1d_fasching 15 -LUMISkipSleepScreen -LUMIDaytime 1 -LUMIDate 2027-02-08
           shot 1e_ostern 15 -LUMISkipSleepScreen -LUMIDaytime 1 -LUMIDate 2027-03-28
           shot 1f_herbst 15 -LUMISkipSleepScreen -LUMIDaytime 1 -LUMIDate 2027-10-10
+          shot 1g_wolken 15 -LUMISkipSleepScreen -LUMIPlace wolkenland
+          shot 1h_wald 15 -LUMISkipSleepScreen -LUMIPlace fluesterwald -LUMIDate 2027-06-10
+          shot 1i_dorf 15 -LUMISkipSleepScreen -LUMIPlace maerchendorf
+          shot 1j_versteck 15 -LUMISkipSleepScreen -LUMIPlace geheimes_baumhaus
+          for GAME in regenbogen klangwolken lauschen gluehwuermchen spuren maerchen paare sternbilder fernrohr; do
+            shot "1k_spiel_$GAME" 14 -LUMISkipSleepScreen -LUMIGame $GAME
+          done
           shot 2_elternbereich_vorbereitet 20 -LUMIStartScreen parents -LUMITalkMode prepared
           shot 3_elternbereich_modell 20 -LUMIStartScreen parents -LUMITalkMode local_model
           shot 4_elternbereich_online 7 -LUMIStartScreen parents -LUMITalkMode online
