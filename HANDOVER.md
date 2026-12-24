@@ -36,11 +36,17 @@ Auftrag von Hans: kreativer Feinschliff mit freier Hand, ruhig, ohne Zeitdruck, 
 - Kein Spiel kennt „falsch“, Zeit oder Punkte. Alle laufen ohne Mikrofon: In einer Welt geht es **nicht mehr von selbst an**, erst nach „Reden“.
 - Debug-Startoptionen: `-LUMIDate JJJJ-MM-TT`, `-LUMIGame <name>`, `-LUMISkipOpening`, `-LUMIIntroduction 0|1`.
 
-**An ChatGPT:** Kleine Änderung in eurem Bereich. `tools/lumi3d/Quelle/lumi.js` (und die gebündelte `Lumi.html`) hat eine neue Funktion `Lumi.hat('weihnacht'|'silvester'|'fasching'|'fruehling'|'')`, die nur die Farben der Mütze wechselt. Form und Bewegungen sind unverändert. Bitte beim nächsten Bündeln behalten.
+**An ChatGPT:** Kleine Änderung in eurem Bereich. `tools/lumi3d/Quelle/lumi.js` (und die gebündelte `Lumi.html`) hat eine neue Funktion `Lumi.hat('weihnacht'|'silvester'|'fasching'|'fruehling'|'')`, die nur die Farben der Mütze wechselt. Form und Bewegungen sind unverändert. Bitte beim nächsten Bündeln behalten. Außerdem gefunden, nicht geändert: In `owl.js` kann nachts vereinzelt ein Pixel ungültig (NaN) werden. Verdacht: `rim=1.-abs(n.z)` wird durch Rundung minimal negativ und geht in `pow(rim,3.)`. Vorschlag: `rim=max(0.,1.-abs(n.z))`.
 
 **Kosten:** 5.014 Zeichen bei ElevenLabs (97 Sätze), von Hans vorher freigegeben (bis 8.000).
 
-**Tests:** ERGEBNIS_018
+**Tests:** 
+- 0.17.0 (30), Commit `184fae4`: Lauf 51473004456 komplett erfolgreich, samt Rundflug. IPA: Release `vergleich-ipa-run21`.
+- 0.18.1 (32), Commit `c08763c`: Lauf 51506873373, Unit-Tests bestanden, Fotos aller Welten und aller 11 Spiele angesehen (Release `vergleich-screens-run25`), Rundflug ohne Absturz. Den anschließenden Modelltest habe ich abgebrochen, das Sprachmodell ist unverändert; der Lauf steht deshalb auf „cancelled“.
+- IPA: Release `vergleich-ipa-run25`, SHA-256 `68c36fd13dda32f98172550173f0f41804d413777e42a418c2dc0d1a92c22509`, Bundle `de.lumi.app.vergleich`, 1.696 Aufnahmen, keine Schlüsselmuster gefunden.
+- Nur Simulator, kein iPhone. Klänge und Lautstärken nur rechnerisch geprüft. Spiele auf Fotos geprüft, nicht von Hand durchgespielt.
+- In 0.18.1 behoben: Wachte Lumi in einer Welt statt im Baumhaus auf, begann das Gespräch (und damit das Mikrofon) von selbst.
+- **Schwarze Flecken** auf Lumi am Ende des Rundflugs (Läufe 24 und 25, nicht in 21): In den Farbdaten im Grafikspeicher fehlen ganze Blöcke. Im selben Zeitraum fehlten auch Blöcke in der Waldkulisse und auf der Bank, also außerhalb der 3D-Figur. Sehr wahrscheinlich der überlastete Intel-Simulator; auf dem iPhone beobachten.
 
 **Offen:**
 - Claude: App stürzt auf iOS 18 und älter beim Start ab (siehe 0.14.3).

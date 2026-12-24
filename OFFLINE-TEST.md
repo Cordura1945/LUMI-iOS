@@ -1,13 +1,14 @@
-# Lumi Test 0.18: Weihnachten und Spiele
+# Lumi Test 0.18.1: Weihnachten und Spiele
 
-IPA: IPA_018
+IPA: `Lumi-Test-0.18.1-32-run25.ipa` (Release `vergleich-ipa-run25`)
 
 1. Über die alte „Lumi Test“ installieren. Zwischen 24. und 26. Dezember tragen Lumi und das Baumhaus Weihnachten.
 2. Im Baumhaus alles antippen: Geschenke, Strumpf, Baum, Stern, Bücher, Schneemann im Fenster. Findet das Kind die Dinge von allein?
 3. Auf der Bank ein Bild antippen: Lumi fliegt in die Welt, dort liegen die Spiele auf der Bank. Das Mikrofon bleibt aus, bis man „Reden“ tippt.
 4. Jedes Spiel einmal anfangen und mit dem runden Pfeil oben links wieder aufhören.
 5. Klang prüfen (Lautstärke der Geräusche neben Lumis Stimme). Das konnte ich nur rechnerisch prüfen.
-6. Aufschreiben: Was wurde langweilig, was war zu schwer, wo hat ein Kind vergeblich getippt?
+6. Auf schwarze Flecken auf Lumi achten (im Simulator gesehen, auf dem iPhone nicht erwartet). Bitte Bildschirmfoto machen.
+7. Aufschreiben: Was wurde langweilig, was war zu schwer, wo hat ein Kind vergeblich getippt?
 
 ---
 
