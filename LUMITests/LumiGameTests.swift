@@ -16,22 +16,34 @@ final class LumiGameTests: XCTestCase {
 
     /// Alles, was Lumi in den Spielen sagt, ist aufgenommen, und jedes Bild ist da.
     func testPicturesAndSentencesAreInTheApp() {
-        var pictures = ["Wolke", "WolkeSchlaf", "Ballon", "Sonnengesicht", "SonnengesichtZu", "Farbtropfen", "TropfenGlanz", "Waldblatt", "Fisch", "Pfote",
-                        "Kartenruecken", "Kartenseite", "TruheZu", "TruheOffen", "Seifenblase", "Sternchen"]
-        pictures += (1...5).map { "Klangwolke\($0)" }
-        pictures += ForestWorldLife.Resident.allCases.map(\.imageName) + ListeningGame.Noise.allCases.map(\.imageName) + TracksGame.trails.map(\.animal)
-        pictures += VillageWorldLife.residents.map { $0.image } + FairyTalePicker.things.map { $0.image } + SecretWorldLife.Treasure.allCases.compactMap(\.imageName)
+        var pictures: [String] = [
+            "Wolke", "WolkeSchlaf", "Ballon", "Sonnengesicht", "SonnengesichtZu", "Farbtropfen", "TropfenGlanz", "Waldblatt", "Fisch", "Pfote",
+            "Kartenruecken", "Kartenseite", "TruheZu", "TruheOffen", "Seifenblase", "Sternchen"
+        ]
+        for number in 1...5 { pictures.append("Klangwolke\(number)") }
+        for resident in ForestWorldLife.Resident.allCases { pictures.append(resident.imageName) }
+        for noise in ListeningGame.Noise.allCases { pictures.append(noise.imageName) }
+        for trail in TracksGame.trails { pictures.append(trail.animal) }
+        for resident in VillageWorldLife.residents { pictures.append(resident.image) }
+        for thing in FairyTalePicker.things { pictures.append(thing.image) }
+        for treasure in SecretWorldLife.Treasure.allCases { if let name = treasure.imageName { pictures.append(name) } }
         for game in LumiGame.allCases {
             if case .sprite(let name, _) = game.benchItem.picture { pictures.append(name) }
         }
         for name in pictures { XCTAssertNotNil(UIImage(named: name), "Bild fehlt: \(name)") }
 
-        var moments = LumiGame.allCases.compactMap(\.startMoment)
-        moments += ["regenbogen_fertig", "klang_vor", "klang_du", "malweg_fertig", "nach_ende", "sonne", "ballon", "fisch", "geraeusch_start", "geraeusch_anders",
-                    "gluehwurm_fertig", "dorf_laterne", "paare_paar", "paare_fertig", "sternschnuppe", "andenken_neu"]
-        moments += CopyLumiGame.steps.map { $0.moment } + ForestWorldLife.Resident.allCases.map(\.moment) + ListeningGame.Noise.allCases.map(\.moment)
-        moments += TracksGame.trails.map(\.moment) + VillageWorldLife.residents.map { $0.moment } + SecretWorldLife.Treasure.allCases.map(\.moment)
-        moments += ConstellationGame.figures.map(\.moment)
+        var moments: [String] = [
+            "regenbogen_fertig", "klang_vor", "klang_du", "malweg_fertig", "nach_ende", "sonne", "ballon", "fisch", "geraeusch_start", "geraeusch_anders",
+            "gluehwurm_fertig", "dorf_laterne", "paare_paar", "paare_fertig", "sternschnuppe", "andenken_neu"
+        ]
+        for game in LumiGame.allCases { if let moment = game.startMoment { moments.append(moment) } }
+        for step in CopyLumiGame.steps { moments.append(step.moment) }
+        for resident in ForestWorldLife.Resident.allCases { moments.append(resident.moment) }
+        for noise in ListeningGame.Noise.allCases { moments.append(noise.moment) }
+        for trail in TracksGame.trails { moments.append(trail.moment) }
+        for resident in VillageWorldLife.residents { moments.append(resident.moment) }
+        for treasure in SecretWorldLife.Treasure.allCases { moments.append(treasure.moment) }
+        for figure in ConstellationGame.figures { moments.append(figure.moment) }
         for moment in moments {
             let sentence = LumiScript.bundled.moment(moment)
             XCTAssertNotNil(sentence, moment)
