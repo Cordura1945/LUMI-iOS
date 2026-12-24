@@ -55,10 +55,15 @@ def film(name, *extra):
 
 
 sim("ui", udid, "appearance", "light")
-foto("6_weihnacht_tag", 60, "-LUMISkipSleepScreen", "-LUMIDaytime", "1", "-LUMIDate", "2026-12-24")
-foto("7_weihnacht_nacht", 20, "-LUMISkipSleepScreen", "-LUMIDaytime", "0", "-LUMIDate", "2026-12-24")
-foto("1_warmlauf", 60, "-LUMISkipOpening")
-film("2_startfilm_nacht", "-LUMIDaytime", "0", "-LUMIIntroduction", "1")
-film("3_startfilm_tag", "-LUMIDaytime", "1", "-LUMIIntroduction", "0")
-foto("4_wald_tippen", 25, "-LUMISkipIntro", "-LUMIPlace", "fluesterwald", "-LUMITapInput")
-foto("5_eltern", 20, "-LUMIStartScreen", "parents")
+WACH = "-LUMISkipSleepScreen"
+foto("01_weihnacht_tag", 60, WACH, "-LUMIDaytime", "1", "-LUMIDate", "2026-12-24")
+for nummer, (name, ort) in enumerate([("wolken", "wolkenland"), ("wald", "fluesterwald"), ("dorf", "maerchendorf"), ("versteck", "geheimes_baumhaus")], 2):
+    foto(f"{nummer:02}_{name}", 18, WACH, "-LUMIPlace", ort, "-LUMIDate", "2026-12-24")
+for nummer, spiel in enumerate(["regenbogen", "klangwolken", "lauschen", "gluehwuermchen", "spuren", "maerchen", "paare", "sternbilder", "fernrohr"], 6):
+    foto(f"{nummer:02}_{spiel}", 18, WACH, "-LUMIGame", spiel, "-LUMIDate", "2027-05-10")
+for nummer, (name, tag_, hell) in enumerate([("silvester", "2026-12-31", "0"), ("fasching", "2027-02-08", "1"), ("ostern", "2027-03-28", "1"),
+                                             ("herbst", "2027-10-10", "1"), ("laternentag", "2027-11-11", "0"), ("halloween", "2027-10-31", "0")], 15):
+    foto(f"{nummer:02}_{name}", 16, WACH, "-LUMIDaytime", hell, "-LUMIDate", tag_)
+foto("21_eltern", 16, "-LUMIStartScreen", "parents")
+foto("22_warmlauf", 30, "-LUMISkipOpening")
+film("23_startfilm", "-LUMIDaytime", "0", "-LUMIIntroduction", "0", "-LUMIDate", "2026-12-24")
