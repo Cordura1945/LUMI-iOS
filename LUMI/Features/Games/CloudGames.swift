@@ -12,7 +12,7 @@ struct CloudWorldLife: View {
     @State private var balloonWaves = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let spots: [CGPoint] = [CGPoint(x: 0.2, y: 0.27), CGPoint(x: 0.8, y: 0.385), CGPoint(x: 0.46, y: 0.15)]
+    private static let spots: [CGPoint] = [CGPoint(x: 0.2, y: 0.27), CGPoint(x: 0.8, y: 0.385), CGPoint(x: 0.56, y: 0.15)]
     /// Lage der Sonne in der Kulisse
     private static let sun = CGPoint(x: 924, y: 573)
 
@@ -152,18 +152,18 @@ struct RainbowGame: View {
                         .opacity(painted.contains(index) ? 0.95 : 0)
                 }
                 .frame(width: min(size.width * 0.9, 470), height: min(size.width * 0.45, 235))
-                .position(x: size.width / 2, y: size.height * 0.24)
+                .position(x: size.width / 2, y: size.height * 0.205)
                 .allowsHitTesting(false)
 
                 VStack {
                     Spacer()
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 10) {
                         ForEach(Self.order, id: \.self) { index in
                             drop(index)
                         }
                     }
-                    .frame(maxWidth: 420)
-                    .padding(.horizontal, 10)
+                    .frame(maxWidth: 330)
+                    .padding(.horizontal, 24)
                     .padding(.bottom, 40)
                 }
             }
@@ -180,12 +180,12 @@ struct RainbowGame: View {
                 Image("TropfenGlanz").resizable()
             }
             .aspectRatio(110 / 140, contentMode: .fit)
-            .frame(minWidth: 52, minHeight: 66)
+            .frame(width: 66, height: 84)
             .shadow(color: .black.opacity(0.22), radius: 5, y: 4)
             .offset(y: isUsed ? -260 : 0)
             .scaleEffect(isUsed ? 0.3 : 1)
             .opacity(isUsed ? 0 : 1)
-            .frame(minHeight: 72)
+            .frame(minWidth: 72, minHeight: 88)
             .contentShape(Rectangle())
         }
         .buttonStyle(PressedPictureStyle())

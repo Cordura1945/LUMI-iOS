@@ -930,14 +930,15 @@ struct IntroView: View {
     }
 
     /// Sobald Lumi wach ist und sich vorgestellt hat, beginnt das Gespräch von selbst.
-    /// Mit 3D-Figur wartet Lumi im Baumhaus auf „Reden“ (oder eine Welt), außer in einer Spielwelt.
+    /// Mit 3D-Figur wartet Lumi überall auf „Reden“: Das Mikrofon geht nie von selbst an.
     private func beginTalkingIfReady() {
         guard isReadyToTalk, coordinator.isLumiAwake, coordinator.opening == nil, awakeModel == nil else { return }
         if talksOnlyWhenAsked {
-            if place == .baumhaus {
-                keepAwake()
-            } else {
+            // Nur die Bildschirmfotos in der CI (`-LUMISkipIntro -LUMIPlace …`) beginnen das Gespräch ohne Tipp.
+            if DebugLaunchOptions.skipsIntro, place != .baumhaus {
                 startTalking(note: place.arrival)
+            } else {
+                keepAwake()
             }
             return
         }

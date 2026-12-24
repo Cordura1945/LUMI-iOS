@@ -112,7 +112,7 @@ jobs:
           shot 1h_wald 15 -LUMISkipSleepScreen -LUMIPlace fluesterwald -LUMIDate 2027-06-10
           shot 1i_dorf 15 -LUMISkipSleepScreen -LUMIPlace maerchendorf
           shot 1j_versteck 15 -LUMISkipSleepScreen -LUMIPlace geheimes_baumhaus
-          for GAME in regenbogen klangwolken lauschen gluehwuermchen spuren maerchen paare sternbilder fernrohr; do
+          for GAME in regenbogen klangwolken malweg mitmachen lauschen gluehwuermchen spuren maerchen paare sternbilder fernrohr; do
             shot "1k_spiel_$GAME" 14 -LUMISkipSleepScreen -LUMIGame $GAME
           done
           shot 2_elternbereich_vorbereitet 20 -LUMIStartScreen parents -LUMITalkMode prepared
