@@ -747,7 +747,7 @@ struct IntroView: View {
     }
 
     /// So lange bleibt nach dem Film das warme Licht stehen, falls die 3D-Lumi noch lädt.
-    static let openingPatienceSeconds: TimeInterval = 8
+    static let openingPatienceSeconds: TimeInterval = 3
 
     /// Die KI möchte mit dem Kind verreisen (Werkzeug `lumi_welt`). Liefert die Rückmeldung für die KI.
     private func requestTravel(to destination: LumiPlace) -> String {
