@@ -770,7 +770,7 @@ struct IntroView: View {
         if awakeModel?.mode == .talking {
             awakeModel?.tell(destination.announcement)
         } else if destination == .baumhaus {
-            // Zu Hause wartet Lumi auf „Reden“, „Spielen“ oder „Lernen“.
+            // Zu Hause wartet Lumi auf die Laterne oder ein Reisebild.
             keepAwake()
         } else {
             // Ohne Gespräch erzählt Lumi nur, wo ihr seid. Das Mikrofon geht erst an, wenn das Kind „Reden“ antippt.

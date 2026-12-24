@@ -178,9 +178,9 @@ struct LumiRoomDecor: View {
             let screen = geometry.size
             ZStack(alignment: .topLeading) {
                 if season.hasSnowman {
-                    StageSprite(name: "Schneemann", x: 318, y: 768, scale: 0.5, night: night * 0.6, screen: screen)
+                    StageSprite(name: "Schneemann", x: 784, y: 762, scale: 0.5, night: night * 0.6, screen: screen)
                         .phaseAnimator([0.0, -5, 5, 0], trigger: room.snowmanTaps) { view, angle in
-                            view.rotationEffect(.degrees(angle), anchor: anchor(x: 366, y: 890, in: screen))
+                            view.rotationEffect(.degrees(angle), anchor: anchor(x: 832, y: 884, in: screen))
                         }
                 }
                 garland(in: screen)
@@ -347,7 +347,7 @@ struct LumiRoomTouches: View {
                     onSay("maus")
                 }
                 if season.hasSnowman {
-                    StageTouch(rect: CGRect(x: 276, y: 738, width: 180, height: 182), screen: screen, label: "Schneemann") {
+                    StageTouch(rect: CGRect(x: 730, y: 680, width: 176, height: 186), screen: screen, label: "Schneemann") {
                         room.nudgeSnowman()
                         LumiSounds.shared.play(.plopp, volume: 0.5)
                         onSay("schneemann")
