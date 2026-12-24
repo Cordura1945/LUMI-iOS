@@ -55,10 +55,10 @@ def film(name, *extra):
 
 
 sim("ui", udid, "appearance", "light")
+foto("6_weihnacht_tag", 60, "-LUMISkipSleepScreen", "-LUMIDaytime", "1", "-LUMIDate", "2026-12-24")
+foto("7_weihnacht_nacht", 20, "-LUMISkipSleepScreen", "-LUMIDaytime", "0", "-LUMIDate", "2026-12-24")
 foto("1_warmlauf", 60, "-LUMISkipOpening")
 film("2_startfilm_nacht", "-LUMIDaytime", "0", "-LUMIIntroduction", "1")
 film("3_startfilm_tag", "-LUMIDaytime", "1", "-LUMIIntroduction", "0")
 foto("4_wald_tippen", 25, "-LUMISkipIntro", "-LUMIPlace", "fluesterwald", "-LUMITapInput")
 foto("5_eltern", 20, "-LUMIStartScreen", "parents")
-foto("6_weihnacht_tag", 25, "-LUMISkipSleepScreen", "-LUMIDaytime", "1", "-LUMIDate", "2026-12-24")
-foto("7_weihnacht_nacht", 20, "-LUMISkipSleepScreen", "-LUMIDaytime", "0", "-LUMIDate", "2026-12-24")
