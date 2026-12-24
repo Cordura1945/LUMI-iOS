@@ -53,21 +53,27 @@ final class LumiSeasonTests: XCTestCase {
             XCTAssertNotNil(UIImage(named: season.sleepingPicture), season.rawValue)
             XCTAssertNotNil(LumiScript.bundled.moment(season.greetingID), season.rawValue)
         }
-        let pictures = ["Schneemann", "Lichterkette", "LichterketteLicht", "Adventsstern", "AdventssternLicht", "Sternengirlande", "Wimpelkette", "Laternenkette",
-                        "Regalbrett", "Maus", "Strumpf", "Weihnachtsbaum", "WeihnachtsbaumLichter", "Blumenvase", "Herbstkorb", "Kuerbis",
-                        "Bank", "Bilderrahmen", "Redelaterne", "RedelaterneLicht"]
-            + LumiRoomDecor.eggs.indices.map { "Osterei\($0 + 1)" }
-            + LumiSouvenir.allCases.map(\.imageName)
-            + LumiRoomModel.Surprise.allCases.map(\.imageName)
-            + LumiRoomModel.Present.allCases.flatMap { [$0.imageName, $0.imageName + "Offen"] }
+        var pictures: [String] = [
+            "Schneemann", "Lichterkette", "LichterketteLicht", "Adventsstern", "AdventssternLicht", "Sternengirlande", "Wimpelkette", "Laternenkette",
+            "Regalbrett", "Maus", "Strumpf", "Weihnachtsbaum", "WeihnachtsbaumLichter", "Blumenvase", "Herbstkorb", "Kuerbis",
+            "Bank", "Bilderrahmen", "Redelaterne", "RedelaterneLicht"
+        ]
+        for index in LumiRoomDecor.eggs.indices { pictures.append("Osterei\(index + 1)") }
+        for souvenir in LumiSouvenir.allCases { pictures.append(souvenir.imageName) }
+        for surprise in LumiRoomModel.Surprise.allCases { pictures.append(surprise.imageName) }
+        for present in LumiRoomModel.Present.allCases {
+            pictures.append(present.imageName)
+            pictures.append(present.imageName + "Offen")
+        }
         for name in pictures {
             XCTAssertNotNil(UIImage(named: name), "Bild fehlt: \(name)")
         }
         for sound in LumiSounds.Sound.allCases {
             XCTAssertNotNil(LumiSounds.url(for: sound).flatMap { try? AVAudioPlayer(contentsOf: $0) }, "Klang fehlt: \(sound)")
         }
-        let moments = ["maus", "schneemann", "baum_schmuck", "kissen", "strumpf_maus", "osterei", "regal_leer"]
-            + LumiSouvenir.allCases.map(\.momentID) + LumiRoomModel.Surprise.allCases.map(\.momentID)
+        var moments: [String] = ["maus", "schneemann", "baum_schmuck", "kissen", "strumpf_maus", "osterei", "regal_leer"]
+        for souvenir in LumiSouvenir.allCases { moments.append(souvenir.momentID) }
+        for surprise in LumiRoomModel.Surprise.allCases { moments.append(surprise.momentID) }
         for moment in moments {
             XCTAssertNotNil(LumiScript.bundled.moment(moment), moment)
         }

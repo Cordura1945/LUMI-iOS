@@ -69,6 +69,8 @@ jobs:
             -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO build-for-testing > build.log 2>&1 || true
           grep -E "error:|TEST BUILD (SUCCEEDED|FAILED)" build.log | sort -u | head -40
+          # Auch bei laufendem oder abgebrochenem Lauf sofort lesbar
+          grep -E "error:" build.log | sort -u | head -9 | sed 's#.*/LUMI-iOS/##; s/^/::error::/' || true
           grep -q "TEST BUILD SUCCEEDED" build.log
 
       - name: Unit-Tests
