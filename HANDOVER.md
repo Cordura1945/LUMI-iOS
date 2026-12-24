@@ -50,7 +50,7 @@ Auftrag von Hans: kreativer Feinschliff mit freier Hand, ruhig, ohne Zeitdruck, 
 
 **Offen:**
 - Claude: App stürzt auf iOS 18 und älter beim Start ab (siehe 0.14.3).
-- Hans: `LUMI_CLIENT_TOKEN` tauschen (siehe 0.14.3).
+- Zugang zum Token-Server absichern: von Hans am 24.12. **bewusst ans Ende verschoben** (vor einer Veröffentlichung). Ein Tausch von `LUMI_CLIENT_TOKEN` allein genügt nicht, weil die Kennung auch in jeder öffentlich abgelegten IPA steckt. Vorschlag: App Attest, danach neue Kennung. Server-Änderungen nur mit Hans' Freigabe.
 
 ### 23.12.2026 – Claude – 0.16.1: Lumi versteht Kinder, Startfilm, Kindername, Branch `lumi-offline-ki-vergleich`
 
